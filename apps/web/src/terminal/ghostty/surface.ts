@@ -27,6 +27,8 @@ import {
   type GhosttyCellRange,
   type GhosttyCellMetrics,
 } from "./renderer";
+import monoFontUrl from "./fonts/JetBrainsMono-Variable.woff2?url";
+import monoItalicFontUrl from "./fonts/JetBrainsMono-Italic-Variable.woff2?url";
 import symbolsFontUrl from "./fonts/SymbolsNerdFontMono-Regular.woff2?url";
 import { isMonospaceFamily } from "../../appearanceFonts";
 import { observeResize } from "../../lib/observeResize";
@@ -40,12 +42,15 @@ const TERMINAL_GLYPH_FALLBACKS =
   '"Symbols Nerd Font Mono", "Symbols Nerd Font", "JetBrainsMono Nerd Font", ' +
   '"JetBrainsMono NF", "FiraCode Nerd Font", "Hack Nerd Font", "MesloLGS NF", ' +
   '"CaskaydiaCove Nerd Font", "PowerlineSymbols", monospace';
-// The platform's own monospace faces; concrete names only, because an
+// The bundled face, then the platform's own; concrete names only, because an
 // unknown keyword (like ui-monospace) makes canvas font shorthand parsing
 // reject the whole string.
+// Fork: the bundled face leads, so Windows no longer falls back to Consolas.
 const DEFAULT_TERMINAL_FONT_FAMILY =
-  '"SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", ' + TERMINAL_GLYPH_FALLBACKS;
-const CONTENT_PADDING = 4;
+  '"JetBrains Mono", "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", ' +
+  TERMINAL_GLYPH_FALLBACKS;
+// Fork: upstream uses 4.
+const CONTENT_PADDING = 12;
 const MIN_SCROLLBAR_THUMB_HEIGHT = 18;
 const CURSOR_BLINK_INTERVAL_MS = 500;
 const TERMINAL_LINK_HOVER_DELAY_MS = 250;
@@ -65,21 +70,37 @@ export interface GhosttyTerminalFont {
 }
 
 // A canvas draws with its own document's fonts, and a thread pop-out is another document.
-const symbolsFontLoads = new WeakMap<Document, Promise<void>>();
+const bundledFontLoads = new WeakMap<Document, Promise<void>>();
 
-function ensureTerminalSymbolsFont(doc: Document): Promise<void> {
-  const loading = symbolsFontLoads.get(doc);
+const BUNDLED_TERMINAL_FONTS: ReadonlyArray<{
+  readonly family: string;
+  readonly url: string;
+  readonly descriptors?: FontFaceDescriptors;
+}> = [
+  { family: "Symbols Nerd Font Mono", url: symbolsFontUrl },
+  { family: "JetBrains Mono", url: monoFontUrl, descriptors: { weight: "400 700" } },
+  {
+    family: "JetBrains Mono",
+    url: monoItalicFontUrl,
+    descriptors: { weight: "400 700", style: "italic" },
+  },
+];
+
+function ensureBundledTerminalFonts(doc: Document): Promise<void> {
+  const loading = bundledFontLoads.get(doc);
   if (loading !== undefined) return loading;
-  const load = (async () => {
-    try {
-      const DocumentFontFace = doc.defaultView?.FontFace ?? FontFace;
-      // An empty pop-out document has no URL of its own to resolve the font against.
-      const url = new URL(symbolsFontUrl, document.baseURI).href;
-      const face = new DocumentFontFace("Symbols Nerd Font Mono", `url(${url})`);
-      doc.fonts.add(await face.load());
-    } catch {}
-  })();
-  symbolsFontLoads.set(doc, load);
+  const load = Promise.all(
+    BUNDLED_TERMINAL_FONTS.map(async (font) => {
+      try {
+        const DocumentFontFace = doc.defaultView?.FontFace ?? FontFace;
+        // An empty pop-out document has no URL of its own to resolve the font against.
+        const url = new URL(font.url, document.baseURI).href;
+        const face = new DocumentFontFace(font.family, `url(${url})`, font.descriptors);
+        doc.fonts.add(await face.load());
+      } catch {}
+    }),
+  ).then(() => undefined);
+  bundledFontLoads.set(doc, load);
   return load;
 }
 
@@ -785,7 +806,7 @@ export class GhosttyTerminalSurface {
       const fontSize = terminalFontSize(options.font?.size);
       try {
         // Load bundled fonts before measuring; fallback metrics would size the wrong grid.
-        await ensureTerminalSymbolsFont(mount.ownerDocument);
+        await ensureBundledTerminalFonts(mount.ownerDocument);
       } catch {}
       const fontFamily = await loadTerminalFontFamily(
         mount.ownerDocument.fonts,

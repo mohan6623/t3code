@@ -26,6 +26,9 @@ vi.mock("./vendor/ghostty-write-pty.wasm?url&no-inline", async () => ({
   default: (await import("./vendor/ghostty-write-pty.wasm?inline")).default,
 }));
 
+// Pointer positions below count from the content edge, inside this padding.
+const CONTENT_PADDING = 12;
+
 describe("GhosttyTerminalSurface visibility", () => {
   const surfaces = new Set<GhosttyTerminalSurface>();
 
@@ -225,8 +228,8 @@ describe("GhosttyTerminalSurface visibility", () => {
       ) {
         canvas.dispatchEvent(
           Object.assign(new Event(type, { cancelable: true }), {
-            clientX,
-            clientY,
+            clientX: clientX + CONTENT_PADDING,
+            clientY: clientY + CONTENT_PADDING,
             pointerId: 1,
             button,
             buttons,
@@ -314,7 +317,7 @@ describe("GhosttyTerminalSurface visibility", () => {
     surface.input.dispatchEvent(new Event("input"));
     harness.flushFrame();
     expect(input.style.opacity).toBe("1");
-    expect(input.style.left).toBe(`${4 + 2 * 8}px`);
+    expect(input.style.left).toBe(`${CONTENT_PADDING + 2 * 8}px`);
     expect(input.style.width).toBe("17px");
     expect(harness.onData).not.toHaveBeenCalled();
 
@@ -502,14 +505,14 @@ describe("GhosttyTerminalSurface visibility", () => {
     const rows = Array.from({ length: 10 }, (_, index) => `row ${index}`);
     surface.write(`\x1b[?1049h\x1b[H${rows.join("\r\n")}`);
     harness.flushFrame();
-    harness.pointer("pointerdown", 5, 1, {}, 0, 50);
-    harness.pointer("pointermove", 45, 1, {}, 0, 50);
-    expect(surface.getSelection()).toBe("row 6");
+    harness.pointer("pointerdown", 5, 1, {}, 0, 40);
+    harness.pointer("pointermove", 45, 1, {}, 0, 40);
+    expect(surface.getSelection()).toBe("row 8");
 
-    // The pointer stays over the row that output scrolls "row 8" into.
+    // The pointer stays over the row that output scrolls "row 10" into.
     surface.write("\r\nrow 10\r\nrow 11");
-    harness.pointer("pointermove", 53, 1, {}, 0, 50);
-    expect(surface.getSelection()).toBe("row 6\nrow 7\nrow 8");
+    harness.pointer("pointermove", 53, 1, {}, 0, 40);
+    expect(surface.getSelection()).toBe("row 8\nrow 9\nrow 10");
   });
 
   it("scrolls when the wheel turns over the scrollbar", async () => {

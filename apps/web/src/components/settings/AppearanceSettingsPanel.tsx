@@ -8,6 +8,7 @@ import {
   type HtmlPreviewWidth,
   type EnvironmentIdentificationMode,
   type FileExplorerSide,
+  type IconPack,
   MAX_APPEARANCE_CONTRAST,
   MAX_GLASS_OPACITY,
   MAX_PANEL_ANIMATION_DURATION_MS,
@@ -86,6 +87,12 @@ const CHAT_WIDTH_LABELS: Record<ChatWidth, string | Msg> = {
 const FILE_EXPLORER_SIDE_LABELS: Record<FileExplorerSide, string | Msg> = {
   right: msg({ context: "file explorer side" })`Right`,
   left: msg({ context: "file explorer side" })`Left`,
+};
+
+// Fork: the app's own icons, or the rounder set the Synara fork uses.
+const ICON_PACK_LABELS: Record<IconPack, string> = {
+  lucide: "T3 Code",
+  synara: "Synara",
 };
 
 const HTML_PREVIEW_WIDTH_LABELS: Record<HtmlPreviewWidth, string | Msg> = {
@@ -346,6 +353,36 @@ export function AppearanceSettingsPanel() {
         />
         <ThreadDetailsItemsRow />
         <SidebarRowLayoutRow />
+        <SettingsRow
+          {...searchableSetting("icon-pack")}
+          description={gt`Choose the style of the icons across the app. Synara's are rounder and lighter.`}
+          resetAction={
+            settings.iconPack !== DEFAULT_UNIFIED_SETTINGS.iconPack ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset icon pack to default`}
+                onClick={() => updateSettings({ iconPack: DEFAULT_UNIFIED_SETTINGS.iconPack })}
+              />
+            ) : null
+          }
+          control={
+            <div className="w-full sm:w-40">
+              <Select
+                value={settings.iconPack}
+                onValueChange={(value) => {
+                  if (value === "lucide" || value === "synara") updateSettings({ iconPack: value });
+                }}
+              >
+                <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Icon pack`}>
+                  <SelectValue>{ICON_PACK_LABELS[settings.iconPack]}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  <SelectItem value="lucide">{gt`T3 Code (default)`}</SelectItem>
+                  <SelectItem value="synara">{ICON_PACK_LABELS.synara}</SelectItem>
+                </SelectPopup>
+              </Select>
+            </div>
+          }
+        />
         <SettingsRow
           {...searchableSetting("file-explorer-side")}
           description={gt`Choose which side of the chat shows the file explorer and the files you open. The other panels stay on the right.`}

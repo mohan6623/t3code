@@ -3125,7 +3125,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               )}`,
               gt`This permanently clears conversation history for these threads.`,
             ].join("\n"),
-            { variant: "destructive" },
+            { variant: "destructive", confirmLabel: gt`Delete` },
           ),
         );
         if (confirmed._tag === "Failure" || !confirmed.value) return;
@@ -3429,7 +3429,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "archive": {
             if (confirmThreadArchive) {
               const confirmed = await settlePromise(() =>
-                api.dialogs.confirm(gt`Archive thread "${{ title: thread.title }}"?`),
+                api.dialogs.confirm(gt`Archive thread "${{ title: thread.title }}"?`, {
+                  confirmLabel: gt`Archive`,
+                }),
               );
               if (confirmed._tag === "Failure" || !confirmed.value) return;
             }
@@ -3462,7 +3464,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     gt`Delete thread "${{ title: thread.title }}"?`,
                     gt`This permanently clears conversation history for this thread.`,
                   ].join("\n"),
-                  { variant: "destructive" },
+                  { variant: "destructive", confirmLabel: gt`Delete` },
                 ),
               );
               if (confirmed._tag === "Failure" || !confirmed.value) return;

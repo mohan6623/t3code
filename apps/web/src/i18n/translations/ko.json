@@ -6343,7 +6343,6 @@
   "6443f220f6574402": [["path"], " 미리 보기"],
   "32fc3d65c651252d": "작업 확인",
   "ba27d9c3929e12cb": "이 작업에는 확인이 필요합니다.",
-  "e74139c17fab1fa1": "확인",
   "4e1e3ca19a39d805": [["environmentLabel"], "에 새 기기가 로그인했습니다"],
   "eafabd7f251f7a5b": [
     [
@@ -7837,20 +7836,14 @@
   "6a3e1703658aff72": "libghostty-vt를 초기화할 수 없습니다",
   "8b9207fb5f694c45": [["message"], ". 다시 시도하려면 터미널을 닫았다가 다시 여세요."],
   "75564189a4660dd1": "터미널에서 찾기",
-  "7ddf4a6c388df5f9": "단일",
-  "8439849a7c713585": "위아래",
-  "bceed73aed25e9b6": "좌우",
   "d3b0cba53b777347": [["terminal"], " 닫기(", ["shortcut"], ")"],
   "b628586cd575faab": [["terminal"], " 닫기"],
   "e7a3239dc21174b3": ["터미널 가로 분할(그룹당 최대 ", ["max"], "개)"],
-  "2dabec80d98ce6b2": ["터미널 가로 분할(", ["shortcut"], ")"],
   "aaafb6a4f3355d07": "터미널 가로 분할",
   "129d1cbe6990b980": ["터미널 세로 분할(그룹당 최대 ", ["max"], "개)"],
-  "300065c53d4e60d0": ["터미널 세로 분할(", ["shortcut"], ")"],
   "e2efa801a5814a3b": "터미널 세로 분할",
   "bd22b36110d6dd8f": ["새 터미널(", ["shortcut"], ")"],
   "455a49ba1fb24aef": "새 터미널",
-  "cbbd08753f9cc234": ["터미널 닫기(", ["shortcut"], ")"],
   "c058cbab7f260701": "터미널 닫기",
   "9b1326a11cfe3308": "이 스레드에는 아직 터미널 세션이 없습니다.",
   "f49a87f1d9610d58": "워크트리 스레드가 시작될 때와 해당 폴더가 복원될 때 실행됩니다",
@@ -22523,5 +22516,13 @@
   "7648d8c2cdc53077": "composer rest resting scroll wheel conversation timeline shrink minimize",
   "43690602c2932d30": "compact compaction send button context window history resume claude",
   "1848f90490ef6426": "composer meter usage tokens circle",
-  "dd78cf0fc58f4681": "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color composer mascot runner pixel character clawd custom favorite hidden auto compact native sessions import resume"
+  "dd78cf0fc58f4681": "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color composer mascot runner pixel character clawd custom favorite hidden auto compact native sessions import resume",
+  "423bf0fb5c489b8d": "확인",
+  "dda0b75fc5854fda": "삭제",
+  "10befdba38464294": "앱 전체의 아이콘 스타일을 선택하세요. Synara 아이콘은 더 둥글고 가볍습니다.",
+  "7850431c84f1c29f": "아이콘 팩을 기본값으로 재설정",
+  "761b8ba641f3de1b": "아이콘 팩",
+  "a95552cd507bc11a": "T3 Code(기본값)",
+  "f836717bf804aff8": "아이콘 스타일 테마 팩 synara 둥근 윤곽선",
+  "3d3c56bb4466ac41": "터미널 작업"
 }

@@ -6874,7 +6874,6 @@
   "6443f220f6574402": ["Vorschau von ", ["path"]],
   "32fc3d65c651252d": "Aktion bestätigen",
   "ba27d9c3929e12cb": "Diese Aktion erfordert deine Bestätigung.",
-  "e74139c17fab1fa1": "Bestätigen",
   "4e1e3ca19a39d805": ["Neues Gerät bei ", ["environmentLabel"], " angemeldet"],
   "eafabd7f251f7a5b": [
     "Neues Gerät bei ",
@@ -8443,20 +8442,14 @@
     ". Schließe das Terminal und öffne es erneut, um es noch einmal zu versuchen."
   ],
   "75564189a4660dd1": "Im Terminal suchen",
-  "7ddf4a6c388df5f9": "Einzeln",
-  "8439849a7c713585": "Gestapelt",
-  "bceed73aed25e9b6": "Nebeneinander",
   "d3b0cba53b777347": [["terminal"], " schließen (", ["shortcut"], ")"],
   "b628586cd575faab": [["terminal"], " schließen"],
   "e7a3239dc21174b3": ["Terminal horizontal teilen (max. ", ["max"], " pro Gruppe)"],
-  "2dabec80d98ce6b2": ["Terminal horizontal teilen (", ["shortcut"], ")"],
   "aaafb6a4f3355d07": "Terminal horizontal teilen",
   "129d1cbe6990b980": ["Terminal vertikal teilen (max. ", ["max"], " pro Gruppe)"],
-  "300065c53d4e60d0": ["Terminal vertikal teilen (", ["shortcut"], ")"],
   "e2efa801a5814a3b": "Terminal vertikal teilen",
   "bd22b36110d6dd8f": ["Neues Terminal (", ["shortcut"], ")"],
   "455a49ba1fb24aef": "Neues Terminal",
-  "cbbd08753f9cc234": ["Terminal schließen (", ["shortcut"], ")"],
   "c058cbab7f260701": "Terminal schließen",
   "9b1326a11cfe3308": "Noch keine Terminal-Sitzungen für diesen Thread.",
   "f49a87f1d9610d58": "Läuft, wenn ein Worktree-Thread startet und wenn sein Ordner wiederhergestellt wird",
@@ -23796,5 +23789,13 @@
   "7648d8c2cdc53077": "composer rest resting scroll wheel conversation timeline shrink minimize",
   "43690602c2932d30": "compact compaction send button context window history resume claude",
   "1848f90490ef6426": "composer meter usage tokens circle",
-  "dd78cf0fc58f4681": "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color composer mascot runner pixel character clawd custom favorite hidden auto compact native sessions import resume"
+  "dd78cf0fc58f4681": "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color composer mascot runner pixel character clawd custom favorite hidden auto compact native sessions import resume",
+  "423bf0fb5c489b8d": "Bestätigen",
+  "dda0b75fc5854fda": "Löschen",
+  "10befdba38464294": "Wähle den Stil der Symbole in der App. Die von Synara sind runder und leichter.",
+  "7850431c84f1c29f": "Symbolpaket auf Standard zurücksetzen",
+  "761b8ba641f3de1b": "Symbolpaket",
+  "a95552cd507bc11a": "T3 Code (Standard)",
+  "f836717bf804aff8": "symbole icons stil design paket synara rund kontur",
+  "3d3c56bb4466ac41": "Terminalaktionen"
 }

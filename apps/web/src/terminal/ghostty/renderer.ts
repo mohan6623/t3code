@@ -5,6 +5,7 @@ import {
   type GhosttyColor,
   type GhosttySnapshot,
 } from "./core";
+import { drawBoxGlyph, isBoxGlyph } from "./boxGlyphs";
 
 export interface GhosttyCellMetrics {
   readonly width: number;
@@ -19,6 +20,8 @@ export interface GhosttyCellRange {
 
 const DEFAULT_SELECTION_BACKGROUND = "rgba(72, 122, 191, 0.35)";
 const POWERLINE_LINE_WIDTH = 1;
+// Fork: upstream uses 1.35, which crowds the bundled JetBrains Mono.
+const LINE_HEIGHT = 1.45;
 
 type CellPoint = readonly [x: number, y: number];
 type PowerlineShape =
@@ -128,7 +131,14 @@ function ghosttyTextRunEnd(
       end += 1;
       continue;
     }
-    if (next.text.length === 0 || POWERLINE_SHAPES.has(next.text) || !sameStyle(next)) break;
+    if (
+      next.text.length === 0 ||
+      POWERLINE_SHAPES.has(next.text) ||
+      isBoxGlyph(next.text) ||
+      !sameStyle(next)
+    ) {
+      break;
+    }
     end += 1;
   }
   return end;
@@ -219,7 +229,7 @@ export function measureGhosttyCell(
   const ascent = verticalMeasurement.actualBoundingBoxAscent || fontSize;
   const descent = verticalMeasurement.actualBoundingBoxDescent;
   const glyphHeight = ascent + descent;
-  const height = Math.max(1, Math.round(fontSize * 1.35), Math.ceil(glyphHeight));
+  const height = Math.max(1, Math.round(fontSize * LINE_HEIGHT), Math.ceil(glyphHeight));
   return {
     width: Math.max(1, widthMeasurement.width),
     height,
@@ -370,6 +380,19 @@ export function renderGhosttySnapshot(options: {
         runStart += 1;
         continue;
       }
+      if (isBoxGlyph(first.text)) {
+        if (!first.invisible) {
+          const left = padding + runStart * metrics.width;
+          drawBoxGlyph(context, first.text, cssColor(first.foreground), {
+            left,
+            top,
+            width: metrics.width,
+            height,
+          });
+        }
+        runStart += 1;
+        continue;
+      }
       const runEnd = ghosttyTextRunEnd(row.cells, runStart, (cell) => sameTextStyle(cell, first));
       const text = row.cells
         .slice(runStart, runEnd)
@@ -458,7 +481,14 @@ export function renderGhosttySnapshot(options: {
             height,
             0,
           );
-        } else {
+        } else if (
+          !drawBoxGlyph(context, cell.text, cssColor(snapshot.background), {
+            left,
+            top,
+            width,
+            height,
+          })
+        ) {
           context.font = fontForCell(cell, fontSize, fontFamily);
           context.textAlign = wide ? "center" : "start";
           context.save();

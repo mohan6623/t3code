@@ -373,6 +373,10 @@ export type ChatWidth = typeof ChatWidth.Type;
 export const FileExplorerSide = Schema.Literals(["right", "left"]);
 export type FileExplorerSide = typeof FileExplorerSide.Type;
 
+// Fork: which drawing style the app's icons use.
+export const IconPack = Schema.Literals(["lucide", "synara"]);
+export type IconPack = typeof IconPack.Type;
+
 /** How wide inline HTML previews grow: "chat" keeps them in the chat column. */
 export const HtmlPreviewWidth = Schema.Literals(["chat", "wide", "full"]);
 export type HtmlPreviewWidth = typeof HtmlPreviewWidth.Type;
@@ -442,6 +446,7 @@ export const ClientSettingsSchema = Schema.Struct({
   fileExplorerSide: FileExplorerSide.pipe(
     Schema.withDecodingDefault(Effect.succeed("right" as const)),
   ),
+  iconPack: IconPack.pipe(Schema.withDecodingDefault(Effect.succeed("lucide" as const))),
   htmlPreviewWidth: HtmlPreviewWidth.pipe(
     Schema.withDecodingDefault(Effect.succeed("chat" as const)),
   ),

@@ -348,15 +348,18 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     void launched.result;
   };
   const addTerminalSurfaceStable = useStableCallback(addTerminalSurface);
-  const splitPanelTerminal = (direction: "horizontal" | "vertical" = "horizontal") => {
+  const splitPanelTerminal = (
+    direction: "horizontal" | "vertical" = "horizontal",
+    surface = activeRightPanelSurface,
+  ) => {
     if (
       !activeThreadRef ||
-      activeRightPanelSurface?.kind !== "terminal" ||
-      activeRightPanelSurface.terminalIds.length >= MAX_TERMINALS_PER_GROUP
+      surface?.kind !== "terminal" ||
+      surface.terminalIds.length >= MAX_TERMINALS_PER_GROUP
     ) {
       return;
     }
-    const surfaceId = activeRightPanelSurface.id;
+    const surfaceId = surface.id;
     const launched = terminalActions.launchTerminal({
       place: (terminalId) =>
         useRightPanelStore

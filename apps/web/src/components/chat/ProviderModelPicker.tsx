@@ -321,6 +321,24 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         }}
         initialFocus={isCoarsePointer ? popupRef : searchInputRef}
         align="start"
+        // Opens above the composer and slides over it when vertical space is short, matching upstream
+        // docked picker placement instead of jumping sideways to the top of the viewport.
+        {...(props.isComposerOwned
+          ? {
+              side: "top" as const,
+              collisionAvoidance: {
+                side: "shift" as const,
+                align: "shift" as const,
+                fallbackAxisSide: "none" as const,
+              },
+            }
+          : {
+              collisionAvoidance: {
+                side: "flip" as const,
+                align: "shift" as const,
+                fallbackAxisSide: "none" as const,
+              },
+            })}
         className="before:hidden"
         padding="none"
         touchBackdrop

@@ -108,7 +108,30 @@ const TEXT = "text-2xs leading-none text-muted-foreground tabular-nums";
 
 /** Percent and reset time in fixed columns, so every card's figures line up. */
 function Figures({ windows, now, compact }: Pick<SummaryProps, "windows" | "now" | "compact">) {
-  const figures = (
+  if (compact) {
+    const resets = windows.map((window) => resetsIn(window, now));
+    const hasReset = resets.some((reset) => reset !== null);
+    // Fork: in the composer badge, hug the figures tightly with no fixed w-12 gap.
+    return (
+      <FoldingLabel>
+        <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+          <span className="flex shrink-0 flex-col gap-0.5 text-end text-foreground/80">
+            {windows.map((window) => (
+              <span key={window.id}>{clampPercent(window.usedPercent)}%</span>
+            ))}
+          </span>
+          {hasReset ? (
+            <span className="flex shrink-0 flex-col gap-0.5">
+              {windows.map((window, index) => (
+                <span key={window.id}>{resets[index] ?? "\u00a0"}</span>
+              ))}
+            </span>
+          ) : null}
+        </span>
+      </FoldingLabel>
+    );
+  }
+  return (
     <span className="flex shrink-0 flex-col gap-0.5">
       {windows.map((window) => (
         <span key={window.id} className="flex items-center gap-1.5">
@@ -120,7 +143,6 @@ function Figures({ windows, now, compact }: Pick<SummaryProps, "windows" | "now"
       ))}
     </span>
   );
-  return compact ? <FoldingLabel>{figures}</FoldingLabel> : figures;
 }
 
 /**

@@ -29,7 +29,11 @@ import * as IdleCompactionService from "./IdleCompactionService.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
-import { idleCompactionWindow, type IdleCompactionRecords } from "./IdleCompaction.ts";
+import {
+  antigravityAutoCompactionRun,
+  idleCompactionWindow,
+  type IdleCompactionRecords,
+} from "./IdleCompaction.ts";
 
 const NOW_MS = Date.parse("2026-10-19T12:00:00.000Z");
 const MINUTE_MS = 60_000;
@@ -536,6 +540,127 @@ describe("IdleCompactionService", () => {
         yield* Deferred.await(done);
       }).pipe(Effect.provide(dependencies), Effect.withTracer(tracer));
       expect(dispatches).toBe(test.dispatches);
+    }),
+  );
+
+  it.effect.each([
+    { name: "default 400k reached", usedTokens: 400_000, config: undefined, dispatches: 1 },
+    { name: "below default 400k", usedTokens: 399_999, config: undefined, dispatches: 0 },
+    {
+      name: "custom 500k reached",
+      usedTokens: 500_000,
+      config: { autoCompactWindow: "500000" },
+      dispatches: 1,
+    },
+    {
+      name: "explicitly cleared",
+      usedTokens: 600_000,
+      config: { autoCompactWindow: "" },
+      dispatches: 0,
+    },
+  ] as const)("auto-compacts Antigravity threads at configured threshold ($name)", (scenario) =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW_MS);
+      const antigravityId = ProviderInstanceId.make("antigravity");
+      const base = records({ usedTokens: scenario.usedTokens });
+      const data: OrchestrationV2ThreadProjection = {
+        ...base,
+        thread: {
+          ...base.thread,
+          providerInstanceId: antigravityId,
+          modelSelection: { instanceId: antigravityId, model: "gemini-4-neon" },
+        },
+        runs: base.runs.map((run) => ({
+          ...run,
+          providerInstanceId: antigravityId,
+          modelSelection: { instanceId: antigravityId, model: "gemini-4-neon" },
+          checkpointId: CheckpointId.make("checkpoint-1"),
+        })),
+        providerThreads: base.providerThreads.map((thread) => ({
+          ...thread,
+          driver: ProviderDriverKind.make("antigravity"),
+          providerInstanceId: antigravityId,
+          contextUsage: {
+            usedTokens: scenario.usedTokens,
+            maxTokens: 1_000_000,
+            compactsAutomatically: true,
+            autoCompactThreshold: 400_000,
+          },
+        })),
+        providerTurns: [],
+        attempts: [],
+        nodes: [],
+        subagents: [],
+        providerSessions: [],
+        plans: [],
+        checkpointScopes: [],
+        checkpoints: [],
+        contextHandoffs: [],
+        visibleTurnItems: [],
+      };
+      if (scenario.config?.autoCompactWindow === undefined) {
+        expect(
+          antigravityAutoCompactionRun(data, 400_000, NOW_MS)?.runId ?? null,
+        ).toBe(scenario.dispatches === 1 ? runId : null);
+      }
+
+      let dispatches = 0;
+      const done = yield* Deferred.make<void>();
+      const tracer = Tracer.make({
+        span: (options) => {
+          const span = new Tracer.NativeSpan(options);
+          const end = span.end.bind(span);
+          span.end = (...args) => {
+            end(...args);
+            if (span.name === "IdleCompactionService.compactWhenDue")
+              Deferred.doneUnsafe(done, Effect.void);
+          };
+          return span;
+        },
+      });
+      const dependencies = Layer.mergeAll(
+        Layer.mock(Orchestrator.OrchestratorV2)({
+          streamDomainEvents: Stream.make({
+            id: EventId.make("antigravity-completed"),
+            type: "run.updated",
+            threadId,
+            runId,
+            occurredAt: at(),
+            payload: data.runs[0]!,
+          }),
+          dispatch: () =>
+            Effect.sync(() => {
+              dispatches++;
+              return { sequence: 1, storedEvents: [] };
+            }),
+          hasUnsettledCheckpointCapture: () => Effect.succeed(false),
+        }),
+        Layer.mock(ProjectionStore.ProjectionStoreV2)({
+          getThread: () => Effect.succeed(data.thread),
+          getThreadRecords: () => Effect.succeed(data),
+          getMessagesById: () =>
+            Effect.succeed(new Map(data.messages.map((message) => [message.id, message]))),
+        }),
+        Layer.mock(ServerSettings.ServerSettingsService)({
+          getSettings: Effect.succeed({
+            ...DEFAULT_SERVER_SETTINGS,
+            providerInstances: {
+              antigravity: {
+                driver: ProviderDriverKind.make("antigravity"),
+                enabled: true,
+                ...(scenario.config ? { config: scenario.config } : {}),
+              },
+            },
+          }),
+        }),
+        noScheduledTasks,
+      );
+      yield* Effect.gen(function* () {
+        const service = yield* IdleCompactionService.make;
+        yield* service.start();
+        yield* Deferred.await(done);
+      }).pipe(Effect.provide(dependencies), Effect.withTracer(tracer));
+      expect(dispatches).toBe(scenario.dispatches);
     }),
   );
 });

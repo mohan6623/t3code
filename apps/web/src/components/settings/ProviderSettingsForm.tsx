@@ -44,6 +44,7 @@ export interface ProviderSettingsFieldModel {
   /** Typed `SettingsSecretValue`: may name a secret provider reference instead of a value. */
   readonly acceptsSecretReference?: boolean | undefined;
   readonly defaultBooleanValue?: boolean | undefined;
+  readonly defaultStringValue?: string | undefined;
   /** Whether the field's schema decodes a typed string; one it rejects is never stored. */
   readonly accepts?: ((value: string) => boolean) | undefined;
 
@@ -91,6 +92,16 @@ function readFieldBooleanDefault(
   const decodeDefault = Schema.decodeUnknownOption(fieldSchema as Schema.Decoder<unknown>);
   const decoded = decodeDefault(undefined);
   return Option.isSome(decoded) && typeof decoded.value === "boolean" ? decoded.value : undefined;
+}
+
+function readFieldStringDefault(
+  fieldSchema: ProviderClientDefinition["settingsSchema"]["fields"][string],
+): string | undefined {
+  const decodeDefault = Schema.decodeUnknownOption(fieldSchema as Schema.Decoder<unknown>);
+  const decoded = decodeDefault(undefined);
+  return Option.isSome(decoded) && typeof decoded.value === "string" && decoded.value.length > 0
+    ? decoded.value
+    : undefined;
 }
 
 function fieldAcceptsString(
@@ -154,6 +165,10 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   [
     "Compact after 100,000 to 1,000,000 tokens. Leave empty to use Claude's default.",
     msg("Compact after 100,000 to 1,000,000 tokens. Leave empty to use Claude's default."),
+  ],
+  [
+    "Compact after 100,000 to 1,000,000 tokens. Leave empty to use Antigravity's default.",
+    msg("Compact after 100,000 to 1,000,000 tokens. Leave empty to use Antigravity's default."),
   ],
   [
     "When to compact an idle thread over 200,000 tokens: after you return, just before its prompt cache expires, or never. Overrides the default in Providers > Advanced.",
@@ -243,6 +258,7 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string | Msg> = new Map([
   ],
   ["e.g. --chrome", msg("e.g. --chrome")],
   ["e.g. 300000", msg("e.g. 300000")],
+  ["e.g. 400000", msg("e.g. 400000")],
   ["Optional", msg({ context: "placeholder of an optional settings field" })`Optional`],
   ["Automatic", msg({ context: "placeholder, chosen automatically when empty" })`Automatic`],
   ["Registry default", msg("Registry default")],
@@ -351,7 +367,11 @@ export function deriveProviderSettingsFields(
           ...(acceptsSecretReference(fieldSchema) ? { acceptsSecretReference: true } : {}),
           ...(formAnnotation.control === "switch"
             ? { defaultBooleanValue: readFieldBooleanDefault(fieldSchema) }
-            : {}),
+            : !isSecretSetting(fieldSchema) &&
+                formAnnotation.control !== "select" &&
+                formAnnotation.control !== "commandArguments"
+              ? { defaultStringValue: readFieldStringDefault(fieldSchema) }
+              : {}),
           accepts: fieldAcceptsString(fieldSchema),
           ...(formAnnotation.control === "select" && formAnnotation.options
             ? {
@@ -501,10 +521,10 @@ function ProviderCommandArguments({
   );
 }
 
-function readProviderConfigString(config: unknown, key: string): string {
-  if (config === null || typeof config !== "object") return "";
+function readProviderConfigString(config: unknown, key: string, defaultValue = ""): string {
+  if (config === null || typeof config !== "object") return defaultValue;
   const value = (config as Record<string, unknown>)[key];
-  return typeof value === "string" ? value : "";
+  return typeof value === "string" ? value : defaultValue;
 }
 
 function readProviderConfigBoolean(config: unknown, key: string, defaultValue = false): boolean {
@@ -666,7 +686,7 @@ function ProviderSettingsTextInput({
   readonly descriptionId: string | undefined;
   readonly onChange: ProviderSettingsFormProps["onChange"];
 }) {
-  const persisted = readProviderConfigString(value, field.key);
+  const persisted = readProviderConfigString(value, field.key, field.defaultStringValue);
   const [rejectedState, setRejectedState] = useState<{
     readonly persisted: string;
     readonly value: string;
@@ -776,7 +796,7 @@ function ProviderSettingsFieldRow({
           id={inputId}
           aria-describedby={descriptionId}
           className="w-full max-w-full @min-[32rem]/settings-row:w-[min(24rem,50cqw)]"
-          value={readProviderConfigString(value, field.key)}
+          value={readProviderConfigString(value, field.key, field.defaultStringValue)}
           onChange={(event) =>
             onChange(nextProviderConfigWithFieldValue(value, field, event.target.value))
           }
@@ -886,7 +906,7 @@ function ProviderSettingsFieldRow({
           <Textarea
             id={inputId}
             className={cn(variant === "card" && "mt-1.5")}
-            value={readProviderConfigString(value, field.key)}
+            value={readProviderConfigString(value, field.key, field.defaultStringValue)}
             onChange={(event) =>
               onChange(nextProviderConfigWithFieldValue(value, field, event.target.value))
             }
@@ -913,7 +933,7 @@ function ProviderSettingsFieldRow({
             className="mt-1.5"
             type={field.secret ? undefined : type}
             autoComplete={!field.secret && field.control === "password" ? "off" : undefined}
-            value={readProviderConfigString(value, field.key)}
+            value={readProviderConfigString(value, field.key, field.defaultStringValue)}
             onCommit={(next) => onChange(nextProviderConfigWithFieldValue(value, field, next))}
             placeholder={field.placeholder}
             spellCheck={false}
@@ -923,7 +943,7 @@ function ProviderSettingsFieldRow({
             id={inputId}
             type={field.secret ? undefined : type}
             autoComplete={!field.secret && field.control === "password" ? "off" : undefined}
-            value={readProviderConfigString(value, field.key)}
+            value={readProviderConfigString(value, field.key, field.defaultStringValue)}
             onChange={(event) =>
               onChange(nextProviderConfigWithFieldValue(value, field, event.target.value))
             }

@@ -830,6 +830,8 @@ export interface AcpAdapterV2Flavor {
   readonly reportsPerTurnPromptUsage?: boolean;
   /** Antigravity 1.5+ usage: inputTokens leaves out cachedReadTokens, while outputTokens already includes thoughtTokens. */
   readonly geminiPromptUsage?: boolean;
+  /** Optional configured token threshold below the model window where T3 auto-compacts. */
+  readonly autoCompactThreshold?: number | undefined;
   /**
    * Fails a dispatched prompt after this long with no update for its session while no
    * agent request, tool or subagent is open, and replaces the agent before the next turn.
@@ -3509,16 +3511,34 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
 
         const emitProviderEvent = (event: ProviderAdapter.ProviderAdapterV2Event) =>
           Queue.offer(events, event).pipe(Effect.asVoid);
+        const applyAutoCompactThreshold = (
+          usage: ThreadTokenUsageSnapshot,
+        ): ThreadTokenUsageSnapshot => {
+          const threshold = flavor.autoCompactThreshold;
+          if (threshold === undefined || threshold <= 0) return usage;
+          if (usage.maxTokens !== undefined && usage.maxTokens !== null && threshold >= usage.maxTokens) {
+            return usage;
+          }
+          return {
+            ...usage,
+            compactsAutomatically: true,
+            autoCompactThreshold: threshold,
+          };
+        };
         const withModelContextWindow = Effect.fnUntraced(function* (
           sessionId: string,
           usage: ThreadTokenUsageSnapshot,
         ) {
-          if (sessionId !== (yield* Ref.get(activeSessionId))) return usage;
+          if (sessionId !== (yield* Ref.get(activeSessionId))) {
+            return applyAutoCompactThreshold(usage);
+          }
           const selection = yield* Ref.get(activeSelection);
           const setup = yield* Ref.get(activeSessionSetup);
-          if (selection === null || setup === null) return usage;
+          if (selection === null || setup === null) return applyAutoCompactThreshold(usage);
           const maxTokens = flavor.getModelContextWindow?.(selection, setup);
-          return maxTokens === undefined ? usage : { ...usage, maxTokens };
+          return applyAutoCompactThreshold(
+            maxTokens === undefined ? usage : { ...usage, maxTokens },
+          );
         });
         const publishProviderThreadState = Effect.fnUntraced(function* (
           sessionId: string,
@@ -7738,11 +7758,12 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             );
             if (stateEvent === undefined) return;
             if (stateEvent._tag === "UsageUpdated") {
+              const usage = yield* withModelContextWindow(notification.sessionId, stateEvent.usage);
               yield* Ref.update(contextUsageBySessionId, (current) =>
-                new Map(current).set(notification.sessionId, stateEvent.usage),
+                new Map(current).set(notification.sessionId, usage),
               );
               if (context?.nativeThreadId === notification.sessionId) {
-                context.contextUsage = stateEvent.usage;
+                context.contextUsage = usage;
               }
             } else {
               const metadata = yield* Ref.modify(nativeMetadataBySessionId, (current) => {

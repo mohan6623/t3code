@@ -2,6 +2,7 @@ import {
   CommandId,
   IDLE_COMPACTION_TEXT,
   MessageId,
+  resolveAntigravityAutoCompactWindow,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
   scheduledTaskThreadMode,
@@ -17,7 +18,7 @@ import * as Stream from "effect/Stream";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { idleCompactionWindow } from "./IdleCompaction.ts";
+import { antigravityAutoCompactionRun, idleCompactionWindow } from "./IdleCompaction.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
@@ -64,13 +65,14 @@ export const make = Effect.gen(function* () {
       while (true) {
         const current = yield* settings.getSettings;
         const thread = yield* projections.getThread(threadId);
-        const claudeInstance = Object.hasOwn(current.providerInstances, thread.providerInstanceId)
-          ? current.providerInstances[thread.providerInstanceId]?.driver === "claudeAgent"
-          : thread.providerInstanceId === "claudeAgent";
-        const mode = resolveIdleCompaction(current, thread.providerInstanceId);
+        const instanceDriver = Object.hasOwn(current.providerInstances, thread.providerInstanceId)
+          ? current.providerInstances[thread.providerInstanceId]?.driver
+          : thread.providerInstanceId === "claudeAgent" ||
+              thread.providerInstanceId === "antigravity"
+            ? thread.providerInstanceId
+            : undefined;
         if (
-          !claudeInstance ||
-          mode === "off" ||
+          (instanceDriver !== "claudeAgent" && instanceDriver !== "antigravity") ||
           !resolveProjectProviderInstanceEnabled(
             current,
             thread.projectId,
@@ -78,6 +80,82 @@ export const make = Effect.gen(function* () {
           )
         )
           return;
+        if (instanceDriver === "antigravity") {
+          const threshold = resolveAntigravityAutoCompactWindow(current, thread.providerInstanceId);
+          if (threshold === null) return;
+          const activeProviderThreadIds =
+            thread.activeProviderThreadId === null ? [] : [thread.activeProviderThreadId];
+          const records = yield* projections.getThreadRecords(
+            threadId,
+            [
+              "runs",
+              "messages",
+              "providerThreads",
+              "providerTurns",
+              "runtimeRequests",
+              "turnItems",
+              "contextTransfers",
+            ],
+            {
+              messageRunIds: [run.id],
+              turnItemStatuses: ["pending", "running", "waiting"],
+              runStatuses: ["preparing", "starting", "running", "rolled_back"],
+              includeLatestRun: true,
+              providerThreadIds: activeProviderThreadIds,
+              providerTurnThreadIds: activeProviderThreadIds,
+              latestProviderTurnUsageOnly: true,
+              runtimeRequestStatuses: ["pending"],
+              contextTransferStatuses: ["pending"],
+            },
+          );
+          const recordsThreshold = resolveAntigravityAutoCompactWindow(
+            current,
+            records.thread.providerInstanceId,
+          );
+          if (
+            recordsThreshold === null ||
+            !resolveProjectProviderInstanceEnabled(
+              current,
+              records.thread.projectId,
+              records.thread.providerInstanceId,
+            )
+          )
+            return;
+          const latestRun = records.runs
+            .filter((candidate) => candidate.status !== "cancelled" || candidate.startedAt !== null)
+            .reduce<(typeof records.runs)[number] | undefined>(
+              (latest, candidate) =>
+                latest === undefined || candidate.ordinal > latest.ordinal ? candidate : latest,
+              undefined,
+            );
+          if (latestRun?.status === "completed" && latestRun.id !== run.id) {
+            run = latestRun;
+            continue;
+          }
+          const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+          const due = antigravityAutoCompactionRun(records, recordsThreshold, nowMs);
+          if (due?.runId !== run.id) return;
+          // Wait for turn-end checkpoint capture; its commit emits run.updated again with checkpointId.
+          if (
+            !latestRun?.checkpointId &&
+            (yield* orchestrator.hasUnsettledCheckpointCapture(threadId))
+          )
+            return;
+          yield* orchestrator.dispatch({
+            type: "message.dispatch",
+            commandId: CommandId.make(`server:auto-compact:${threadId}:${run.id}`),
+            messageId: MessageId.make(`auto-compact:${threadId}:${run.id}`),
+            threadId,
+            text: IDLE_COMPACTION_TEXT,
+            attachments: [],
+            createdBy: "agent",
+            creationSource: "server",
+            dispatchMode: { type: "start_immediately" },
+          });
+          return;
+        }
+        const mode = resolveIdleCompaction(current, thread.providerInstanceId);
+        if (mode === "off") return;
         const nextRunMs = yield* nextScheduledRunMs(threadId, run.userMessageId);
         if (mode !== "beforeCacheExpires" && nextRunMs === null) return;
         const activeProviderThreadIds =

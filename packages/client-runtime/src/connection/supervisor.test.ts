@@ -293,10 +293,14 @@ const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?:
   const connect = Effect.fn("TestConnectionDriver.connect")(function* (
     entry: ConnectionCatalogEntry,
     reportProgress: (progress: ConnectionDriver.ConnectionDriverProgress) => Effect.Effect<void>,
+    connectOptions?: { readonly routeOrder?: ConnectionDriver.RouteOrder },
   ) {
     yield* reportProgress({ stage: "preparing" });
-    return yield* ConnectionDriver.connectOverRoutes(entry, checkRoute, (route) =>
-      connectRoute(route.target, reportProgress),
+    return yield* ConnectionDriver.connectOverRoutes(
+      entry,
+      checkRoute,
+      (route) => connectRoute(route.target, reportProgress),
+      connectOptions?.routeOrder,
     );
   });
 
@@ -1669,6 +1673,42 @@ describe("EnvironmentSupervisor routes", () => {
       );
       expect(yield* Ref.get(harness.prepareCount)).toBe(1);
     }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect(
+    "completes promotion to a slow better route instead of bouncing back to an unchecked fallback",
+    () =>
+      Effect.gen(function* () {
+        const harness = yield* makeHarness({
+          checkRoute: (route) =>
+            route.target._tag === "BearerConnectionTarget"
+              ? Effect.sleep("700 millis").pipe(Effect.as("answered" as const))
+              : Effect.succeed("unchecked"),
+          prepare: (_attempt, target) => Effect.succeed(preparedFor(target)),
+        });
+        const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_RELAY_ENTRY, {
+          initiallyDesired: true,
+        }).pipe(Effect.provide(harness.dependencies));
+
+        // Initial connect misses the 500ms head start and lands on the unchecked fallback.
+        yield* TestClock.adjust("500 millis");
+        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
+        expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
+          "RelayConnectionTarget",
+        );
+
+        // Next better-route check preflights the slow direct route (700ms), then promotes to it.
+        yield* TestClock.adjust("60 seconds");
+        yield* TestClock.adjust("700 millis");
+        yield* TestClock.adjust("700 millis");
+        yield* awaitState(
+          supervisor.state,
+          (state) => state.phase === "connected" && state.generation === 2,
+        );
+        expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
+          "BearerConnectionTarget",
+        );
+      }).pipe(Effect.provide(TestClock.layer())),
   );
 
   it.effect("tries a slow tailnet route that answered before a dead LAN route", () =>

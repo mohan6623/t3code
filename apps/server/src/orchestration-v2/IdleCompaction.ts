@@ -23,29 +23,19 @@ export type IdleCompactionRecords = Pick<
   | "contextTransfers"
 >;
 
-/**
- * When an idle Claude thread should compact, or null when it should not. The
- * window ends when the prompt cache of Claude's last request expires (1h on
- * subscriptions, 5m on API keys); compacting after that pays a full uncached
- * read.
- */
-export function idleCompactionWindow(
+function eligibleCompletedRun(
   {
     thread,
     runs,
     messages,
     providerThreads,
-    providerTurns,
     runtimeRequests,
     turnItems,
     contextTransfers,
   }: IdleCompactionRecords,
   nowMs: number,
-): {
-  readonly runId: (typeof runs)[number]["id"];
-  readonly startMs: number;
-  readonly endMs: number;
-} | null {
+  expectedDriver: "claudeAgent" | "antigravity",
+) {
   if (thread.deletedAt !== null || thread.archivedAt !== null) return null;
   if (thread.settledAt !== null || thread.settledOverride === "settled") return null;
   if (thread.snoozedUntil != null && DateTime.toEpochMillis(thread.snoozedUntil) > nowMs)
@@ -60,7 +50,7 @@ export function idleCompactionWindow(
     );
   if (latestRun?.status !== "completed" || latestRun.completedAt === null) return null;
   const message = messages.find((candidate) => candidate.id === latestRun.userMessageId);
-  // Never compact a compaction, so one idle spell compacts at most once.
+  // Never compact a compaction, so one idle or threshold spell compacts at most once.
   if (message === undefined || message.text.trim().toLowerCase() === "/compact") return null;
   if (
     runtimeRequests.some((request) => request.status === "pending") ||
@@ -87,15 +77,35 @@ export function idleCompactionWindow(
   const providerThread = providerThreads.find(
     (candidate) => candidate.id === thread.activeProviderThreadId,
   );
-  // The thread's current selection receives the /compact, so it must still be this Claude session.
+  // The thread's current selection receives the /compact, so it must still be this session.
   if (
-    providerThread?.driver !== "claudeAgent" ||
+    providerThread?.driver !== expectedDriver ||
     providerThread.id !== latestRun.providerThreadId ||
     providerThread.providerInstanceId !== thread.providerInstanceId ||
     latestRun.providerInstanceId !== thread.providerInstanceId
   )
     return null;
-  const usages = providerTurns
+  return { latestRun, providerThread };
+}
+
+/**
+ * When an idle Claude thread should compact, or null when it should not. The
+ * window ends when the prompt cache of Claude's last request expires (1h on
+ * subscriptions, 5m on API keys); compacting after that pays a full uncached
+ * read.
+ */
+export function idleCompactionWindow(
+  records: IdleCompactionRecords,
+  nowMs: number,
+): {
+  readonly runId: IdleCompactionRecords["runs"][number]["id"];
+  readonly startMs: number;
+  readonly endMs: number;
+} | null {
+  const eligible = eligibleCompletedRun(records, nowMs, "claudeAgent");
+  if (eligible === null) return null;
+  const { latestRun, providerThread } = eligible;
+  const usages = records.providerTurns
     .filter((turn) => turn.providerThreadId === providerThread.id && turn.tokenUsage !== undefined)
     .map((turn) => turn.tokenUsage!)
     .toSorted((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
@@ -106,4 +116,29 @@ export function idleCompactionWindow(
   const endMs = expiresAt === undefined ? Number.NaN : Date.parse(expiresAt);
   if (!Number.isFinite(endMs) || nowMs >= endMs) return null;
   return { runId: latestRun.id, startMs: endMs - LEAD_MS, endMs };
+}
+
+/**
+ * Whether a completed Antigravity run has reached the configured auto-compact
+ * token threshold and should immediately dispatch `/compact`.
+ */
+export function antigravityAutoCompactionRun(
+  records: IdleCompactionRecords,
+  thresholdTokens: number,
+  nowMs: number,
+): {
+  readonly runId: IdleCompactionRecords["runs"][number]["id"];
+} | null {
+  if (!Number.isFinite(thresholdTokens) || thresholdTokens <= 0) return null;
+  const eligible = eligibleCompletedRun(records, nowMs, "antigravity");
+  if (eligible === null) return null;
+  const { latestRun, providerThread } = eligible;
+  const latestTurnTokens = records.providerTurns
+    .filter((turn) => turn.providerThreadId === providerThread.id && turn.tokenUsage !== undefined)
+    .map((turn) => turn.tokenUsage!)
+    .toSorted((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0]
+    ?.usedTokens;
+  const usedTokens = providerThread.contextUsage?.usedTokens ?? latestTurnTokens ?? 0;
+  if (usedTokens < thresholdTokens) return null;
+  return { runId: latestRun.id };
 }

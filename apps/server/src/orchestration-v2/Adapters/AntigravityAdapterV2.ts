@@ -110,6 +110,7 @@ export interface AntigravityAdapterV2Options {
   >;
   readonly withProcess: AntigravityAuth["withProcess"];
   readonly defaultModel: Effect.Effect<string | undefined>;
+  readonly autoCompactWindow?: string | undefined;
   readonly supportsNativeGoals?: Effect.Effect<boolean>;
   readonly onSessionStarted?: (
     started: AcpSessionRuntime.AcpSessionRuntimeStartResult,
@@ -382,6 +383,12 @@ export function makeAntigravityAcpAdapterFlavor(
     promptInactivityTimeout: "15 minutes",
     reportsPerTurnPromptUsage: true,
     geminiPromptUsage: true,
+    ...(() => {
+      const threshold = Number(options.autoCompactWindow ?? "");
+      return Number.isInteger(threshold) && threshold > 0
+        ? { autoCompactThreshold: threshold }
+        : {};
+    })(),
     ...(profileDirectory === undefined
       ? {}
       : {

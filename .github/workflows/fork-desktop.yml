@@ -17,6 +17,10 @@ name: Fork Desktop
 # Secrets (repository settings):
 # - MACOS_SELF_SIGN_P12: base64 of the self-signed code-signing .p12.
 # - MACOS_SELF_SIGN_P12_PASSWORD: its password.
+# - ANDROID_KEYSTORE: base64 of the PKCS12 keystore that signs the Android app.
+#   Android refuses an update signed by another key, so losing it means a
+#   reinstall on every phone.
+# - ANDROID_KEYSTORE_PASSWORD: its password.
 
 on:
   push:
@@ -339,6 +343,101 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Upstream's "preview" variant is its nightly look, with a package name of its
+  # own, so it installs beside the store app. T3 Connect sign-in already allows
+  # that package. Push notifications need upstream's Firebase file, which the
+  # fork does not have.
+  build_android:
+    name: Build Android arm64
+    needs: version
+    if: github.ref != 'refs/heads/custom/redesign'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      APP_VARIANT: preview
+      MOBILE_VERSION_POLICY: appVersion
+      # Upstream's over-the-air updates would replace the fork's code.
+      T3CODE_MOBILE_UPDATES_ENABLED: "0"
+      T3CODE_MOBILE_VERSION: ${{ needs.version.outputs.version }}
+      EXPO_NO_GIT_STATUS: "1"
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Require the signing key
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [[ -z "$ANDROID_KEYSTORE" || -z "$ANDROID_KEYSTORE_PASSWORD" ]]; then
+            echo "::error::Add the ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD secrets (see the top of this workflow)."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+
+      - name: Install mobile dependencies
+        run: vp install --filter=@t3tools/mobile... --filter=@t3tools/scripts...
+
+      - name: Setup Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Generate the Android project
+        working-directory: apps/mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          vp exec expo prebuild --clean --platform android --no-install
+          # Android installs an update only when this number grows.
+          code="${T3CODE_MOBILE_VERSION##*.}"
+          sed -i -E "s/versionCode [0-9]+/versionCode $code/" android/app/build.gradle
+          grep -q "versionCode $code" android/app/build.gradle
+
+      - name: Build APK
+        working-directory: apps/mobile/android
+        run: >-
+          ./gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a
+          -x lintVitalAnalyzeRelease -x lintVitalRelease --no-daemon --console=plain
+
+      # The generated project signs with the public debug key; this replaces it.
+      - name: Sign APK
+        shell: bash
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          keystore="$RUNNER_TEMP/fork-android.p12"
+          printf '%s' "$ANDROID_KEYSTORE" | base64 --decode > "$keystore"
+          mkdir -p release
+          apk="release/T3-Code-$T3CODE_MOBILE_VERSION-arm64.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
+            --out "$apk" apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          rm "$keystore"
+          "$tools/apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/certs.txt"
+          if grep -q "CN=Android Debug" "$RUNNER_TEMP/certs.txt"; then
+            echo "::error::The APK still carries the debug signature."
+            exit 1
+          fi
+
+      - name: Upload Android app
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-arm64
+          path: release/*.apk
+          if-no-files-found: error
+          retention-days: 1
+
   # Publishes only once every platform built, so an updater never finds a
   # release without its manifest, and never an app whose SSH environments
   # cannot start.
@@ -353,6 +452,8 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           path: release
+          # The Android app joins the release later; see publish_android.
+          pattern: "{cli,desktop}-*"
           merge-multiple: true
 
       # The app's update popup reads only the part above <details>, in order: the
@@ -465,3 +566,22 @@ jobs:
             while read -r tag; do
               gh release delete "$tag" --repo "$RELEASE_REPOSITORY" --cleanup-tag --yes
             done
+
+  # Apart from the desktop release, so a slow or failed Android build never
+  # holds back a desktop update.
+  publish_android:
+    name: Add the Android app to the release
+    needs: [version, publish, build_android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Download the Android app
+        uses: actions/download-artifact@v8
+        with:
+          name: android-arm64
+          path: release
+
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v${{ needs.version.outputs.version }}" release/*.apk --repo "$RELEASE_REPOSITORY" --clobber

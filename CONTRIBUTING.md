@@ -1,7 +1,7 @@
 # Contributing
 
 T3 Code is a project built by and for the community of agentic devs pushing the absolute limits of
-modern AI tools.
+modern AI tools. 
 
 That said, it is also ours.
 

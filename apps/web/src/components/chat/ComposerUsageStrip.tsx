@@ -40,7 +40,14 @@ import {
   clampPercent,
   resetsIn,
 } from "./UsageSummaryStyles";
-import { accountProblem, cacheMinutesLeft, otherUsageAccounts } from "./ComposerUsageStrip.logic";
+import {
+  accountProblem,
+  cacheMinutesLeft,
+  formatCacheMinutes,
+  formatUsageWindowLabel,
+  orderAntigravityWindows,
+  otherUsageAccounts,
+} from "./ComposerUsageStrip.logic";
 
 const MINUTE = 60_000;
 /** Badge layout: one text line beside stacked bars, or one row per window. */
@@ -67,14 +74,16 @@ function usableLimits(provider: ServerProvider): ServerProviderUsageLimits | nul
 }
 
 /**
- * The windows to show. Cursor reports an overall figure plus one pool per
- * billing tier; the two pools are shown, Cursor's own models above API models,
- * and the overall figure (their sum, not a third quota) is left out.
+ * The windows to show. Antigravity puts Gemini ahead of third-party models;
+ * Cursor reports an overall figure plus one pool per billing tier, so the two
+ * pools are shown, Cursor's own models above API models, and the overall
+ * figure (their sum, not a third quota) is left out.
  */
 function relevantWindows(
   provider: ServerProvider,
   limits: ServerProviderUsageLimits,
 ): readonly ServerProviderUsageWindow[] {
+  if (provider.driver === "antigravity") return orderAntigravityWindows(limits.windows);
   if (provider.driver !== "cursor") return limits.windows;
   const pools = ["autoPercentUsed", "apiPercentUsed"].flatMap((id) =>
     limits.windows.filter((window) => window.id === id),
@@ -85,11 +94,12 @@ function relevantWindows(
 /** Cursor's panel order: its own models, then other models, then the overall figure. */
 const CURSOR_PANEL_ORDER = ["autoPercentUsed", "apiPercentUsed", "totalPercentUsed"];
 
-/** The windows the panel lists. Cursor's overall figure goes last; it is the pools' sum. */
+/** The windows the panel lists. Antigravity puts Gemini first; Cursor's overall goes last. */
 function panelWindows(
   provider: ServerProvider,
   limits: ServerProviderUsageLimits,
 ): readonly ServerProviderUsageWindow[] {
+  if (provider.driver === "antigravity") return orderAntigravityWindows(limits.windows);
   if (provider.driver !== "cursor") return limits.windows;
   const rank = (id: string) => {
     const index = CURSOR_PANEL_ORDER.indexOf(id);
@@ -132,10 +142,12 @@ function ProviderIcon({ provider, className }: { provider: ServerProvider; class
 
 /** One limit inside an account card: name, bar, what is left, and when it resets. */
 function WindowRow({
+  provider,
   window,
   color,
   now,
 }: {
+  provider: ServerProvider;
   window: ServerProviderUsageWindow;
   color: string;
   now: number;
@@ -145,7 +157,9 @@ function WindowRow({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="truncate font-medium text-foreground">{window.label}</span>
+        <span className="truncate font-medium text-foreground">
+          {formatUsageWindowLabel(provider, window)}
+        </span>
         <span className="shrink-0 font-medium text-foreground tabular-nums">
           {gt("{percent}% used", { percent: clampPercent(window.usedPercent) })}
         </span>
@@ -271,7 +285,13 @@ function AccountCard({
       {open ? (
         <div className="flex flex-col gap-3 border-t px-2.5 pt-2.5 pb-3">
           {windows.map((window) => (
-            <WindowRow key={window.id} window={window} color={color} now={now} />
+            <WindowRow
+              key={window.id}
+              provider={provider}
+              window={window}
+              color={color}
+              now={now}
+            />
           ))}
           <BankedResets
             provider={provider}
@@ -406,9 +426,10 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
   // One bar per window the plan has: the 5-hour session above the weekly
   // limit, or a single bar for plans with only one of them.
   const rows = badgeWindows(windows);
+  const rowResets = rows.map((window) => resetsIn(window, now));
   const summary = rows
-    .map((window) => {
-      const reset = resetsIn(window, now);
+    .map((window, index) => {
+      const reset = rowResets[index];
       return `${clampPercent(window.usedPercent)}%${reset ? ` ${reset}` : ""}`;
     })
     .join(" · ");
@@ -501,16 +522,19 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
               )}
             >
               {splitRows ? (
-                <span className="flex shrink-0 flex-col whitespace-nowrap">
-                  {rows.map((window) => (
-                    <span key={window.id} className="flex gap-1.5">
-                      {/* Fixed width so both rows' reset times start in one column. */}
-                      <span className="w-6 shrink-0 text-end">
-                        {clampPercent(window.usedPercent)}%
-                      </span>
-                      <span>{resetsIn(window, now)}</span>
+                <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                  <span className="flex shrink-0 flex-col text-end">
+                    {rows.map((window) => (
+                      <span key={window.id}>{clampPercent(window.usedPercent)}%</span>
+                    ))}
+                  </span>
+                  {rowResets.some((reset) => reset !== null) ? (
+                    <span className="flex shrink-0 flex-col">
+                      {rows.map((window, index) => (
+                        <span key={window.id}>{rowResets[index] ?? "\u00a0"}</span>
+                      ))}
                     </span>
-                  ))}
+                  ) : null}
                 </span>
               ) : (
                 <span className="shrink-0 whitespace-nowrap">{summary}</span>
@@ -531,13 +555,21 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
               )}
             >
               <TimerIcon className="size-3" aria-hidden />
-              {cacheMinutes}m
+              {formatCacheMinutes(cacheMinutes)}
             </span>
           </span>
         ) : null}
       </PopoverTrigger>
-      <PopoverPopup side="top" align="end" width="md" padding="compact">
-        <div className="flex max-h-[min(70vh,36rem)] flex-col gap-2 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <PopoverPopup
+        side="top"
+        align="end"
+        // Fork: stay on the trigger's vertical axis instead of jumping sideways to the top corner.
+        collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "none" }}
+        width="md"
+        padding="compact"
+        scrollbar="hidden"
+      >
+        <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2 px-0.5 pb-1">
             {pickingStyle ? (
               <button

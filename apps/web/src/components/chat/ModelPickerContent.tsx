@@ -177,9 +177,10 @@ function adjacentModelPickerProvider(input: {
 
 const EMPTY_MODEL_JUMP_LABELS = new Map<string, string>();
 const MODEL_LIST_ESTIMATED_ITEM_SIZE = 52;
-// Fork: one fixed, compact height for every tab, in `--spacing` units (18rem).
-// The rail can make it taller, so every provider icon stays reachable.
-const PICKER_COMPACT_UNITS = 72;
+// Rendered heights in `--spacing` units. Chrome is the search box and list padding, plus a 1px border.
+const ROW_UNITS = 8;
+const ROW_SEPARATOR_UNITS = 0.5;
+const LIST_CHROME_UNITS = 15.5;
 
 function ModelListSeparator() {
   return <div className="h-0.5" />;
@@ -366,8 +367,6 @@ function useProviderRefresh(environmentId: EnvironmentId | null) {
   };
   return { canRefresh: environmentId !== null && canRefresh, refreshing, refresh };
 }
-
-const PICKER_MAX_HEIGHT = "min(28rem, calc(var(--available-height, 28rem) - 2px))";
 
 export const ModelPickerContent = memo(function ModelPickerContent(props: {
   environmentId: EnvironmentId | null;
@@ -662,6 +661,33 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   );
   const isLocked = lockedProvider !== null;
   const isSearching = searchQuery.trim().length > 0;
+  // Fit the tallest tab so switching tabs never resizes the popup and moves the rail under the cursor.
+  const tallestTabUnits = (() => {
+    const unitsByTab = new Map<ProviderInstanceId | "favorites", number>();
+    const addRow = (tab: ProviderInstanceId | "favorites") => {
+      const previous = unitsByTab.get(tab);
+      unitsByTab.set(
+        tab,
+        previous === undefined ? ROW_UNITS : previous + ROW_SEPARATOR_UNITS + ROW_UNITS,
+      );
+    };
+    const tabsWithLegacyRow = new Set<ProviderInstanceId>();
+    for (const model of flatModels) {
+      if (!matchesLockedProvider(model)) continue;
+      const isFavorite = favoritesSet.has(providerModelKey(model.instanceId, model.slug));
+      if (isFavorite) addRow("favorites");
+      if (model.isLegacy && !isFavorite) {
+        tabsWithLegacyRow.add(model.instanceId);
+      } else {
+        addRow(model.instanceId);
+      }
+    }
+    for (const instanceId of tabsWithLegacyRow) addRow(instanceId);
+    for (const [instanceId, subProviders] of subProvidersByInstance) {
+      for (const _subProvider of subProviders) addRow(instanceId);
+    }
+    return Math.max(0, ...unitsByTab.values());
+  })();
   // Inside one provider's tab the provider line repeats the selected rail icon on every row.
   const rowsMixProviders = isSearching || selectedInstanceId === "favorites";
   const lockedDisabledInstanceIds = (() => {
@@ -693,15 +719,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     return [...available, ...disabled];
   })();
   const showSidebar = !isSearching && sidebarInstanceEntries.length > 0;
-  // Fork: the rail's own height in spacing units, so every provider icon stays
-  // reachable however short the open tab is. Icons are 9 units with 1-unit gaps
-  // and padding; favorites adds a 1px separator, refresh a 1-unit top pad.
-  const railUnits = (() => {
-    if (!showSidebar) return 0;
-    const items = 1 + sidebarInstanceEntries.length + (providerRefresh.canRefresh ? 1 : 0);
-    const children = items + 1;
-    return 2 + items * 9 + 0.25 + (providerRefresh.canRefresh ? 1 : 0) + (children - 1);
-  })();
   const instanceOrder = instanceEntries.map((entry) => entry.instanceId);
 
   const filteredModels = (() => {
@@ -958,15 +975,12 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       <WindowKeyDownListener onKeyDown={onWindowKeyDown} />
       <div
         ref={pickerContentRef}
-        className="relative flex w-screen max-w-90 flex-row overflow-hidden"
-        // Fork: the same compact height on every tab, so switching tabs never resizes
-        // (and never moves) the popup; long lists scroll. Only a long rail makes it taller.
+        className="relative flex max-h-86.5 w-screen max-w-90 flex-row overflow-hidden"
         style={
           isSearching
-            ? { maxHeight: PICKER_MAX_HEIGHT, height: searchHeight }
+            ? { height: searchHeight }
             : {
-                maxHeight: PICKER_MAX_HEIGHT,
-                height: `min(calc(var(--spacing) * ${Math.max(PICKER_COMPACT_UNITS, railUnits)} + 1px), ${PICKER_MAX_HEIGHT})`,
+                minHeight: `min(calc(var(--spacing) * ${tallestTabUnits + LIST_CHROME_UNITS} + 1px), calc(var(--spacing) * 86.5))`,
               }
         }
         data-model-picker-content="true"

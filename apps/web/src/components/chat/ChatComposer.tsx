@@ -2892,6 +2892,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   } = useComposerActionRow(
     restingLayout ? promptRowElement : null,
     controlsInStrip && !isComposerResting,
+    floating,
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports the resting state to ChatView's ref before paint
   useLayoutEffect(() => {

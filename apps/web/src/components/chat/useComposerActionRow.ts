@@ -33,14 +33,15 @@ const ATTACH_ICON_INSET_PX = 6;
  */
 const INLINE_RETURN_MARGIN_PX = 12;
 /**
- * Fork: a row this wide keeps the actions beside the last line of a long
- * prompt. The separate action row is a mostly empty extra row of height.
+ * Fork: a floating composer this wide keeps the actions beside the last line of
+ * a long prompt, because the action row's extra height covers the panel below.
  */
-const INLINE_ACTIONS_MIN_ROW_WIDTH_PX = 480;
+const FLOATING_INLINE_ACTIONS_MIN_ROW_WIDTH_PX = 480;
 
 function measureComposerActionRow(
   row: HTMLElement,
   usesActionRow: boolean,
+  floating: boolean,
 ): ComposerActionRowLayout | null {
   const editor = row.querySelector<HTMLElement>('[data-testid="composer-editor"]');
   const surface = row.closest<HTMLElement>('[data-chat-composer-surface="true"]');
@@ -81,7 +82,9 @@ function measureComposerActionRow(
     attachShift,
   });
 
-  if (row.clientWidth >= INLINE_ACTIONS_MIN_ROW_WIDTH_PX) return layout(false);
+  if (floating && row.clientWidth >= FLOATING_INLINE_ACTIONS_MIN_ROW_WIDTH_PX) {
+    return layout(false);
+  }
 
   // A second paragraph is a second line, even when it is still empty.
   if (editor.querySelectorAll("p").length > 1) return layout(true);
@@ -140,11 +143,13 @@ function measureComposerActionRow(
 /**
  * Measures the prompt row against the actions that sit on it. `row` is null
  * while the actions are not laid over the prompt row. `enabled` is false while
- * the prompt must stay on one line, as in the resting composer.
+ * the prompt must stay on one line, as in the resting composer. `floating` is
+ * the composer over a maximized panel.
  */
 export function useComposerActionRow(
   row: HTMLElement | null,
   enabled: boolean,
+  floating: boolean,
 ): ComposerActionRowLayout {
   const [layout, setLayout] = useState(UNMEASURED_LAYOUT);
   const currentRef = useRef(UNMEASURED_LAYOUT);
@@ -154,7 +159,7 @@ export function useComposerActionRow(
     if (!row) return;
     const measure = () => {
       const current = currentRef.current;
-      const next = measureComposerActionRow(row, enabled && current.needsActionRow);
+      const next = measureComposerActionRow(row, enabled && current.needsActionRow, floating);
       if (next === null) return;
       const resolved = enabled ? next : { ...next, needsActionRow: false };
       if (
@@ -192,7 +197,7 @@ export function useComposerActionRow(
       stopObserving();
       mutationObserver.disconnect();
     };
-  }, [enabled, row]);
+  }, [enabled, floating, row]);
 
   if (!row) return UNMEASURED_LAYOUT;
   return enabled ? layout : { ...layout, needsActionRow: false };

@@ -828,6 +828,50 @@ it("Enter on an empty prompt resumes an interrupted thread", async () => {
   );
 });
 
+// Fork: the floating composer over a maximized panel.
+it("a wide composer gives a longer prompt the full width, except over a maximized panel", async () => {
+  const style = document.createElement("style");
+  style.textContent = stylesheet;
+  document.head.append(style);
+  using _style = { [Symbol.dispose]: () => style.remove() };
+  const thread = threadWithHistory("thread-action-row", 1);
+  using _environment = installFakeEnvironment([thread]);
+  await page.viewport(1440, 900);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  const promptReachesUnderActions = () => {
+    const actions = document.querySelector('[data-chat-composer-actions="right"]');
+    expect(actions).not.toBeNull();
+    const prompt = editor.element().getBoundingClientRect();
+    expect(prompt.width).toBeGreaterThan(480);
+    return prompt.right > actions!.getBoundingClientRect().left;
+  };
+
+  await act(() => useComposerDraftStore.getState().setPrompt(threadRef, "One line"));
+  await vi.waitFor(() => expect(promptReachesUnderActions()).toBe(false));
+  await act(() => useComposerDraftStore.getState().setPrompt(threadRef, "First\n\nSecond"));
+  await vi.waitFor(() => expect(promptReachesUnderActions()).toBe(true));
+
+  await act(() => {
+    useRightPanelStore.getState().open(threadRef, "files");
+    useRightPanelStore.getState().setMaximized(threadRef, true);
+  });
+  await vi.waitFor(() => expect(promptReachesUnderActions()).toBe(false));
+});
+
 it("opening a thread or returning to the window on a touch tablet does not focus the composer", async () => {
   const realMatchMedia = window.matchMedia.bind(window);
   using _touch = vi

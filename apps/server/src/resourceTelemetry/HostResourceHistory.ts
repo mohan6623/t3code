@@ -43,7 +43,7 @@ const decodePersisted = Schema.decodeUnknownOption(PersistedHistoryJson);
 const encodePersisted = Schema.encodeEffect(PersistedHistoryJson);
 
 export function usedFractions(snapshot: HostResourcesSnapshot) {
-  const { diskTotalBytes, diskAvailableBytes } = snapshot;
+  const { diskTotalBytes = null, diskFreeBytes = null } = snapshot;
   return {
     cpu: snapshot.cpuUtilization,
     memory:
@@ -51,8 +51,8 @@ export function usedFractions(snapshot: HostResourcesSnapshot) {
         ? 1 - snapshot.availableMemoryBytes / snapshot.totalMemoryBytes
         : null,
     disk:
-      diskTotalBytes !== undefined && diskAvailableBytes !== undefined && diskTotalBytes > 0
-        ? 1 - diskAvailableBytes / diskTotalBytes
+      diskTotalBytes !== null && diskFreeBytes !== null && diskTotalBytes > 0
+        ? 1 - diskFreeBytes / diskTotalBytes
         : null,
   };
 }

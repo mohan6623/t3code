@@ -66,6 +66,7 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+]", command: "navigation.forward", when: "!terminalFocus" },
   { key: "mod+j", command: "terminal.toggle" },
   { key: "mod+alt+b", command: "rightPanel.toggle" },
+  { key: "mod+alt+e", command: "rightPanel.toggleMaximized" },
   // Fork: the composer under a maximized panel.
   { key: "mod+alt+k", command: "rightPanel.toggleComposer" },
   { key: "mod+shift+b", command: "threadPanel.toggle", when: "!terminalFocus" },

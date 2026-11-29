@@ -31,6 +31,33 @@ export function preferences(settings: ServerSettings) {
     },
   };
 }
+const GB = 1e9;
+const gigabytes = (bytes: number) => Math.round((bytes / GB) * 10) / 10;
+
+const machine = Effect.gen(function* () {
+  const hostResources = yield* HostResources.HostResources;
+  const [snapshot, pressure] = yield* Effect.all([hostResources.read, hostResources.readPressure], {
+    concurrency: "unbounded",
+  });
+  return {
+    pressure: {
+      memory: pressure.memory,
+      cpu: pressure.cpu,
+      io: pressure.io,
+      disk: pressure.disk,
+    },
+    cpuCount: snapshot.cpuCount,
+    cpuUsedPercent:
+      snapshot.cpuUtilization === null ? null : Math.round(snapshot.cpuUtilization * 100),
+    memoryAvailableGb: gigabytes(snapshot.availableMemoryBytes),
+    memoryTotalGb: gigabytes(snapshot.totalMemoryBytes),
+    diskFreeGb:
+      snapshot.diskFreeBytes === undefined || snapshot.diskFreeBytes === null
+        ? null
+        : gigabytes(snapshot.diskFreeBytes),
+  };
+});
+
 const access = Effect.gen(function* () {
   const context = yield* readCaller();
   const environment = yield* Environment.ServerEnvironment;
@@ -61,15 +88,14 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
     Effect.gen(function* () {
       const { descriptor } = yield* access;
       const host = yield* (yield* HostResources.HostResources).read;
-      const { diskTotalBytes, diskAvailableBytes } = host;
-      const hasDisk = diskTotalBytes !== undefined && diskAvailableBytes !== undefined;
+      const { diskTotalBytes = null, diskFreeBytes = null } = host;
       return {
         label: descriptor.label,
         cpuCount: host.cpuCount,
         memoryTotalGb: gb(host.totalMemoryBytes),
         memoryFreeGb: gb(host.availableMemoryBytes),
-        diskTotalGb: hasDisk ? gb(diskTotalBytes) : null,
-        diskFreeGb: hasDisk ? gb(diskAvailableBytes) : null,
+        diskTotalGb: diskTotalBytes === null ? null : gb(diskTotalBytes),
+        diskFreeGb: diskFreeBytes === null ? null : gb(diskFreeBytes),
         now: {
           cpuPercent: percentOf(host.cpuUtilization),
           memoryPercent:
@@ -77,8 +103,8 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
               ? percentOf(1 - host.availableMemoryBytes / host.totalMemoryBytes)
               : null,
           diskPercent:
-            hasDisk && diskTotalBytes > 0
-              ? percentOf(1 - diskAvailableBytes / diskTotalBytes)
+            diskTotalBytes !== null && diskFreeBytes !== null && diskTotalBytes > 0
+              ? percentOf(1 - diskFreeBytes / diskTotalBytes)
               : null,
         },
         busiestLast30Minutes: yield* busiest(30 * 60_000),
@@ -96,6 +122,7 @@ export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
         serverVersion: descriptor.serverVersion,
         platform: descriptor.platform,
         preferences: preferences(current),
+        machine: yield* machine,
       };
     }),
   ),

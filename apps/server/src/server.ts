@@ -346,7 +346,9 @@ const layerUsage = UsageService.layer.pipe(
 
 const layerResourceDiagnostics = Layer.mergeAll(
   // Fork: the history recorder shares the one HostResources instance.
-  HostResourceHistory.layer.pipe(Layer.provideMerge(HostResources.layer)),
+  HostResourceHistory.layer.pipe(
+    Layer.provideMerge(HostResources.layer.pipe(Layer.provide(layerNativeTelemetry))),
+  ),
   layerResourceTelemetry,
   ProcessDiagnostics.layer.pipe(Layer.provide(layerResourceTelemetry)),
   ProcessResourceMonitor.layer.pipe(Layer.provide(layerResourceTelemetry)),

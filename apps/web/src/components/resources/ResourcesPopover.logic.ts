@@ -24,7 +24,7 @@ export interface HostUsage {
 }
 
 export function hostUsage(snapshot: HostResourcesSnapshot): HostUsage {
-  const { diskTotalBytes, diskAvailableBytes } = snapshot;
+  const { diskTotalBytes = null, diskFreeBytes = null } = snapshot;
   return {
     cpu: snapshot.cpuUtilization,
     memory:
@@ -32,8 +32,8 @@ export function hostUsage(snapshot: HostResourcesSnapshot): HostUsage {
         ? 1 - snapshot.availableMemoryBytes / snapshot.totalMemoryBytes
         : null,
     disk:
-      diskTotalBytes !== undefined && diskAvailableBytes !== undefined && diskTotalBytes > 0
-        ? 1 - diskAvailableBytes / diskTotalBytes
+      diskTotalBytes !== null && diskFreeBytes !== null && diskTotalBytes > 0
+        ? 1 - diskFreeBytes / diskTotalBytes
         : null,
   };
 }

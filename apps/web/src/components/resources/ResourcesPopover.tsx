@@ -215,15 +215,15 @@ function UsageTiles({
       count: snapshot.cpuCount,
     }),
     memory: formatBytes(snapshot.totalMemoryBytes),
-    disk: snapshot.diskTotalBytes === undefined ? "" : formatBytes(snapshot.diskTotalBytes),
+    disk: snapshot.diskTotalBytes == null ? "" : formatBytes(snapshot.diskTotalBytes),
   };
   const detail: Record<ResourceMetric, string> = {
     cpu: "",
     memory: gt("{amount} used", { amount: formatBytes(memoryUsed) }),
     disk:
-      snapshot.diskAvailableBytes === undefined
+      snapshot.diskFreeBytes == null
         ? gt("Unknown on this server version")
-        : gt("{amount} free", { amount: formatBytes(snapshot.diskAvailableBytes) }),
+        : gt("{amount} free", { amount: formatBytes(snapshot.diskFreeBytes) }),
   };
   return (
     <>

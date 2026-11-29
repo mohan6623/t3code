@@ -24,7 +24,7 @@ const readingsFamily = (source: "live" | "recent") =>
       (environmentIdsKey === "" ? [] : (environmentIdsKey.split("\n") as EnvironmentId[])).map(
         (environmentId) => {
           if (source === "live") {
-            const result = get(serverEnvironment.hostResourcesLive({ environmentId, input: {} }));
+            const result = get(serverEnvironment.liveHostResources({ environmentId, input: {} }));
             const snapshot = result._tag === "Success" ? result.value : null;
             return { environmentId, snapshot, usage: snapshot ? hostUsage(snapshot) : null };
           }

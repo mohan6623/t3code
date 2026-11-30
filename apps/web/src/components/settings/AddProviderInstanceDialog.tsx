@@ -473,6 +473,13 @@ export function AddProviderInstanceDialog({
     });
     onOpenChange(false);
   };
+  const handleIdentityKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.defaultPrevented || e.key !== "Enter" || e.repeat || e.nativeEvent.isComposing) return;
+    if (e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    if (isAcpRegistry) void handleSave();
+    else navigateToStep(wizardStep + 1);
+  };
 
   if (addingChatGptAccount) {
     return (
@@ -708,6 +715,7 @@ export function AddProviderInstanceDialog({
                       placeholder={gt("e.g. Work")}
                       value={label}
                       onChange={(event) => setIdentityDraft({ label: event.target.value })}
+                      onKeyDown={handleIdentityKeyDown}
                     />
                   }
                 />
@@ -748,6 +756,7 @@ export function AddProviderInstanceDialog({
                       onChange={(event) => {
                         setIdentityDraft({ instanceIdOverride: event.target.value });
                       }}
+                      onKeyDown={handleIdentityKeyDown}
                       aria-invalid={showInstanceIdError}
                     />
                   }

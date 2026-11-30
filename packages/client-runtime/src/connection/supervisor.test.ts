@@ -857,10 +857,11 @@ describe("EnvironmentSupervisor", () => {
         attempt: 1,
         generation: 1,
         lastFailure: { _tag: "ConnectionTransientError", reason: "transport" },
-        retryAt: (yield* Clock.currentTimeMillis) + 300_000,
+        // Fork: retries cap at 30 s, not upstream's 300 s.
+        retryAt: (yield* Clock.currentTimeMillis) + 30_000,
       });
 
-      yield* TestClock.adjust("299999 millis");
+      yield* TestClock.adjust("29999 millis");
       expect(yield* Ref.get(harness.sessionCount)).toBe(1);
       yield* TestClock.adjust("1 millis");
       const reconnected = yield* awaitState(
@@ -2883,7 +2884,16 @@ describe("EnvironmentSupervisor routes", () => {
     }),
   );
 
-  it.effect.each(["initial", "late", "withdrawn", "withdrawn-upgrade", "omitted"] as const)(
+  const directEndpointReports = [
+    "initial",
+    "late",
+    "withdrawn",
+    "withdrawn-upgrade",
+    "omitted",
+    "retry",
+    "retry-disconnect",
+  ] as const;
+  it.effect.each(directEndpointReports)(
     "learns the %s direct endpoint over T3 Connect",
     (discovery) =>
       Effect.gen(function* () {
@@ -2916,6 +2926,10 @@ describe("EnvironmentSupervisor routes", () => {
         const discoveryProcessed = yield* Deferred.make<void>();
         const discoveryStarted = yield* Deferred.make<void>();
         const finishDiscovery = yield* Deferred.make<void>();
+        const retrying = discovery === "retry" || discovery === "retry-disconnect";
+        const saveAttempts = yield* Ref.make(0);
+        const retryWaiting = yield* Deferred.make<void>();
+        const releaseSaveLock = yield* Deferred.make<void>();
         const lateAddress = "https://fixture.tail1234.ts.net/";
         const learned = yield* Ref.make<ReadonlyArray<string>>([]);
         const harness = yield* makeHarness({
@@ -2940,7 +2954,10 @@ describe("EnvironmentSupervisor routes", () => {
                       }),
                     ),
                   ),
-                ).pipe(Stream.ensuring(Deferred.succeed(discoveryProcessed, undefined)))
+                ).pipe(
+                  Stream.concat(retrying ? Stream.never : Stream.empty),
+                  Stream.ensuring(Deferred.succeed(discoveryProcessed, undefined)),
+                )
               : undefined,
           checkRoute: (route) =>
             route.target._tag === "BearerConnectionTarget"
@@ -2969,6 +2986,16 @@ describe("EnvironmentSupervisor routes", () => {
                 allowInsecure: true,
               });
               if (routes === null) return Option.none();
+              if (retrying) {
+                const attempt = yield* Ref.updateAndGet(saveAttempts, (count) => count + 1);
+                if (attempt === 1 || (attempt === 2 && discovery === "retry")) {
+                  return yield* transient("Temporary storage failure.");
+                }
+                if (discovery === "retry-disconnect") {
+                  yield* Deferred.succeed(retryWaiting, undefined);
+                  yield* Deferred.await(releaseSaveLock);
+                }
+              }
               const next = entryWithRoutes(entry, routes);
               yield* Ref.set(current, next);
               yield* Ref.update(learned, (all) => [
@@ -2987,6 +3014,23 @@ describe("EnvironmentSupervisor routes", () => {
           yield* Deferred.await(discoveryStarted);
         }
         yield* Deferred.succeed(finishDiscovery, undefined);
+        if (discovery === "retry") {
+          yield* TestClock.adjust("5 seconds");
+          expect(yield* Ref.get(learned)).toContain(
+            `learned:${TARGET.environmentId}:https://fixture.tail1234.ts.net`,
+          );
+          return;
+        }
+        if (discovery === "retry-disconnect") {
+          yield* TestClock.adjust("2 seconds");
+          yield* Deferred.await(retryWaiting);
+          yield* supervisor.disconnect;
+          yield* TestClock.adjust(0);
+          const released = yield* Ref.get(harness.releaseCount);
+          yield* Deferred.succeed(releaseSaveLock, undefined);
+          expect(released).toBe(1);
+          return;
+        }
         if (discovery === "withdrawn-upgrade") {
           yield* Deferred.await(discoveryProcessed);
           yield* TestClock.adjust("60 seconds");

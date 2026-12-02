@@ -147,13 +147,13 @@ function WindowRow({
       <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="truncate font-medium text-foreground">{window.label}</span>
         <span className="shrink-0 font-medium text-foreground tabular-nums">
-          {gt("{percent}% used", { percent: clampPercent(window.usedPercent) })}
+          {gt`${{ percent: clampPercent(window.usedPercent) }}% used`}
         </span>
       </div>
       <Bar percent={window.usedPercent} color={color} className="h-1.5" />
       <div className="flex items-baseline justify-between gap-2 text-2xs text-muted-foreground tabular-nums">
-        <span>{gt("{percent}% left", { percent: remainingPercent(window) })}</span>
-        {reset ? <span>{gt("Resets in {duration}", { duration: reset })}</span> : null}
+        <span>{gt`${{ percent: remainingPercent(window) }}% left`}</span>
+        {reset ? <span>{gt`Resets in ${{ duration: reset }}`}</span> : null}
       </div>
     </div>
   );
@@ -311,7 +311,7 @@ function ProblemCard({ provider, inUse }: { provider: ServerProvider; inUse: boo
           )}
         >
           {problem ? <TriangleAlertIcon aria-hidden className="size-3" /> : null}
-          {problem ?? gt("No limits")}
+          {problem ?? gt`No limits`}
         </span>
       </div>
       {detail ? <p className="mt-1.5 text-2xs text-muted-foreground">{detail}</p> : null}
@@ -439,7 +439,7 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
         render={
           <button
             type="button"
-            aria-label={gt("{provider} usage limits", { provider: providerName(provider) })}
+            aria-label={gt`${{ provider: providerName(provider) }} usage limits`}
             className={cn(
               "flex min-w-0 shrink items-center gap-1.5 overflow-hidden rounded-md px-1.5 text-xs text-muted-foreground/80 tabular-nums hover:bg-muted/50 hover:text-foreground",
               splitRows ? "min-h-6" : "py-0.5",
@@ -467,7 +467,7 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
             )}
           >
             {problem ? <TriangleAlertIcon aria-hidden className="size-3" /> : null}
-            {problem ?? gt("No limits")}
+            {problem ?? gt`No limits`}
           </span>
         ) : splitRows && BADGE_STYLES.has(summaryStyle) ? (
           <UsageSummary
@@ -542,7 +542,7 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
             {pickingStyle ? (
               <button
                 type="button"
-                aria-label={gt("Back to usage limits")}
+                aria-label={gt`Back to usage limits`}
                 onClick={() => setPickingStyle(false)}
                 className="-ms-1 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
               >
@@ -550,16 +550,16 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
               </button>
             ) : null}
             <span className="flex-1 text-sm font-semibold text-foreground">
-              {pickingStyle ? gt("Card style") : gt("Usage limits")}
+              {pickingStyle ? gt`Card style` : gt`Usage limits`}
             </span>
             {pickingStyle ? null : (
               <>
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {gt("{duration} ago", { duration: checkedAgo })}
+                  {gt`${{ duration: checkedAgo }} ago`}
                 </span>
                 <button
                   type="button"
-                  aria-label={gt("Choose how folded cards look")}
+                  aria-label={gt`Choose how folded cards look`}
                   onClick={() => setPickingStyle(true)}
                   className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
@@ -567,7 +567,7 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
                 </button>
                 <button
                   type="button"
-                  aria-label={gt("Refresh usage limits")}
+                  aria-label={gt`Refresh usage limits`}
                   disabled={refreshing}
                   onClick={refresh}
                   className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
@@ -581,7 +581,7 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
             // Each choice previews this account's own limits, as a folded card would show them.
             <div
               role="radiogroup"
-              aria-label={gt("Folded card style")}
+              aria-label={gt`Folded card style`}
               className="flex flex-col gap-1.5"
             >
               {USAGE_SUMMARY_STYLES.map((option) => {

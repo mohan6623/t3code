@@ -111,6 +111,8 @@ export interface GitActionProgressReporter {
 export interface GitRunStackedActionOptions {
   readonly actionId?: string;
   readonly progressReporter?: GitActionProgressReporter;
+  /** Runs right before a feature branch is checked out, after its name is prepared. */
+  readonly beforeCheckout?: Effect.Effect<void, GitManagerServiceError>;
 }
 
 export interface GitLocalStatusOptions {
@@ -684,28 +686,21 @@ function shortenSha(sha: string | undefined): string | null {
   return sha.slice(0, SHORT_SHA_LENGTH);
 }
 
-// Never cut a combining mark off its letter, or leave the first half of an emoji.
+const textGraphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+// Cut at a grapheme boundary: never a mark off its letter, half a flag or a joined emoji.
 function cutText(value: string, end: number): string {
-  let cut = value.slice(0, end).replace(/[\uD800-\uDBFF]$/u, "");
-  // Read one code point: a mark outside the BMP is two code units.
-  while (cut && /^\p{M}/u.test(value.slice(cut.length, cut.length + 2))) {
-    cut = Array.from(cut).slice(0, -1).join("");
+  const boundaries = [0];
+  for (const { index, segment } of textGraphemes.segment(value)) {
+    if (index + segment.length > end) break;
+    boundaries.push(index + segment.length);
   }
-  // Regional indicators pair up from the start of their run, so an odd count
-  // before the cut means it would split a flag.
-  const next = value.codePointAt(cut.length);
-  if (next !== undefined && /\p{RI}/u.test(String.fromCodePoint(next))) {
-    const chars = Array.from(cut);
-    let pairedIndicators = 0;
-    while (/\p{RI}/u.test(chars[chars.length - 1 - pairedIndicators] ?? "")) {
-      pairedIndicators += 1;
-    }
-    if (pairedIndicators % 2 === 1) {
-      chars.pop();
-      cut = chars.join("");
-    }
+  // Segmenter splits some dependent vowel signs (Myanmar ါ) off their letter; drop the letter too.
+  let cut = boundaries.pop() ?? 0;
+  while (cut > 0 && /^\p{M}/u.test(value.slice(cut, cut + 2))) {
+    cut = boundaries.pop() ?? 0;
   }
-  return cut;
+  return value.slice(0, cut);
 }
 
 function truncateText(
@@ -721,6 +716,9 @@ function truncateText(
 function withDescription(title: string, description: string | undefined) {
   return description ? { title, description } : { title };
 }
+
+const COMMIT_INDEX_SYNC_FAILED_DESCRIPTION =
+  "Git could not update its index after the commit. Check git status before your next commit.";
 
 function summarizeGitActionResult(
   result: Pick<GitRunStackedActionResult, "commit" | "push" | "pr">,
@@ -2789,6 +2787,7 @@ export const make = Effect.gen(function* () {
     filePaths?: readonly string[],
     progressReporter?: GitActionProgressReporter,
     actionId?: string,
+    expectedBranch?: string,
   ) {
     const emit = (event: GitActionProgressPayload) =>
       progressReporter && actionId
@@ -2883,6 +2882,7 @@ export const make = Effect.gen(function* () {
     const committed = yield* gitCore
       .commit(cwd, suggestion.subject, suggestion.body, {
         timeoutMs: COMMIT_TIMEOUT_MS,
+        ...(expectedBranch !== undefined ? { expectedBranch } : {}),
         stage: {
           ...(filePaths ? { filePaths } : {}),
           ...(!preResolvedSuggestion && customCommit ? { unverified: true } : {}),
@@ -2893,7 +2893,7 @@ export const make = Effect.gen(function* () {
     if (!committed) {
       return { status: "skipped_no_changes" as const };
     }
-    const { commitSha } = committed;
+    const { commitSha, indexSyncFailed = false } = committed;
     if (currentHookName !== null) {
       yield* emit({
         kind: "hook_finished",
@@ -2907,6 +2907,7 @@ export const make = Effect.gen(function* () {
       status: "created" as const,
       commitSha,
       subject: suggestion.subject,
+      indexSyncFailed,
     };
   });
 
@@ -4446,6 +4447,7 @@ export const make = Effect.gen(function* () {
     cwd: string,
     branch: string | null,
     recordCheckout: (branch: string) => Effect.Effect<void>,
+    beforeCheckout: Effect.Effect<void, GitManagerServiceError>,
     commitMessage?: string,
     filePaths?: readonly string[],
   ) {
@@ -4471,6 +4473,7 @@ export const make = Effect.gen(function* () {
 
     // Fork: a cancelled action stops before it creates the branch.
     yield* cancellationCheckpoint;
+    yield* beforeCheckout;
     yield* gitCore.createRef({ cwd, refName: resolvedBranch });
     yield* Effect.scoped(gitCore.switchRef({ cwd, refName: resolvedBranch })).pipe(
       Effect.tap(() => recordCheckout(resolvedBranch)),
@@ -4545,6 +4548,15 @@ export const make = Effect.gen(function* () {
             detail: "Cannot create a pull request from detached HEAD.",
           });
         }
+        if (input.expectedBranch !== undefined && initialStatus.branch !== input.expectedBranch) {
+          return yield* new GitManagerError({
+            operation: "runStackedAction",
+            cwd: input.cwd,
+            detail: `${input.expectedBranch} is no longer checked out at ${input.cwd}. Nothing was changed.`,
+          });
+        }
+        // A feature branch moves the checkout on purpose; otherwise later steps keep the same branch.
+        const stepBranch = input.featureBranch ? undefined : input.expectedBranch;
 
         let branchStep: { status: "created" | "skipped_not_requested"; name?: string };
         let commitMessageForStep = input.commitMessage;
@@ -4593,6 +4605,7 @@ export const make = Effect.gen(function* () {
             input.cwd,
             initialStatus.branch,
             (branch) => Ref.set(createdBranch, branch),
+            options?.beforeCheckout ?? Effect.void,
             input.commitMessage,
             input.filePaths,
           );
@@ -4616,7 +4629,7 @@ export const make = Effect.gen(function* () {
           );
         }
 
-        const commit = commitAction
+        const commitStep = commitAction
           ? yield* Ref.set(currentPhase, Option.some("commit")).pipe(
               Effect.flatMap(() =>
                 runCommitStep(
@@ -4629,10 +4642,12 @@ export const make = Effect.gen(function* () {
                   input.filePaths,
                   options?.progressReporter,
                   progress.actionId,
+                  stepBranch,
                 ),
               ),
             )
           : { status: "skipped_not_requested" as const };
+        const { indexSyncFailed, ...commit } = { indexSyncFailed: false, ...commitStep };
 
         // Fork: a cancelled action stops before it pushes.
         if (wantsPush) yield* cancellationCheckpoint;
@@ -4645,7 +4660,7 @@ export const make = Effect.gen(function* () {
               })
               .pipe(
                 Effect.tap(() => Ref.set(currentPhase, Option.some("push"))),
-                Effect.flatMap(() => pushCurrentBranch(input.cwd, currentBranch)),
+                Effect.flatMap(() => pushCurrentBranch(input.cwd, currentBranch, stepBranch)),
               )
           : { status: "skipped_not_requested" as const };
 
@@ -4673,13 +4688,16 @@ export const make = Effect.gen(function* () {
               )
           : { status: "skipped_not_requested" as const };
 
-        const toast = yield* buildCompletionToast(input.cwd, {
+        const completionToast = yield* buildCompletionToast(input.cwd, {
           action: input.action,
           branch: branchStep,
           commit,
           push,
           pr,
         });
+        const toast = indexSyncFailed
+          ? { ...completionToast, description: COMMIT_INDEX_SYNC_FAILED_DESCRIPTION }
+          : completionToast;
 
         const result = {
           action: input.action,

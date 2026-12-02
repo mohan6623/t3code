@@ -476,7 +476,20 @@ export const layer: Layer.Layer<
       repositoryStates.set(scopeId, { ...state, seenAt });
     });
 
-    const captureScopeBaseline = (input: {
+    const skipBaselineAfterRepeatedTimeouts = Effect.fnUntraced(function* (input: {
+      readonly scope: OrchestrationV2CheckpointScope;
+      readonly ordinalWithinScope: number;
+    }) {
+      const timeouts = yield* Cache.getOption(captureTimeouts, input.scope.cwd);
+      if (Option.isNone(timeouts) || timeouts.value < 2) return false;
+      yield* Effect.logWarning(
+        "orchestration V2 checkpoint baseline skipped after repeated capture timeouts",
+        { scopeId: input.scope.id, ordinalWithinScope: input.ordinalWithinScope },
+      );
+      return true;
+    });
+
+    const captureScopeBaselineLocked = (input: {
       readonly scope: OrchestrationV2CheckpointScope;
       readonly ordinalWithinScope: number;
       readonly sourceOrdinalWithinScope?: number | undefined;
@@ -520,13 +533,7 @@ export const layer: Layer.Layer<
           // Fork: the copy covers the root repository only, so nested ones still get captured.
           if (copied && (yield* hasBaseline)) return;
 
-          const timeouts = yield* Cache.getOption(captureTimeouts, input.scope.cwd);
-          if (Option.isSome(timeouts) && timeouts.value >= 2) {
-            return yield* Effect.logWarning(
-              "orchestration V2 checkpoint baseline skipped after repeated capture timeouts",
-              { scopeId: input.scope.id, ordinalWithinScope: input.ordinalWithinScope },
-            );
-          }
+          if (yield* skipBaselineAfterRepeatedTimeouts(input)) return;
 
           // Fork: missingOnly fills in repositories a multi-repo baseline does not cover yet.
           yield* captureWorkspaceCheckpoint(
@@ -553,6 +560,20 @@ export const layer: Layer.Layer<
             }),
         ),
       );
+
+    // With no ref to copy, the skip needs no lock: waiting on another thread's capture only to
+    // learn it would hold this turn start for that capture's whole timeout.
+    const captureScopeBaseline = Effect.fnUntraced(function* (
+      input: Parameters<typeof captureScopeBaselineLocked>[0],
+    ) {
+      if (
+        input.sourceOrdinalWithinScope === undefined &&
+        (yield* skipBaselineAfterRepeatedTimeouts(input))
+      ) {
+        return;
+      }
+      return yield* captureScopeBaselineLocked(input);
+    });
 
     // A clean repository is only noted, which costs one status. One with uncommitted work is
     // snapshotted now, before the turn can change it.

@@ -1,6 +1,6 @@
 import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
-import { msg } from "gt-react";
+import { msg, type Msg } from "gt-react";
 import { m } from "~/i18n/messages";
 import * as Schema from "effect/Schema";
 import type { ReactNode } from "react";
@@ -32,23 +32,23 @@ export type UsageSummaryStyle = typeof UsageSummaryStyle.Type;
 
 export const USAGE_SUMMARY_STYLES: ReadonlyArray<{
   readonly id: UsageSummaryStyle;
-  readonly label: string;
+  readonly label: string | Msg;
 }> = [
-  { id: "bars", label: msg("Bars", { $context: "usage card style" }) },
-  { id: "blocks", label: msg("Blocks", { $context: "usage card style" }) },
-  { id: "table", label: msg("Table", { $context: "usage card style" }) },
-  { id: "dots", label: msg("Dots", { $context: "usage card style" }) },
-  { id: "wave", label: msg("Wave", { $context: "usage card style" }) },
-  { id: "tug", label: msg("Tug", { $context: "usage card style" }) },
-  { id: "subdial", label: msg("Dial", { $context: "usage card style" }) },
-  { id: "horizon", label: msg("Horizon", { $context: "usage card style" }) },
-  { id: "fader", label: msg("Fader", { $context: "usage card style" }) },
-  { id: "chevrons", label: msg("Chevrons", { $context: "usage card style" }) },
-  { id: "pie", label: msg("Pie", { $context: "usage card style" }) },
-  { id: "signal", label: msg("Signal", { $context: "usage card style" }) },
-  { id: "hexagons", label: msg("Hexagons", { $context: "usage card style" }) },
-  { id: "sparks", label: msg("Sparks", { $context: "usage card style" }) },
-  { id: "pennants", label: msg("Pennants", { $context: "usage card style" }) },
+  { id: "bars", label: msg({ context: "usage card style" })`Bars` },
+  { id: "blocks", label: msg({ context: "usage card style" })`Blocks` },
+  { id: "table", label: msg({ context: "usage card style" })`Table` },
+  { id: "dots", label: msg({ context: "usage card style" })`Dots` },
+  { id: "wave", label: msg({ context: "usage card style" })`Wave` },
+  { id: "tug", label: msg({ context: "usage card style" })`Tug` },
+  { id: "subdial", label: msg({ context: "usage card style" })`Dial` },
+  { id: "horizon", label: msg({ context: "usage card style" })`Horizon` },
+  { id: "fader", label: msg({ context: "usage card style" })`Fader` },
+  { id: "chevrons", label: msg({ context: "usage card style" })`Chevrons` },
+  { id: "pie", label: msg({ context: "usage card style" })`Pie` },
+  { id: "signal", label: msg({ context: "usage card style" })`Signal` },
+  { id: "hexagons", label: msg({ context: "usage card style" })`Hexagons` },
+  { id: "sparks", label: msg({ context: "usage card style" })`Sparks` },
+  { id: "pennants", label: msg({ context: "usage card style" })`Pennants` },
 ];
 
 export function clampPercent(value: number): number {

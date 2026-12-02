@@ -261,7 +261,7 @@ const RunContextSelector = memo(function RunContextSelector({
       label={
         isPanel
           ? forceNewWorktree
-            ? gt("Each model starts in its own worktree.")
+            ? gt`Each model starts in its own worktree.`
             : (workspacePath ?? workspaceLabel)
           : workspaceLabel
       }
@@ -271,7 +271,7 @@ const RunContextSelector = memo(function RunContextSelector({
       />
     </SharedTooltipTrigger>
   );
-  const environmentLabel = autoEnvironmentLabel ?? activeEnvironment?.label ?? gt("Run on");
+  const environmentLabel = autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`;
   // Fork: in the composer strip the machine icon alone stands for the run
   // context; the folder or worktree shows in its tooltip and its menu.
   const icon = !showEnvironmentIndicator ? (
@@ -304,7 +304,7 @@ const RunContextSelector = memo(function RunContextSelector({
       {icon}
       <ComposerContextLabel displayMode={displayMode}>
         {autoEnvironmentLabel ??
-          (showEnvironmentIndicator ? (activeEnvironment?.label ?? gt("Run on")) : workspaceLabel)}
+          (showEnvironmentIndicator ? (activeEnvironment?.label ?? gt`Run on`) : workspaceLabel)}
       </ComposerContextLabel>
       {/* Trailing in the panel, so every row label starts on the same edge. */}
       {isPanel && showEnvironmentIndicator ? workspaceIcon : null}
@@ -322,11 +322,11 @@ const RunContextSelector = memo(function RunContextSelector({
         onContextMenu={handleContextMenu}
         aria-label={
           isPanel
-            ? gt("Run context: {context}", {
+            ? gt`Run context: ${{
                 context: [autoEnvironmentLabel ?? activeEnvironment?.label, workspaceLabel]
                   .filter(Boolean)
                   .join(", "),
-              })
+              }}`
             : undefined
         }
         data-composer-context-control
@@ -351,11 +351,11 @@ const RunContextSelector = memo(function RunContextSelector({
         }
         aria-label={
           isPanel
-            ? gt("Run context: {context}", {
+            ? gt`Run context: ${{
                 context: [autoEnvironmentLabel ?? activeEnvironment?.label, workspaceLabel]
                   .filter(Boolean)
                   .join(", "),
-              })
+              }}`
             : undefined
         }
         data-composer-context-control
@@ -405,7 +405,7 @@ const RunContextSelector = memo(function RunContextSelector({
                     <span className="flex min-w-0 items-center gap-1.5">
                       <ScaleIcon className="size-3" aria-hidden="true" />
                       <span className="min-w-0 truncate">
-                        {autoEnvironmentLabel ?? gt("Auto balance")}
+                        {autoEnvironmentLabel ?? gt`Auto balance`}
                       </span>
                     </span>
                   </MenuRadioItem>
@@ -985,9 +985,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             {plainProjectBaseBranch === ""
               ? m(msg("Each repository starts from its own default branch"))
               : m(
-                  msg("Repositories start from {branch} where they have it", {
-                    branch: plainProjectBaseBranch,
-                  }),
+                  msg`Repositories start from ${{ branch: plainProjectBaseBranch }} where they have it`,
                 )}
           </span>
         ) : null

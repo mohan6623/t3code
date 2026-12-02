@@ -13,7 +13,7 @@ import {
   type ProjectId,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
-import { msg } from "gt-react";
+import { msg, plural, part, type Msg } from "gt-react";
 import { create } from "zustand";
 
 import { m } from "../i18n/messages";
@@ -98,7 +98,7 @@ export type ProjectFileCopy =
   | {
       readonly phase: "failed";
       /** A `msg()`, resolved where it is shown so it follows the UI language. */
-      readonly title: string;
+      readonly title: string | Msg;
       readonly failures: ReadonlyArray<string>;
       /** Fork: only nested repositories had problems; every chosen file landed. */
       readonly warning?: boolean;
@@ -249,13 +249,14 @@ export async function addProjectToMachine(
             phase: "failed",
             title:
               failed.length === 0
-                ? msg("Some nested repositories need attention on {target}", {
-                    target: input.target.label,
-                  })
-                : msg(
-                    "Could not copy {count, plural, one {{count} file} other {{count} files}} to {target}",
-                    { count: failed.length, target: input.target.label },
-                  ),
+                ? msg`Some nested repositories need attention on ${{ target: input.target.label }}`
+                : msg`Could not copy ${plural(
+                    { count: failed.length },
+                    {
+                      one: part`${{ count: failed.length }} file`,
+                      other: part`${{ count: failed.length }} files`,
+                    },
+                  )} to ${{ target: input.target.label }}`,
             failures: [...nestedProblems, ...failed],
             ...(failed.length === 0 ? { warning: true } : {}),
           },

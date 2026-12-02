@@ -163,7 +163,7 @@ function EnvironmentCloneToasts({ environmentId }: { environmentId: EnvironmentI
       if (clone.phase === "running") {
         const options = stackedThreadToast({
           type: "loading",
-          title: m(msg("Cloning {name}", { name })),
+          title: m(msg`Cloning ${{ name }}`),
           description: withNestedSummary(clone, projectCloneProgressSummary(clone, m)),
           timeout: 0,
           actionProps: {
@@ -183,7 +183,7 @@ function EnvironmentCloneToasts({ environmentId }: { environmentId: EnvironmentI
       if (clone.phase === "done") {
         const options = stackedThreadToast({
           type: "success",
-          title: m(msg("Cloned {name}", { name })),
+          title: m(msg`Cloned ${{ name }}`),
           description: withNestedSummary(clone, clone.destinationPath),
           timeout: 8_000,
           actionProps: {
@@ -203,8 +203,8 @@ function EnvironmentCloneToasts({ environmentId }: { environmentId: EnvironmentI
       const options = stackedThreadToast({
         type: cancelled ? "info" : "error",
         title: cancelled
-          ? m(msg("Cancelled cloning {name}", { name }))
-          : m(msg("Failed to clone {name}", { name })),
+          ? m(msg`Cancelled cloning ${{ name }}`)
+          : m(msg`Failed to clone ${{ name }}`),
         description: cancelled
           ? clone.destinationPath
           : (clone.error ?? m(msg("The clone failed."))),

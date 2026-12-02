@@ -197,32 +197,29 @@ export function SubagentTooltipContent(props: {
         >
           <StatusIcon aria-hidden className="size-3 shrink-0" />
           {props.status === "idle"
-            ? gt("idle", { $context: "subagent status" })
+            ? gt({ context: "subagent status" })`idle`
             : props.status === "pending"
-              ? gt("pending", { $context: "subagent status" })
+              ? gt({ context: "subagent status" })`pending`
               : props.status === "running"
-                ? gt("running", { $context: "subagent status" })
+                ? gt({ context: "subagent status" })`running`
                 : props.status === "waiting"
-                  ? gt("waiting", { $context: "subagent status" })
+                  ? gt({ context: "subagent status" })`waiting`
                   : props.status === "completed"
-                    ? gt("completed", { $context: "subagent status" })
+                    ? gt({ context: "subagent status" })`completed`
                     : props.status === "failed"
-                      ? gt("failed", { $context: "subagent status" })
+                      ? gt({ context: "subagent status" })`failed`
                       : props.status === "cancelled"
-                        ? gt("cancelled", { $context: "subagent status" })
+                        ? gt({ context: "subagent status" })`cancelled`
                         : props.status === "interrupted"
-                          ? gt("interrupted", { $context: "subagent status" })
+                          ? gt({ context: "subagent status" })`interrupted`
                           : (props.status as string).replaceAll("_", " ")}
         </span>
         <span className="inline-flex min-w-0 items-center gap-2 tabular-nums">
           {props.usage ? (
             <span className="text-muted-foreground">
               {props.usage.toolUses
-                ? gt("{tokens} tokens · {tools} tools", {
-                    tokens: formatTokens(props.usage.totalTokens),
-                    tools: props.usage.toolUses,
-                  })
-                : gt("{tokens} tokens", { tokens: formatTokens(props.usage.totalTokens) })}
+                ? gt`${{ tokens: formatTokens(props.usage.totalTokens) }} tokens · ${{ tools: props.usage.toolUses }} tools`
+                : gt`${{ tokens: formatTokens(props.usage.totalTokens) }} tokens`}
             </span>
           ) : null}
           {props.elapsed}
@@ -236,7 +233,7 @@ export function SubagentTooltipContent(props: {
             : "";
         const figures =
           share.windows.length === 0
-            ? gt("learning this account's limits")
+            ? gt`learning this account's limits`
             : share.windows
                 .map((window) => `${window.label} ${formatLimitShare(window.percent)}`)
                 .join(" · ");
@@ -244,7 +241,7 @@ export function SubagentTooltipContent(props: {
           // Estimated from tokens: providers report limits only for the whole account.
           <div key={share.providerInstanceId} className="flex min-w-0 items-center gap-2">
             <GaugeIcon aria-hidden className="size-3 shrink-0" />
-            <span className="sr-only">{gt("Limit used, estimated")}</span>
+            <span className="sr-only">{gt`Limit used, estimated`}</span>
             <span className="min-w-0 truncate tabular-nums">
               {account}
               {figures}

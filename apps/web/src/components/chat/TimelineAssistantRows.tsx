@@ -41,7 +41,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
   const text = liveText ?? row.message.text;
   const messageText =
     !row.message.streaming && !row.suppressEmptyResponse && text.trim().length === 0
-      ? gt("(empty response)")
+      ? gt`(empty response)`
       : text;
 
   return (
@@ -169,7 +169,7 @@ function AssistantForkButton({
               () => setBusy(false),
             );
           }}
-          aria-label={gt("Fork from this response")}
+          aria-label={gt`Fork from this response`}
         />
       }
       label={
@@ -283,13 +283,11 @@ function AssistantOutputRate({ rate }: { rate: TimelineOutputRate }) {
   const counts = [
     inputTokens === undefined
       ? null
-      : gt("{count} input", { count: formatTokenCount(Math.max(0, inputTokens - cached)) }),
+      : gt`${{ count: formatTokenCount(Math.max(0, inputTokens - cached)) }} input`,
     rate.estimated
-      ? gt("About {count} output", { count: formatTokenCount(rate.outputTokens) })
-      : gt("{count} output", { count: formatTokenCount(rate.outputTokens) }),
-    cachedInputTokens === undefined
-      ? null
-      : gt("{count} cached", { count: formatTokenCount(cached) }),
+      ? gt`About ${{ count: formatTokenCount(rate.outputTokens) }} output`
+      : gt`${{ count: formatTokenCount(rate.outputTokens) }} output`,
+    cachedInputTokens === undefined ? null : gt`${{ count: formatTokenCount(cached) }} cached`,
   ].filter((part) => part !== null);
   return (
     <SharedTooltipTrigger
@@ -297,10 +295,10 @@ function AssistantOutputRate({ rate }: { rate: TimelineOutputRate }) {
       label={
         <div className="tabular-nums">
           {rate.estimated ? (
-            <div>{gt("Estimated: this provider does not report token counts")}</div>
+            <div>{gt`Estimated: this provider does not report token counts`}</div>
           ) : null}
           {hitRate === null ? null : (
-            <div>{gt("Cache hit {percent}%", { percent: Math.round(hitRate * 100) })}</div>
+            <div>{gt`Cache hit ${{ percent: Math.round(hitRate * 100) }}%`}</div>
           )}
           <div className={hitRate === null ? undefined : "text-muted-foreground"}>
             {counts.join(" · ")}
@@ -309,10 +307,8 @@ function AssistantOutputRate({ rate }: { rate: TimelineOutputRate }) {
       }
     >
       {rate.estimated
-        ? gt("~{rate} tok/s", { rate: Math.round(perSecond) })
-        : gt("{rate} tok/s", {
-            rate: perSecond >= 100 ? Math.round(perSecond) : perSecond.toFixed(1),
-          })}
+        ? gt`~${{ rate: Math.round(perSecond) }} tok/s`
+        : gt`${{ rate: perSecond >= 100 ? Math.round(perSecond) : perSecond.toFixed(1) }} tok/s`}
     </SharedTooltipTrigger>
   );
 }
@@ -352,7 +348,7 @@ function AssistantReplyButton({ message, itemId }: { message: ChatMessage; itemI
           size="xs"
           variant="ghost-muted"
           onClick={reply}
-          aria-label={gt("Reply to this response")}
+          aria-label={gt`Reply to this response`}
         />
       }
       label={
@@ -412,6 +408,13 @@ export function ProposedPlanTimelineRow({
         cwd={ctx.markdownCwd}
         workspaceRoot={ctx.workspaceRoot}
         findActive={ctx.findActive}
+        citationSource={{
+          messageId: MessageId.make(row.id),
+          ...(ctx.threadRef ? { threadRef: ctx.threadRef } : {}),
+          itemKey: row.id,
+          request: ctx.citationRequest,
+          listRef: ctx.listRef,
+        }}
       />
     </div>
   );

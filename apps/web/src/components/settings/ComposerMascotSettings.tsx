@@ -19,12 +19,10 @@ const DEFAULT_CHOICE = "default";
 function choiceLabel(driver: string, choice: string, gt: ReturnType<typeof useGT>): string {
   if (choice === DEFAULT_CHOICE) {
     const own = defaultMascotId(driver);
-    return gt("{mascot} (default)", {
-      mascot: own ? RUNNER_SPRITES.get(own)!.label : gt("Project's pick"),
-    });
+    return gt`${{ mascot: own ? RUNNER_SPRITES.get(own)!.label : gt`Project's pick` }} (default)`;
   }
-  if (choice === PROJECT_MASCOT_CHOICE) return gt("Project's pick");
-  if (choice === NO_MASCOT_CHOICE) return gt("Off", { $context: "no composer mascot" });
+  if (choice === PROJECT_MASCOT_CHOICE) return gt`Project's pick`;
+  if (choice === NO_MASCOT_CHOICE) return gt({ context: "no composer mascot" })`Off`;
   return RUNNER_SPRITES.get(choice)?.label ?? choice;
 }
 
@@ -61,12 +59,12 @@ export function ComposerMascotRow(props: { readonly instanceId: string; readonly
   ];
   return (
     <SettingsRow
-      title={gt("Composer mascot")}
-      description={gt("Walks the composer while this provider works. Saved on this device.")}
+      title={gt`Composer mascot`}
+      description={gt`Walks the composer while this provider works. Saved on this device.`}
       resetAction={
         value === DEFAULT_CHOICE ? null : (
           <SettingResetButton
-            ariaLabel={gt("Reset composer mascot to default")}
+            ariaLabel={gt`Reset composer mascot to default`}
             onClick={() => setComposerMascot(instanceId, null)}
           />
         )
@@ -79,7 +77,7 @@ export function ComposerMascotRow(props: { readonly instanceId: string; readonly
             setComposerMascot(instanceId, next === DEFAULT_CHOICE ? null : next);
           }}
         >
-          <SelectTrigger size="sm" className="w-60 min-w-0" aria-label={gt("Composer mascot")}>
+          <SelectTrigger size="sm" className="w-60 min-w-0" aria-label={gt`Composer mascot`}>
             {choicePreview(driver, value)}
             <SelectValue>{choiceLabel(driver, value, gt)}</SelectValue>
           </SelectTrigger>

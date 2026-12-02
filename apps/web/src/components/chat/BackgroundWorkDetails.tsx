@@ -17,7 +17,7 @@ import {
   RadarIcon,
   SquareTerminalIcon,
 } from "lucide-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import { useState } from "react";
 
 import { useNowSecond } from "~/hooks/useNowSecond";
@@ -44,18 +44,18 @@ const KIND_ICON: Record<WorkKind, typeof BotIcon> = {
 };
 
 /** List order and group names, as in Claude Code's background tasks dialog. */
-const GROUPS: ReadonlyArray<{ readonly kind: WorkKind; readonly title: string }> = [
-  { kind: "command", title: msg("Shells", { $context: "background shell commands" }) },
-  { kind: "monitor", title: msg("Monitors", { $context: "background watcher tasks" }) },
-  { kind: "subagent", title: msg("Agents", { $context: "background subagents" }) },
-  { kind: "background_task", title: msg("Other", { $context: "other background tasks" }) },
+const GROUPS: ReadonlyArray<{ readonly kind: WorkKind; readonly title: string | Msg }> = [
+  { kind: "command", title: msg({ context: "background shell commands" })`Shells` },
+  { kind: "monitor", title: msg({ context: "background watcher tasks" })`Monitors` },
+  { kind: "subagent", title: msg({ context: "background subagents" })`Agents` },
+  { kind: "background_task", title: msg({ context: "other background tasks" })`Other` },
 ];
 
-const KIND_NAME: Record<WorkKind, string> = {
-  command: msg("Shell", { $context: "kind of background work" }),
-  monitor: msg("Monitor", { $context: "kind of background work" }),
-  subagent: msg("Agent", { $context: "kind of background work" }),
-  background_task: msg("Task", { $context: "kind of background work" }),
+const KIND_NAME: Record<WorkKind, string | Msg> = {
+  command: msg({ context: "kind of background work" })`Shell`,
+  monitor: msg({ context: "kind of background work" })`Monitor`,
+  subagent: msg({ context: "kind of background work" })`Agent`,
+  background_task: msg({ context: "kind of background work" })`Task`,
 };
 
 function taskTurnItem(
@@ -170,12 +170,12 @@ export function BackgroundWorkDetails(props: {
   return (
     <Popover open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
       <PopoverTrigger
-        render={<Button size="icon-xs" variant="ghost" aria-label={gt("Show what is running")} />}
+        render={<Button size="icon-xs" variant="ghost" aria-label={gt`Show what is running`} />}
       >
         <EyeIcon />
       </PopoverTrigger>
       <PopoverPopup
-        aria-label={gt("Background tasks")}
+        aria-label={gt`Background tasks`}
         side="top"
         align="end"
         className="w-[min(36rem,calc(100vw-2rem))]"
@@ -211,7 +211,7 @@ function BackgroundWorkList(props: {
   return (
     <div className="text-xs">
       <div className="mb-2 font-medium">
-        {gt("Background tasks · {count} running", { count: props.items.length })}
+        {gt`Background tasks · ${{ count: props.items.length }} running`}
       </div>
       <div className="max-h-[60vh] space-y-2.5 overflow-y-auto">
         {GROUPS.map((group) => {
@@ -221,7 +221,7 @@ function BackgroundWorkList(props: {
           return (
             <section key={group.kind}>
               <div className="mb-1 px-2 text-muted-foreground">
-                {gt("{group} ({count})", { group: m(group.title), count: items.length })}
+                {gt`${{ group: m(group.title) }} (${{ count: items.length }})`}
               </div>
               <ul>
                 {items.map((item) => (
@@ -282,8 +282,7 @@ function BackgroundWorkItemDetails(props: {
   const parent =
     item.parentTaskId === undefined
       ? undefined
-      : (props.items.find((other) => other.taskId === item.parentTaskId)?.label ??
-        gt("A subagent"));
+      : (props.items.find((other) => other.taskId === item.parentTaskId)?.label ?? gt`A subagent`);
   return (
     <div className="min-w-0 space-y-2.5 text-xs">
       <div className="flex min-w-0 items-center gap-1.5 font-medium">
@@ -291,7 +290,7 @@ function BackgroundWorkItemDetails(props: {
           <Button
             size="icon-xs"
             variant="ghost"
-            aria-label={gt("Back to background tasks")}
+            aria-label={gt`Back to background tasks`}
             className="-ms-1"
             onClick={props.onBack}
           >
@@ -333,7 +332,7 @@ function BackgroundWorkItemDetails(props: {
             <dt className="text-muted-foreground">
               <T context="the agent that started background work">Agent</T>
             </dt>
-            <dd>{item.awaited ? gt("Waits for it to finish") : gt("Carries on without it")}</dd>
+            <dd>{item.awaited ? gt`Waits for it to finish` : gt`Carries on without it`}</dd>
           </>
         )}
         {parent === undefined ? null : (

@@ -54,21 +54,21 @@ export default function ProviderAuthTerminal({
     void ensureLocalApi()
       .shell.openExternal(signInUrl)
       .catch(() =>
-        setError(gt("Could not open the sign-in link. Copy it and open it in your browser.")),
+        setError(gt`Could not open the sign-in link. Copy it and open it in your browser.`),
       );
   };
   const copyLink = () => {
     if (!signInUrl) return;
     void writeTextToClipboard(
       signInUrl,
-      clipboardTarget("provider sign-in link", gt("Could not copy the sign-in link.")),
-    ).catch(() => setError(gt("Could not copy the sign-in link.")));
+      clipboardTarget("provider sign-in link", gt`Could not copy the sign-in link.`),
+    ).catch(() => setError(gt`Could not copy the sign-in link.`));
   };
   // Pastes like the keyboard does, so programs that ask for bracketed paste get it.
   const paste = () => {
     const read = () =>
       readTextFromClipboard(
-        clipboardTarget("sign-in terminal", gt("Could not paste into the terminal.")),
+        clipboardTarget("sign-in terminal", gt`Could not paste into the terminal.`),
       );
     const pasted = surface
       ? surface.pasteFromClipboard(read)
@@ -76,7 +76,7 @@ export default function ProviderAuthTerminal({
           if (data) respond({ type: "terminal", data });
         });
     void pasted.catch(() =>
-      setError(gt("Could not read the clipboard. Paste the code into the field below.")),
+      setError(gt`Could not read the clipboard. Paste the code into the field below.`),
     );
   };
   const sendCode = async () => {
@@ -94,13 +94,13 @@ export default function ProviderAuthTerminal({
     if (!terminal) return;
     const selection = terminal.getSelection();
     const items: ContextMenuItem<SignInMenuAction>[] = [
-      ...(selection ? [{ id: "copy" as const, label: gt("Copy") }] : []),
-      { id: "paste", label: gt("Paste") },
-      { id: "select-all", label: gt("Select all") },
+      ...(selection ? [{ id: "copy" as const, label: gt`Copy` }] : []),
+      { id: "paste", label: gt`Paste` },
+      { id: "select-all", label: gt`Select all` },
       ...(signInUrl
         ? [
-            { id: "copy-link" as const, label: gt("Copy link"), separatorBefore: true },
-            { id: "open-link" as const, label: gt("Open link") },
+            { id: "copy-link" as const, label: gt`Copy link`, separatorBefore: true },
+            { id: "open-link" as const, label: gt`Open link` },
           ]
         : []),
     ];
@@ -108,7 +108,7 @@ export default function ProviderAuthTerminal({
     try {
       clicked = await ensureLocalApi().contextMenu.show(items, position);
     } catch {
-      setError(gt("Could not open the terminal menu."));
+      setError(gt`Could not open the terminal menu.`);
       return;
     }
     switch (clicked) {
@@ -116,8 +116,8 @@ export default function ProviderAuthTerminal({
         terminal.clearSelection();
         void writeTextToClipboard(
           selection,
-          clipboardTarget("sign-in terminal selection", gt("Could not copy the selection.")),
-        ).catch(() => setError(gt("Could not copy the selection.")));
+          clipboardTarget("sign-in terminal selection", gt`Could not copy the selection.`),
+        ).catch(() => setError(gt`Could not copy the selection.`));
         return;
       case "paste":
         paste();
@@ -156,7 +156,7 @@ export default function ProviderAuthTerminal({
         if (/^https?:\/\//i.test(url))
           void ensureLocalApi()
             .shell.openExternal(url)
-            .catch(() => setError(gt("Could not open the provider link.")));
+            .catch(() => setError(gt`Could not open the provider link.`));
       },
     })
       .then((terminal) => {
@@ -168,7 +168,7 @@ export default function ProviderAuthTerminal({
         written.current = 0;
         setSurface(terminal);
       })
-      .catch(() => setError(gt("Could not load the sign-in terminal. Cancel and retry sign-in.")));
+      .catch(() => setError(gt`Could not load the sign-in terminal. Cancel and retry sign-in.`));
     return () => {
       disposed = true;
       created?.dispose();
@@ -179,7 +179,7 @@ export default function ProviderAuthTerminal({
     <>
       <div
         ref={mountSurface}
-        aria-label={gt("Provider sign-in terminal")}
+        aria-label={gt`Provider sign-in terminal`}
         className="relative h-64 overflow-hidden rounded-md border border-border"
       />
       {/* Fork: buttons for when the terminal's own link, copy, and paste do not work. */}
@@ -198,13 +198,13 @@ export default function ProviderAuthTerminal({
         className="flex items-center gap-1.5 pt-2"
         onSubmit={(event) => {
           event.preventDefault();
-          void sendCode().catch(() => setError(gt("Could not send the code to the terminal.")));
+          void sendCode().catch(() => setError(gt`Could not send the code to the terminal.`));
         }}
       >
         <Input
           size="sm"
-          aria-label={gt("Sign-in code")}
-          placeholder={gt("Paste the code here")}
+          aria-label={gt`Sign-in code`}
+          placeholder={gt`Paste the code here`}
           autoComplete="off"
           spellCheck={false}
           maxLength={4_096}

@@ -139,9 +139,7 @@ export function FilesDockToggle(props: {
     (state) => selectThreadRightPanelState(state.byThreadKey, filesDockRef(props.threadRef)).isOpen,
   );
   const gt = useGT();
-  const label = props.filesAvailable
-    ? gt("Toggle file explorer")
-    : gt("File explorer is unavailable");
+  const label = props.filesAvailable ? gt`Toggle file explorer` : gt`File explorer is unavailable`;
   return (
     <Tooltip>
       <TooltipTrigger render={<span className="mr-1 flex shrink-0 sm:mr-2" />}>
@@ -149,7 +147,7 @@ export function FilesDockToggle(props: {
           className="shrink-0 [-webkit-app-region:no-drag]"
           pressed={open}
           onPressedChange={() => toggleFilesDock(props.threadRef, props.filesAvailable)}
-          aria-label={gt("Toggle file explorer")}
+          aria-label={gt`Toggle file explorer`}
           data-files-dock-toggle
           variant="ghost"
           size="sm"

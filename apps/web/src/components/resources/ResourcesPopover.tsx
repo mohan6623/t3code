@@ -7,7 +7,7 @@ import type {
   ResourceMonitorHostProcessGroup,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import {
   ActivityIcon,
   AppWindowIcon,
@@ -87,9 +87,9 @@ const LEVEL_FILL: Record<ResourceLevel, string> = {
 function useMetricLabels() {
   const gt = useGT();
   return {
-    cpu: gt("CPU"),
-    memory: gt("RAM"),
-    disk: gt("Disk"),
+    cpu: gt`CPU`,
+    memory: gt`RAM`,
+    disk: gt`Disk`,
   } satisfies Record<ResourceMetric, string>;
 }
 
@@ -172,24 +172,24 @@ function RangeSwitch({
 }) {
   const gt = useGT();
   const labels: Record<ResourceRange, string> = {
-    "30m": gt("Last 30 min"),
-    "6h": gt("Last 6 hours"),
-    "24h": gt("Last 24 hours"),
+    "30m": gt`Last 30 min`,
+    "6h": gt`Last 6 hours`,
+    "24h": gt`Last 24 hours`,
   };
   return (
     <div className="flex items-center justify-between gap-2 px-2.5 pb-1.5">
       <span className="text-2xs text-muted-foreground">{labels[range]}</span>
       <ToggleGroup
-        aria-label={gt("History range")}
+        aria-label={gt`History range`}
         value={[range]}
         onValueChange={(next) => {
           const value = next[0];
           if (value === "30m" || value === "6h" || value === "24h") onChange(value);
         }}
       >
-        <Toggle value="30m">{gt("30m")}</Toggle>
-        <Toggle value="6h">{gt("6h")}</Toggle>
-        <Toggle value="24h">{gt("24h")}</Toggle>
+        <Toggle value="30m">{gt`30m`}</Toggle>
+        <Toggle value="6h">{gt`6h`}</Toggle>
+        <Toggle value="24h">{gt`24h`}</Toggle>
       </ToggleGroup>
     </div>
   );
@@ -211,19 +211,23 @@ function UsageTiles({
   const history = useHistory(environmentId, range);
   const memoryUsed = snapshot.totalMemoryBytes - snapshot.availableMemoryBytes;
   const capacity: Record<ResourceMetric, string> = {
-    cpu: gt("{count, plural, one {{count} core} other {{count} cores}}", {
-      count: snapshot.cpuCount,
-    }),
+    cpu: gt`${plural(
+      { count: snapshot.cpuCount },
+      {
+        one: part`${{ count: snapshot.cpuCount }} core`,
+        other: part`${{ count: snapshot.cpuCount }} cores`,
+      },
+    )}`,
     memory: formatBytes(snapshot.totalMemoryBytes),
     disk: snapshot.diskTotalBytes == null ? "" : formatBytes(snapshot.diskTotalBytes),
   };
   const detail: Record<ResourceMetric, string> = {
     cpu: "",
-    memory: gt("{amount} used", { amount: formatBytes(memoryUsed) }),
+    memory: gt`${{ amount: formatBytes(memoryUsed) }} used`,
     disk:
       snapshot.diskFreeBytes == null
-        ? gt("Unknown on this server version")
-        : gt("{amount} free", { amount: formatBytes(snapshot.diskFreeBytes) }),
+        ? gt`Unknown on this server version`
+        : gt`${{ amount: formatBytes(snapshot.diskFreeBytes) }} free`,
   };
   return (
     <>
@@ -253,10 +257,7 @@ function UsageTiles({
                 <Sparkline values={values} level={level} height={26} showPeak />
               </span>
               <div className="mt-1 truncate text-2xs text-muted-foreground tabular-nums">
-                {[
-                  detail[metric],
-                  peak ? gt("peak {percent}%", { percent: percent(peak.value) ?? 0 }) : "",
-                ]
+                {[detail[metric], peak ? gt`peak ${{ percent: percent(peak.value) ?? 0 }}%` : ""]
                   .filter(Boolean)
                   .join(" · ")}
               </div>
@@ -362,7 +363,7 @@ function MachineActions({
             void navigate({ to: "/settings/connections" });
           }}
         >
-          {gt("Open connections")}
+          {gt`Open connections`}
         </Button>
       </div>
     );
@@ -381,11 +382,11 @@ function MachineActions({
           }
         >
           <BotIcon aria-hidden />
-          {hot === "disk" ? gt("Ask agent to free disk") : gt("Ask agent to investigate")}
+          {hot === "disk" ? gt`Ask agent to free disk` : gt`Ask agent to investigate`}
         </Button>
       ) : null}
       <Button size="xs" variant="outline" onClick={() => void startThread()}>
-        {gt("New thread here")}
+        {gt`New thread here`}
       </Button>
     </div>
   );
@@ -394,11 +395,11 @@ function MachineActions({
 function MachineStatus({ machine }: { machine: FleetMachine }) {
   const gt = useGT();
   if (!machine.reachable) {
-    return <span className="flex-1 truncate text-xs text-destructive">{gt("Not responding")}</span>;
+    return <span className="flex-1 truncate text-xs text-destructive">{gt`Not responding`}</span>;
   }
   return (
     <span className="flex-1 truncate text-xs text-muted-foreground">
-      {machine.connecting ? gt("Connecting…") : gt("Reading…")}
+      {machine.connecting ? gt`Connecting…` : gt`Reading…`}
     </span>
   );
 }
@@ -479,7 +480,7 @@ function MachineCard({
         <span className="flex w-24 min-w-0 shrink-0 flex-col">
           <span className="truncate text-sm font-medium text-foreground">{machine.label}</span>
           {current ? (
-            <span className="truncate text-2xs text-muted-foreground">{gt("This thread")}</span>
+            <span className="truncate text-2xs text-muted-foreground">{gt`This thread`}</span>
           ) : null}
         </span>
         {open && current ? (
@@ -500,7 +501,7 @@ function MachineCard({
             <UsageTiles environmentId={machine.environmentId} snapshot={snapshot} usage={usage} />
           ) : !machine.reachable ? (
             <p className="px-2.5 pb-2 text-xs text-muted-foreground">
-              {gt("T3 cannot reach this machine. It may be asleep, stuck or offline.")}
+              {gt`T3 cannot reach this machine. It may be asleep, stuck or offline.`}
             </p>
           ) : null}
           {children}
@@ -537,7 +538,7 @@ function BreakdownLine({
         {detail ? <span className="text-muted-foreground"> · {detail}</span> : null}
       </span>
       <span className="w-14 shrink-0 text-end text-muted-foreground tabular-nums">
-        {usage.cpu === null ? "" : gt("{value}% CPU", { value: percent(usage.cpu) ?? 0 })}
+        {usage.cpu === null ? "" : gt`${{ value: percent(usage.cpu) ?? 0 }}% CPU`}
       </span>
       <span className="w-16 shrink-0 text-end text-foreground tabular-nums">
         {formatBytes(usage.memoryBytes)}
@@ -571,17 +572,17 @@ function MachineBreakdownView({
   const share = (bytes: number) =>
     `${host.totalMemoryBytes > 0 ? Math.min(100, (bytes / host.totalMemoryBytes) * 100) : 0}%`;
   const segments = [
-    { key: "app", label: gt("T3 server"), bytes: app.memoryBytes, fill: "bg-foreground/60" },
-    { key: "agents", label: gt("Agents"), bytes: sum(breakdown.agents), fill: "bg-foreground/40" },
+    { key: "app", label: gt`T3 server`, bytes: app.memoryBytes, fill: "bg-foreground/60" },
+    { key: "agents", label: gt`Agents`, bytes: sum(breakdown.agents), fill: "bg-foreground/40" },
     {
       key: "terminals",
-      label: gt("Terminals"),
+      label: gt`Terminals`,
       bytes: sum(breakdown.terminals),
       fill: "bg-foreground/25",
     },
     {
       key: "other",
-      label: gt("Not T3"),
+      label: gt`Not T3`,
       bytes: breakdown.other.memoryBytes,
       fill: "bg-foreground/10",
     },
@@ -590,12 +591,16 @@ function MachineBreakdownView({
     <div key={`agent-${row.key}`} className={LINE}>
       <BreakdownLine
         icon={<BotIcon aria-hidden className="size-3.5" />}
-        label={gt("{provider} agent", { provider: row.label })}
+        label={gt`${{ provider: row.label }} agent`}
         detail={
           row.processCount > 1
-            ? gt("{count, plural, one {{count} process} other {{count} processes}}", {
-                count: row.processCount,
-              })
+            ? gt`${plural(
+                { count: row.processCount },
+                {
+                  one: part`${{ count: row.processCount }} process`,
+                  other: part`${{ count: row.processCount }} processes`,
+                },
+              )}`
             : undefined
         }
         usage={row}
@@ -609,9 +614,13 @@ function MachineBreakdownView({
         label={row.label}
         detail={
           row.processCount > 1
-            ? gt("{count, plural, one {{count} process} other {{count} processes}}", {
-                count: row.processCount,
-              })
+            ? gt`${plural(
+                { count: row.processCount },
+                {
+                  one: part`${{ count: row.processCount }} process`,
+                  other: part`${{ count: row.processCount }} processes`,
+                },
+              )}`
             : undefined
         }
         usage={row}
@@ -628,18 +637,26 @@ function MachineBreakdownView({
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <BotIcon aria-hidden className="size-3.5" />
-            {gt("{count, plural, one {{count} agent} other {{count} agents}}", {
-              count: breakdown.agents.length,
-            })}
+            {gt`${plural(
+              { count: breakdown.agents.length },
+              {
+                one: part`${{ count: breakdown.agents.length }} agent`,
+                other: part`${{ count: breakdown.agents.length }} agents`,
+              },
+            )}`}
           </span>
           <span className="inline-flex items-center gap-1">
             <TerminalIcon aria-hidden className="size-3.5" />
-            {gt("{count, plural, one {{count} terminal} other {{count} terminals}}", {
-              count: breakdown.terminals.length,
-            })}
+            {gt`${plural(
+              { count: breakdown.terminals.length },
+              {
+                one: part`${{ count: breakdown.terminals.length }} terminal`,
+                other: part`${{ count: breakdown.terminals.length }} terminals`,
+              },
+            )}`}
           </span>
           <span className="ms-auto tabular-nums">
-            {gt("T3 uses {amount}", { amount: formatBytes(breakdown.t3.memoryBytes) })}
+            {gt`T3 uses ${{ amount: formatBytes(breakdown.t3.memoryBytes) }}`}
           </span>
         </div>
         <div
@@ -670,7 +687,7 @@ function MachineBreakdownView({
         </div>
       </div>
       <ToggleGroup
-        aria-label={gt("Show")}
+        aria-label={gt`Show`}
         value={[tab]}
         onValueChange={(next) => {
           const value = next[0];
@@ -678,35 +695,35 @@ function MachineBreakdownView({
             setTab(value);
         }}
       >
-        <Toggle value="all">{gt("All")}</Toggle>
-        <Toggle value="agents">{gt("Agents")}</Toggle>
-        <Toggle value="terminals">{gt("Terminals")}</Toggle>
-        <Toggle value="app">{gt("App")}</Toggle>
+        <Toggle value="all">{gt`All`}</Toggle>
+        <Toggle value="agents">{gt`Agents`}</Toggle>
+        <Toggle value="terminals">{gt`Terminals`}</Toggle>
+        <Toggle value="app">{gt`App`}</Toggle>
       </ToggleGroup>
       <div className="-mx-2.5 flex flex-col">
         {tab === "agents"
           ? agentLines.length > 0
             ? agentLines
-            : empty(gt("No agents running."))
+            : empty(gt`No agents running.`)
           : null}
         {tab === "terminals"
           ? terminalLines.length > 0
             ? terminalLines
-            : empty(gt("No terminals open."))
+            : empty(gt`No terminals open.`)
           : null}
         {tab === "app" ? (
           <>
             <div className={LINE}>
               <BreakdownLine
                 icon={<ServerIcon aria-hidden className="size-3.5" />}
-                label={gt("Server")}
+                label={gt`Server`}
                 usage={breakdown.server}
               />
             </div>
             <div className={LINE}>
               <BreakdownLine
                 icon={<ActivityIcon aria-hidden className="size-3.5" />}
-                label={gt("Background processes")}
+                label={gt`Background processes`}
                 detail={String(breakdown.helpers.processCount)}
                 usage={breakdown.helpers}
               />
@@ -715,7 +732,7 @@ function MachineBreakdownView({
               <div className={LINE}>
                 <BreakdownLine
                   icon={<AppWindowIcon aria-hidden className="size-3.5" />}
-                  label={gt("Desktop window")}
+                  label={gt`Desktop window`}
                   usage={breakdown.desktop}
                 />
               </div>
@@ -729,7 +746,7 @@ function MachineBreakdownView({
             <div className={LINE}>
               <BreakdownLine
                 icon={<ServerIcon aria-hidden className="size-3.5" />}
-                label={gt("T3 server")}
+                label={gt`T3 server`}
                 usage={app}
               />
             </div>
@@ -742,8 +759,8 @@ function MachineBreakdownView({
               >
                 <BreakdownLine
                   icon={<BoxIcon aria-hidden className="size-3.5" />}
-                  label={gt("Not T3")}
-                  detail={gt("top 3")}
+                  label={gt`Not T3`}
+                  detail={gt`top 3`}
                   usage={breakdown.other}
                 />
               </button>
@@ -751,7 +768,7 @@ function MachineBreakdownView({
               <div className={LINE}>
                 <BreakdownLine
                   icon={<BoxIcon aria-hidden className="size-3.5" />}
-                  label={gt("Not T3")}
+                  label={gt`Not T3`}
                   usage={breakdown.other}
                 />
               </div>
@@ -835,12 +852,12 @@ function ResourcesPanel({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2 px-0.5">
-        <span className="flex-1 text-sm font-semibold text-foreground">{gt("Resources")}</span>
-        <span className="text-2xs text-muted-foreground">{gt("Live · every 5 s")}</span>
+        <span className="flex-1 text-sm font-semibold text-foreground">{gt`Resources`}</span>
+        <span className="text-2xs text-muted-foreground">{gt`Live · every 5 s`}</span>
         <Button
           size="icon-xs"
           variant="ghost-muted"
-          aria-label={gt("Search machines")}
+          aria-label={gt`Search machines`}
           aria-pressed={searching}
           onClick={() => {
             setSearching(!searching);
@@ -855,8 +872,8 @@ function ResourcesPanel({
           autoFocus
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder={gt("Filter machines")}
-          aria-label={gt("Filter machines")}
+          placeholder={gt`Filter machines`}
+          aria-label={gt`Filter machines`}
           className="rounded-md border bg-background px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         />
       ) : null}
@@ -873,21 +890,18 @@ function ResourcesPanel({
         <>
           <div className="flex items-center justify-between gap-2 px-0.5 pt-1">
             <span className="text-2xs text-muted-foreground">
-              {gt(
-                "{count, plural, one {Other machines · {count} · busiest first} other {Other machines · {count} · busiest first}}",
-                { count: others.length },
-              )}
+              {gt`Other machines · ${{ count: others.length }} · busiest first`}
             </span>
             <ToggleGroup
-              aria-label={gt("Row style")}
+              aria-label={gt`Row style`}
               value={[rowStyle]}
               onValueChange={(next) => {
                 const value = next[0];
                 if (value === "graphs" || value === "bars") setRowStyle(value);
               }}
             >
-              <Toggle value="bars">{gt("Bars")}</Toggle>
-              <Toggle value="graphs">{gt("Graphs")}</Toggle>
+              <Toggle value="bars">{gt`Bars`}</Toggle>
+              <Toggle value="graphs">{gt`Graphs`}</Toggle>
             </ToggleGroup>
           </div>
           {others.map((machine) => (
@@ -903,13 +917,13 @@ function ResourcesPanel({
           ))}
           {others.length === 0 ? (
             <p className="py-3 text-center text-xs text-muted-foreground">
-              {gt("No machine matches.")}
+              {gt`No machine matches.`}
             </p>
           ) : null}
         </>
       ) : null}
       <p className="px-0.5 text-center text-2xs text-muted-foreground">
-        {gt("Each machine records its own last 24 hours. Only machines running T3 are listed.")}
+        {gt`Each machine records its own last 24 hours. Only machines running T3 are listed.`}
       </p>
     </div>
   );
@@ -937,11 +951,14 @@ export const ResourcesButton = memo(function ResourcesButton({
   ).length;
   const label =
     others > 0
-      ? gt(
-          "{count, plural, one {Resources: {count} other machine needs attention} other {Resources: {count} other machines need attention}}",
+      ? gt`${plural(
           { count: others },
-        )
-      : gt("Resources");
+          {
+            one: part`Resources: ${{ count: others }} other machine needs attention`,
+            other: part`Resources: ${{ count: others }} other machines need attention`,
+          },
+        )}`
+      : gt`Resources`;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -957,7 +974,7 @@ export const ResourcesButton = memo(function ResourcesButton({
         {others > 0 ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-1.5 text-2xs font-semibold text-destructive">
             <span aria-hidden className="size-1.5 rounded-full bg-current" />
-            {gt("{count} busy", { count: others })}
+            {gt`${{ count: others }} busy`}
           </span>
         ) : null}
       </PopoverTrigger>

@@ -154,8 +154,8 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       : null;
   const versionMismatchServerLabel =
     versionMismatchServerName !== null
-      ? gt("{environment} server", { environment: versionMismatchServerName })
-      : gt("server", { $context: "noun, the T3 Code server" });
+      ? gt`${{ environment: versionMismatchServerName }} server`
+      : gt({ context: "noun, the T3 Code server" })`server`;
   const serverUpdateEnvironmentId = activeThreadEnvironmentId;
   const versionMismatchSelfUpdate = resolveServerSelfUpdateCapability(serverConfig);
   const versionMismatchInstallation = serverConfig?.environment.capabilities.serverInstallation;
@@ -179,7 +179,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
           size="xs"
           variant="ghost"
           disabled={disconnectingEnvironment}
-          title={gt("Hide this server's threads. Switch it on again in Environments.")}
+          title={gt`Hide this server's threads. Switch it on again in Environments.`}
           onClick={() =>
             void handleDisconnectActiveEnvironmentStable(
               activeEnvironmentUnavailableState.environmentId,
@@ -210,19 +210,13 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         icon: <WifiOffIcon />,
         // Fork: the last failure sits behind a small info icon beside the title.
         title: awaitingApproval ? (
-          gt("{environment} is waiting to approve this device", {
-            environment: activeEnvironmentUnavailableState.label,
-          })
+          gt`${{ environment: activeEnvironmentUnavailableState.label }} is waiting to approve this device`
         ) : (
           <span className="inline-flex max-w-full items-center gap-1 align-top">
             <span className="truncate">
               {environmentReconnecting
-                ? gt("{environment} is reconnecting", {
-                    environment: activeEnvironmentUnavailableState.label,
-                  })
-                : gt("{environment} is offline", {
-                    environment: activeEnvironmentUnavailableState.label,
-                  })}
+                ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is reconnecting`
+                : gt`${{ environment: activeEnvironmentUnavailableState.label }} is offline`}
             </span>
             {unavailableConnection.error ? (
               <Popover>
@@ -232,7 +226,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
                     <Button
                       size="icon-micro"
                       variant="ghost-muted"
-                      aria-label={gt("Show the connection error")}
+                      aria-label={gt`Show the connection error`}
                       className="flex-none"
                     />
                   }
@@ -240,7 +234,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
                   <InfoIcon />
                 </PopoverTrigger>
                 <PopoverPopup
-                  aria-label={gt("Connection error")}
+                  aria-label={gt`Connection error`}
                   tooltipStyle
                   side="top"
                   align="start"
@@ -267,7 +261,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
                   <Button
                     size="icon-xs"
                     variant="ghost"
-                    aria-label={gt("Retry now")}
+                    aria-label={gt`Retry now`}
                     onClick={() =>
                       void handleReconnectActiveEnvironmentStable(
                         activeEnvironmentUnavailableState.environmentId,
@@ -278,7 +272,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
               >
                 <RotateCwIcon className={cn(reconnectRequested && "animate-spin")} />
               </TooltipTrigger>
-              <TooltipPopup side="top">{gt("Retry now")}</TooltipPopup>
+              <TooltipPopup side="top">{gt`Retry now`}</TooltipPopup>
             </Tooltip>
             {disconnectAction}
           </>
@@ -302,13 +296,11 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         title:
           versionMismatchServerName !== null
             ? updateFailed
-              ? gt("Could not update {environment} server", {
-                  environment: versionMismatchServerName,
-                })
-              : gt("Updating {environment} server", { environment: versionMismatchServerName })
+              ? gt`Could not update ${{ environment: versionMismatchServerName }} server`
+              : gt`Updating ${{ environment: versionMismatchServerName }} server`
             : updateFailed
-              ? gt("Could not update server")
-              : gt("Updating server"),
+              ? gt`Could not update server`
+              : gt`Updating server`,
         description:
           serverUpdateState.status === "failed"
             ? serverUpdateState.message
@@ -325,13 +317,13 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
             installation={versionMismatchInstallation}
             desktopAppUpdate={versionMismatchDesktopAppUpdate}
             targetVersion={versionMismatch.clientVersion}
-            label={gt("Retry", { $context: "verb, retries the server update" })}
+            label={gt({ context: "verb, retries the server update" })`Retry`}
             variant="ghost"
           />
         ),
         ...(updateFailed
           ? {
-              dismissLabel: gt("Dismiss update notice"),
+              dismissLabel: gt`Dismiss update notice`,
               onDismiss: () => {
                 dismissServerUpdateFailure(serverUpdateState);
                 setDismissedServerUpdateState(serverUpdateState);

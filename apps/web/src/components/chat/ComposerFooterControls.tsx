@@ -12,17 +12,14 @@ import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { ContextWindowMeter, ContextWindowMeterPlaceholder } from "./ContextWindowMeter";
 import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
 import { ProviderModelPicker } from "./ProviderModelPicker";
-import { resolveRuntimeModeOption, runtimeModeConfig } from "./runtimeModeConfig";
+import { resolveRuntimeModeOption } from "./runtimeModeConfig";
 import { useComposerMenuState } from "./useComposerMenuState";
 import {
   RuntimeModeLimitsTargetContext,
   useProviderRuntimeModeLimits,
 } from "../../state/runtimeModeLimits";
 
-export type RuntimeModeOption = {
-  mode: RuntimeMode;
-  disabledReason?: string;
-} & (typeof runtimeModeConfig)[RuntimeMode];
+export type RuntimeModeOption = ReturnType<typeof resolveRuntimeModeOption>;
 // Mounted only while a mode picker is open, so this asks the server again each time one opens.
 function RuntimeModeLimitsRefresh() {
   useProviderRuntimeModeLimits(use(RuntimeModeLimitsTargetContext), "picker");
@@ -61,7 +58,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
               <ComposerSelectControl
                 data-composer-shortcut="composer.mode"
                 size={size}
-                aria-label={gt("Runtime mode")}
+                aria-label={gt`Runtime mode`}
               />
             }
           >

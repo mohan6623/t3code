@@ -595,7 +595,7 @@ const layerWorkspace = Layer.mergeAll(
   layerWorkspaceFileSystem,
   WorkspaceRepositories.layer,
   WorkspaceFolders.layer.pipe(
-    Layer.provide(Layer.merge(ProjectStore.layer, TaskFolderStore.layer)),
+    Layer.provide(Layer.mergeAll(ProjectStore.layer, TaskFolderStore.layer, GitVcsDriver.layer)),
   ),
 );
 

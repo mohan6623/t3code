@@ -3,6 +3,7 @@ import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { toServerClock } from "@t3tools/client-runtime/clock";
+import { resolveWorktreeSetupAnchorIndex } from "./worktree-setup-state";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { Sheet } from "../../components/ui/Sheet";
 import { ListActionRow } from "../../components/ui/ListActionRow";
@@ -349,6 +350,7 @@ import {
   ThreadMarkdownImageUnavailable,
   ThreadMarkdownImageView,
 } from "./ThreadMarkdownImage";
+import { INLINE_SVG_DATA_URL } from "../../lib/svgDataUrl";
 import { ZoomableImagePressable } from "./ZoomableImagePressable";
 import { openSettings } from "../settings/settings-navigation";
 import { loopbackUrlForDevice } from "../browser/browserTabs";
@@ -3749,8 +3751,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           uri={normalizeNativeMarkdownUrl(imageSource.uri)}
           sourceKey={imageSource.uri}
           format={
-            /\.svg(?:[?#]|$)/i.test(imageSource.uri) ||
-            imageSource.uri.startsWith("data:image/svg+xml")
+            /\.svg(?:[?#]|$)/i.test(imageSource.uri) || INLINE_SVG_DATA_URL.test(imageSource.uri)
               ? "svg"
               : undefined
           }
@@ -3957,8 +3958,11 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       expandedTurnIds: new Set(current.expandedTurnIds).add(jumpRunId),
     }));
   }
-  const setupAnchorIndex = presentedFeed.findIndex(
-    (entry) => entry.type === "message" && entry.message.role === "user",
+  const setupAnchorIndex = resolveWorktreeSetupAnchorIndex(
+    presentedFeed,
+    props.worktreeSetup && worktreeSetupHandedOff(props.worktreeSetup)
+      ? props.worktreeSetup.snapshot
+      : null,
   );
   // As on web, setup still running after the agent took the turn rides on the live Working row.
   const setupFoldRowId =
@@ -4409,6 +4413,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             <WorktreeSetupCard
               key={props.threadId}
               {...props.worktreeSetup}
+              chipCarried={setupFoldRowId !== null}
               detailsOpen={setupDetailsOpen}
               onOpenDetails={openSetupDetails}
             />
@@ -4491,7 +4496,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             drawDistance={500}
             {...(retainedMediaRowId ? { alwaysRender: { keys: [retainedMediaRowId] } } : {})}
             keyboardShouldPersistTaps="always"
-            keyboardDismissMode="none"
+            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
             // Android scrolls a tapped selectable message into view when it takes focus, which reads
             // as a user scroll and drops end following before the keyboard closes.
             scrollsChildToFocus={false}
@@ -4521,6 +4526,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                   <WorktreeSetupCard
                     key={props.threadId}
                     {...props.worktreeSetup}
+                    chipCarried={setupFoldRowId !== null}
                     detailsOpen={setupDetailsOpen}
                     onOpenDetails={openSetupDetails}
                   />

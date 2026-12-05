@@ -1,8 +1,11 @@
 import type { ServerProvider, ServerProviderUsageWindow } from "@t3tools/contracts";
 
 const MINUTE = 60_000;
-/** Fork: Gemini 4 durable implicit cache persists up to 12 hours (verified >111m live). */
-const ANTIGRAVITY_GEMINI_CACHE_TTL_MINUTES = 12 * 60;
+/**
+ * Fork: Antigravity Gemini implicit cache stays hot for ~2 hours in practice
+ * (99% hit at 1h 52m, cold miss by 2h 33m).
+ */
+const ANTIGRAVITY_GEMINI_CACHE_TTL_MINUTES = 2 * 60;
 
 const WINDOW_KIND_ORDER: Record<ServerProviderUsageWindow["kind"], number> = {
   session: 0,
@@ -97,7 +100,7 @@ export function cacheTtlMinutes(
     case "opencode":
       return modelFamilyCacheTtlMinutes(modelSlug);
     case "antigravity":
-      // Fork: Gemini 4 durable implicit caching persists up to 12 hours;
+      // Fork: Antigravity Gemini implicit caching stays hot for ~2 hours;
       // routed Claude (5m) and GPT (30m) models follow their vendor.
       return reportedTtlMs !== undefined
         ? Math.round(reportedTtlMs / MINUTE)
@@ -125,7 +128,7 @@ export function cacheMinutesLeft(
 /**
  * Fork: compact badge label for the prompt-cache countdown. Keeps minutes up to
  * 60m (matching Claude's 60m tier), and rounds longer windows to whole hours so
- * multi-hour caches like Antigravity's 12h tier stay compact.
+ * multi-hour caches like Antigravity's 2h window stay compact.
  */
 export function formatCacheMinutes(minutes: number): string {
   return minutes > 60 ? `${Math.ceil(minutes / 60)}h` : `${minutes}m`;

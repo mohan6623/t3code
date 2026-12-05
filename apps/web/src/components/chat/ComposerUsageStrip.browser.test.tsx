@@ -124,7 +124,7 @@ it("shows Antigravity Gemini usage, Others labels, cache timer, and anchors the 
   expect(triggerText).toContain("4%");
   expect(triggerText).toContain("3h 3m");
   expect(triggerText).toContain("5d 5h");
-  expect(triggerText).toContain("12h");
+  expect(triggerText).toContain("2h");
 
   await trigger.click();
   const popup = page.getByText("Usage limits");

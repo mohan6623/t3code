@@ -28,10 +28,8 @@ describe("cacheTtlMinutes", () => {
     expect(cacheTtlMinutes(provider("cursor"), "claude-sonnet-5-5", undefined)).toBe(5);
     expect(cacheTtlMinutes(provider("cursor"), "gpt-6.1", undefined)).toBe(30);
     expect(cacheTtlMinutes(provider("opencode"), "anthropic/claude-haiku-5-5", undefined)).toBe(5);
-    expect(cacheTtlMinutes(provider("antigravity"), "gemini-4-neon", undefined)).toBe(12 * 60);
-    expect(cacheTtlMinutes(provider("antigravity"), "antigravity-default", undefined)).toBe(
-      12 * 60,
-    );
+    expect(cacheTtlMinutes(provider("antigravity"), "gemini-4-neon", undefined)).toBe(2 * 60);
+    expect(cacheTtlMinutes(provider("antigravity"), "antigravity-default", undefined)).toBe(2 * 60);
     expect(cacheTtlMinutes(provider("antigravity"), "claude-opus-5-5", undefined)).toBe(5);
     expect(cacheTtlMinutes(provider("antigravity"), "gpt-6.1", undefined)).toBe(30);
     expect(cacheTtlMinutes(provider("antigravity"), "gemini-4-neon", 15 * 60_000)).toBe(15);

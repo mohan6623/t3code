@@ -1,16 +1,39 @@
 // Fork: tag a text selection into the composer with an optional note, from the terminal and
 // from rendered files.
+import { T, useGT } from "gt-react";
 import { MessageSquarePlusIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import {
-  observeSelectionActions,
-  resolveSelectionActionPosition,
-  type SelectionActionPoint,
-} from "~/lib/selectionActions";
+import { observeSelectionActions } from "~/lib/selectionActions";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/textarea";
+
+export type SelectionActionPoint = { x: number; y: number };
+
+/** Where a note action sits: at the pointer, else below the selection's end, inside `bounds`. */
+export function resolveSelectionActionPosition(options: {
+  bounds: { left: number; top: number; width: number; height: number };
+  selectionRect: { right: number; bottom: number } | null;
+  pointer: SelectionActionPoint | null;
+  viewport: { width: number; height: number };
+}): SelectionActionPoint {
+  const { bounds, selectionRect, pointer, viewport } = options;
+  const preferred = pointer ?? {
+    x: selectionRect?.right ?? bounds.left + bounds.width - 140,
+    y: selectionRect ? selectionRect.bottom + 4 : bounds.top + 12,
+  };
+  return {
+    x: Math.max(
+      8,
+      Math.min(Math.max(bounds.left, preferred.x), bounds.left + bounds.width, viewport.width - 8),
+    ),
+    y: Math.max(
+      8,
+      Math.min(Math.max(bounds.top, preferred.y), bounds.top + bounds.height, viewport.height - 8),
+    ),
+  };
+}
 
 function clampToViewport(element: HTMLElement, position: SelectionActionPoint) {
   const rect = element.getBoundingClientRect();
@@ -34,6 +57,7 @@ export function SelectionNoteCard(props: {
   cardRef?: (element: HTMLDivElement | null) => void;
 }) {
   const { position, onCancel } = props;
+  const gt = useGT();
   const [note, setNote] = useState("");
   const localRef = useRef<HTMLDivElement | null>(null);
 
@@ -61,7 +85,7 @@ export function SelectionNoteCard(props: {
     <div
       ref={attach}
       role="dialog"
-      aria-label="Add selection to chat"
+      aria-label={gt`Add selection to chat`}
       className="dropdown-glass fixed z-50 flex w-80 max-w-full flex-col gap-2 rounded-lg p-2 shadow-lg"
       style={{ left: position.x, top: position.y }}
       onKeyDown={(event) => {
@@ -78,8 +102,8 @@ export function SelectionNoteCard(props: {
         rows={2}
         autoFocus
         value={note}
-        placeholder="Add a note (optional)"
-        aria-label="Note for the agent"
+        placeholder={gt`Add a note (optional)`}
+        aria-label={gt`Note for the agent`}
         onChange={(event) => setNote(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
@@ -89,10 +113,10 @@ export function SelectionNoteCard(props: {
       />
       <div className="flex items-center justify-end gap-1">
         <Button size="xs" variant="ghost" onClick={onCancel}>
-          Cancel
+          <T>Cancel</T>
         </Button>
         <Button size="xs" onClick={() => props.onSubmit(note)}>
-          Add to chat
+          <T>Add to chat</T>
         </Button>
       </div>
     </div>,
@@ -110,6 +134,7 @@ export function TextSelectionNoteToolbar(props: {
   onAdd: (text: string, note: string) => void;
 }) {
   const { element } = props;
+  const gt = useGT();
   const [selection, setSelection] = useState<{
     text: string;
     position: SelectionActionPoint;
@@ -132,7 +157,7 @@ export function TextSelectionNoteToolbar(props: {
       setSelection(null);
       setExpanded(false);
     };
-    const update = (pointer: SelectionActionPoint | null) => {
+    const update = () => {
       const native = window.getSelection();
       if (!native || native.isCollapsed || native.rangeCount === 0) return clear();
       const range = native.getRangeAt(0);
@@ -146,7 +171,7 @@ export function TextSelectionNoteToolbar(props: {
         position: resolveSelectionActionPosition({
           bounds: element.getBoundingClientRect(),
           selectionRect: rects.item(rects.length - 1) ?? range.getBoundingClientRect(),
-          pointer,
+          pointer: null,
           viewport: { width: window.innerWidth, height: window.innerHeight },
         }),
       });
@@ -222,14 +247,14 @@ export function TextSelectionNoteToolbar(props: {
       type="button"
       size="xs"
       variant="glass"
-      aria-label="Add selection to chat"
+      aria-label={gt`Add selection to chat`}
       className="fixed z-50"
       style={{ left: selection.position.x, top: selection.position.y }}
       onPointerDown={(event) => event.preventDefault()}
       onClick={() => setExpanded(true)}
     >
       <MessageSquarePlusIcon aria-hidden="true" className="size-3.5" />
-      Add to chat
+      <T>Add to chat</T>
     </Button>,
     document.body,
   );

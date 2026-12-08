@@ -1,30 +1,22 @@
 /**
- * Fork: in-app Claude sign-in.
- *
- * Runs `claude auth login` in a terminal on the environment's own machine and
- * shows that terminal in provider settings. A remote environment (such as a
- * cloud VM) can then be signed in again from the app, without SSH.
+ * Fork: Claude sign-in helpers around upstream's ClaudeAuth.ts. They tell a
+ * setup token apart from a subscription login, and drop the token once the
+ * account signs in.
  */
 import {
-  ProviderSetupError,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
   type ServerProviderAuth,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { ChildProcess } from "effect/process";
 
-import * as ProviderAuthFlow from "@t3tools/provider-core/server/providerAuthFlow";
 import { spawnAndCollect } from "@t3tools/provider-core/server/snapshotProbe";
-import { runTerminalCommand } from "@t3tools/provider-core/server/terminalLogin";
-import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as ServerSettings from "../serverSettings.ts";
 
-const METHOD_ID = "claude-subscription";
 const SETUP_TOKEN_VARIABLE = "CLAUDE_CODE_OAUTH_TOKEN";
 
 /** The web app matches this auth type to offer a subscription sign-in. */
@@ -160,97 +152,4 @@ export const removeClaudeSetupToken = Effect.fn("removeClaudeSetupToken")(functi
       }).pipe(Effect.as(false)),
     ),
   );
-});
-
-export const makeClaudeLoginAuth = Effect.fn("makeClaudeLoginAuth")(function* (options: {
-  readonly instanceId: ProviderInstanceId;
-  readonly binaryPath: string;
-  readonly configDir: string;
-  readonly cwd: string;
-  readonly environment: NodeJS.ProcessEnv;
-  /** Re-reads the account after a sign-in or sign-out. */
-  readonly onChanged: Effect.Effect<void>;
-}) {
-  const pty = yield* Effect.serviceOption(PtyAdapter.PtyAdapter);
-  const fileSystem = yield* Effect.serviceOption(FileSystem.FileSystem);
-  const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
-  const failure = (operation: string, detail: string, cause?: unknown) =>
-    new ProviderSetupError({ instanceId: options.instanceId, operation, detail, cause });
-  const env = claudeLoginEnvironment(options.environment, options.configDir);
-
-  /**
-   * A saved setup token outranks the new login, so it goes once the login works.
-   * Saving settings deletes its stored secret and rebuilds the instance, which
-   * reads the account again. False when there was no token to remove.
-   */
-  const removeSetupToken = Option.isNone(settings)
-    ? Effect.succeed(false)
-    : removeClaudeSetupToken(options.instanceId).pipe(
-        Effect.provideService(ServerSettings.ServerSettingsService, settings.value),
-      );
-
-  /** Runs one `claude auth` command in a terminal; with a context, the user sees and types in it. */
-  const runInTerminal = (
-    operation: string,
-    args: ReadonlyArray<string>,
-    context: ProviderAuthFlow.ProviderAuthFlowContext | null,
-  ) =>
-    runTerminalCommand({
-      pty,
-      providerName: "Claude",
-      instanceId: options.instanceId,
-      operation,
-      binaryPath: options.binaryPath,
-      args,
-      cwd: options.cwd,
-      environment: env,
-      context,
-    });
-
-  const authenticate = Effect.fn("ClaudeLoginAuth.authenticate")(function* (
-    _methodId: string,
-    context: ProviderAuthFlow.ProviderAuthFlowContext,
-  ) {
-    // Fork: a new account's config folder may not exist yet.
-    if (Option.isSome(fileSystem)) {
-      yield* fileSystem.value
-        .makeDirectory(options.configDir, { recursive: true })
-        .pipe(Effect.ignore);
-    }
-    const exitCode = yield* runInTerminal("start", ["auth", "login", "--claudeai"], context);
-    if (exitCode !== 0)
-      return yield* failure("start", "Claude sign-in did not finish. Start again.");
-    yield* context.verifying;
-    if (!(yield* removeSetupToken)) yield* options.onChanged;
-  });
-
-  const logout = Effect.scoped(runInTerminal("logout", ["auth", "logout"], null)).pipe(
-    Effect.flatMap((exitCode) =>
-      exitCode === 0 ? Effect.void : Effect.fail(failure("logout", "Claude could not sign out.")),
-    ),
-    Effect.timeoutOrElse({
-      duration: "60 seconds",
-      orElse: () => Effect.fail(failure("logout", "Claude did not finish signing out in time.")),
-    }),
-    Effect.andThen(options.onChanged),
-  );
-
-  return yield* ProviderAuthFlow.make({
-    instanceId: options.instanceId,
-    // One login per config directory; instances that share it share the account.
-    credentialBinding: { owner: "provider", key: `claude:${options.configDir}` },
-    methods: Effect.succeed([
-      {
-        id: METHOD_ID,
-        name: "Claude subscription",
-        description: "Sign in with your Claude account in a terminal on this environment.",
-        type: "terminal" as const,
-      },
-    ]),
-    defaultMethodId: METHOD_ID,
-    authenticate,
-    logout,
-    // The browser step and pasting the code back take a while.
-    timeoutMs: 600_000,
-  });
 });

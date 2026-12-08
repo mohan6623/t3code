@@ -1,5 +1,4 @@
 import { ClaudeSettings, ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
-import type { ServerProviderDraft } from "@t3tools/provider-core/server/snapshotProbe";
 import * as Cache from "effect/Cache";
 import type * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -7,6 +6,7 @@ import * as Duration from "effect/Duration";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import * as Option from "effect/Option";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
@@ -34,10 +34,12 @@ import { makeClaudeScopedLimitNames, recordClaudeUsageResponse } from "../claude
 import * as ClaudeResetCredits from "../claudeResetCredits.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
 import {
-  makeClaudeLoginAuth,
+  claudeLoginEnvironment,
   readClaudeSignInMethod,
+  removeClaudeSetupToken,
   withClaudeSignInMethod,
 } from "../claudeLoginAuth.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import {
   checkClaudeProviderStatus,
   makePendingClaudeProvider,
@@ -74,6 +76,7 @@ import {
   mergeClaudeProcessEnvironment,
   resolveClaudeHomePath,
 } from "./ClaudeHome.ts";
+import { makeClaudeAuth } from "../ClaudeAuth.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { makeClaudeMaintenanceResolution } from "./ClaudeMaintenance.ts";
 const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
@@ -173,13 +176,12 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       accentColor,
       continuationGroupKey,
     });
-    // Fork: Claude signs in (and out) from provider settings; see claudeLoginAuth.ts.
-    const stampIdentity = (draft: ServerProviderDraft) =>
-      stampInstanceIdentity({
-        ...draft,
-        setup: { canInstall: false, ...draft.setup, canAuthenticate: true },
-        auth: { ...draft.auth, canLogout: true },
-      });
+    // The vendor install script puts `claude` where the default binary path finds it.
+    const canInstall = ["", "claude"].includes(config.binaryPath.trim());
+    const stampIdentity = (provider: Parameters<typeof stampInstanceIdentity>[0]) => ({
+      ...stampInstanceIdentity(provider),
+      setup: { canAuthenticate: true, canInstall },
+    });
 
     const scopedLimitNames = yield* makeClaudeScopedLimitNames;
     // The SDK's user source is the host's home, not a custom one; same rule as the adapter.
@@ -470,17 +472,36 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
     );
     readCurrentSnapshot = snapshot.getSnapshot;
 
-    const auth = yield* makeClaudeLoginAuth({
+    // Fork: the login drops a setup token from its environment, and a saved
+    // one is removed once the login works; see claudeLoginAuth.ts.
+    const settingsService = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+    const removeSetupToken = Option.isNone(settingsService)
+      ? Effect.succeed(false)
+      : removeClaudeSetupToken(instanceId).pipe(
+          Effect.provideService(ServerSettings.ServerSettingsService, settingsService.value),
+        );
+    const upstreamAuth = yield* makeClaudeAuth({
       instanceId,
+      credentialKey: continuationGroupKey,
       binaryPath: effectiveConfig.binaryPath,
-      configDir,
-      cwd: stateDir,
-      environment: processEnv,
-      onChanged: Cache.invalidateAll(capabilitiesProbeCache).pipe(
-        Effect.andThen(snapshot.refresh),
-        Effect.asVoid,
+      environment: claudeLoginEnvironment(runtimeEnv, configDir),
+      onChanged: removeSetupToken.pipe(
+        Effect.flatMap((removed) =>
+          removed
+            ? Effect.void
+            : Cache.invalidateAll(capabilitiesProbeCache).pipe(Effect.andThen(snapshot.refresh)),
+        ),
+        Effect.ignore,
       ),
-    }).pipe(Effect.provideService(SecureRandom.SecureRandom, yield* SecureRandom.SecureRandom));
+    });
+    // Fork: a new account's config folder may not exist yet.
+    const auth: typeof upstreamAuth = {
+      ...upstreamAuth,
+      start: (...args) =>
+        fileSystem
+          .makeDirectory(configDir, { recursive: true })
+          .pipe(Effect.ignore, Effect.andThen(upstreamAuth.start(...args))),
+    };
 
     // Same rules as Codex: serialised on the config directory that holds the
     // login, one request id kept until Claude answers (a cooldown or rate
@@ -560,7 +581,6 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       accentColor,
       enabled,
       snapshot,
-      auth,
       invalidateCaches: Cache.invalidateAll(capabilitiesProbeCache),
       workspaceRescans: Stream.fromQueue(workspaceRescans),
       // Unreadable settings report no limit; the thread's own notice covers a refused mode.
@@ -593,6 +613,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeSettings, ClaudeDriverEnv, Path.
       orchestrationAdapter,
       textGeneration,
       consumeResetCredit,
+      auth,
     } satisfies ProviderInstance;
   }),
 };

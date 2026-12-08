@@ -37,7 +37,7 @@ interface TerminalLoginMethod {
  * Runs one CLI command in a terminal. With a context, the user sees the
  * terminal and types in it; resolves with the exit code.
  */
-export const runTerminalCommand = Effect.fnUntraced(function* (options: {
+const runTerminalCommand = Effect.fnUntraced(function* (options: {
   /** Read when the provider is built; the sign-in later runs outside that context. */
   readonly pty: Option.Option<PtyAdapter.PtyAdapter["Service"]>;
   readonly providerName: string;

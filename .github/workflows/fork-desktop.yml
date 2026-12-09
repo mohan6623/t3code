@@ -189,7 +189,22 @@ jobs:
             --arch x64 \
             --build-version "${{ needs.version.outputs.version }}" \
             --output-dir release \
+            --keep-stage \
             --verbose
+
+      # Fork: when the build fails (such as the packaged payload file limit), list what it packaged.
+      - name: List packaged files
+        if: failure()
+        shell: bash
+        run: |
+          for dir in "$(cygpath "$TEMP")"/t3code-desktop-win-stage-*/app/dist/win-unpacked; do
+            [[ -d "$dir" ]] || continue
+            echo "== $dir: $(find "$dir" -type f | wc -l) files"
+            echo "-- files per folder"
+            (cd "$dir" && find . -type f -printf '%h\n' | sort | uniq -c | sort -rn)
+            echo "-- all files"
+            (cd "$dir" && find . -type f | sort)
+          done
 
       - name: Upload desktop artifact
         uses: actions/upload-artifact@v7

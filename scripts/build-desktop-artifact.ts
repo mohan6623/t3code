@@ -1064,9 +1064,10 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
   ];
 }
 
-// Fork: upstream allows 80; nightlies keep adding files (91 by 2026-11-13). The guard is against
+// Fork: upstream allows 80, but it cross-builds Windows and so skips the server compile cache,
+// which the fork's native build ships (75 files of 142 on 2026-12-09). The guard is against
 // thousands of loose files, so headroom keeps nightly merges from blocking releases.
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 120;
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 160;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {

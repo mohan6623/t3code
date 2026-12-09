@@ -292,7 +292,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             (folderIsRepo || (!tracksFolders && taskFolder === null)) &&
             (visible.gitActions || (visible.changes && folderIsRepo)),
           // Also for a project that tracks nothing: a thread can change a submodule.
-          repositories: offersGit && density !== "essential" && visible.gitActions,
+          repositories: offersGit && density !== "essential" && visible.repositories,
           // Fork: each nested repository of a multi-repo workspace gets its own section.
           nestedRepositories:
             offersGit &&

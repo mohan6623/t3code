@@ -114,12 +114,15 @@ export function BrowserSurfaceSlot(props: {
     document.addEventListener("transitioncancel", onTransitionStop, true);
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
+    // A sheet slides in with a transform, which moves the slot without resizing anything.
+    sheet?.addEventListener("transitionend", update);
     return () => {
       stopObserving();
       document.removeEventListener("transitionrun", onTransitionRun, true);
       document.removeEventListener("transitionend", onTransitionStop, true);
       document.removeEventListener("transitioncancel", onTransitionStop, true);
       if (frameId !== null) window.cancelAnimationFrame(frameId);
+      sheet?.removeEventListener("transitionend", update);
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
       if (updateRef.current === update) updateRef.current = null;

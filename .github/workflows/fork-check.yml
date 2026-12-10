@@ -1,0 +1,68 @@
+# Fork: heavy checks run here instead of on the dev VMs. Push a branch named
+# check/<anything> (or run it by hand on any branch) to typecheck, lint, check
+# the translations and run the web unit tests without publishing anything.
+name: Fork Check
+
+on:
+  push:
+    branches:
+      - "check/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NODE_OPTIONS: --max-old-space-size=12000
+      KNIP_DISABLE_RAW_TRANSFER: "1"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: false
+
+      - name: Install
+        run: vp install --frozen-lockfile
+
+      - name: Conflict markers
+        run: |
+          if git grep -n -I -E '^(<<<<<<<|>>>>>>>) ' -- . ':!*.md'; then
+            echo "::error::Conflict markers remain."
+            exit 1
+          fi
+
+      - name: Typecheck
+        run: vpr typecheck
+
+      # The fork carries lint debt in files the pre-commit hook never saw whole,
+      # so only the files this branch changes are linted, as the hook does.
+      - name: Lint changed files
+        if: ${{ !cancelled() }}
+        run: |
+          git fetch --no-tags origin custom/usage-badge
+          mapfile -t files < <(git diff --name-only --diff-filter=ACMR FETCH_HEAD...HEAD -- '*.ts' '*.tsx' '*.js' '*.mjs')
+          if [[ ${#files[@]} -eq 0 ]]; then echo "No changed source files."; exit 0; fi
+          vp lint "${files[@]}"
+
+      - name: Translations
+        if: ${{ !cancelled() }}
+        run: vpr i18n:check
+
+      - name: Web unit tests
+        if: ${{ !cancelled() }}
+        working-directory: apps/web
+        run: vp test run --project unit

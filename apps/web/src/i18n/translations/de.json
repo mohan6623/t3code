@@ -8083,7 +8083,6 @@
   "feb74aaaa671c005": "Dieser Zeitpunkt ist bereits vorbei. Wähle einen anderen.",
   "9fc9c45ad6a9bd17": "Thread-Aktion nicht verfügbar",
   "c09ae2eda0c0bdb5": "Diese Verbindung kann einen oder mehrere der ausgewählten Threads nicht ändern.",
-  "b80b9f86f2172c46": "Alle Projekte",
   "7f1ecb85ce32596b": "Branch konnte nicht kopiert werden",
   "373e4ba119612e4e": "Thread-ID konnte nicht kopiert werden",
   "98fc8937fe327596": "Der Thread-Titel darf nicht leer sein",
@@ -8159,10 +8158,6 @@
   "c81f48a1488d2e78": "Thread löschen?",
   "db54c53b467c8bd7": "Thread löschen",
   "2713f967f437f01d": "Thread konnte nicht gelöscht werden",
-  "2a75a0477e58f02c": ["Projekte: ", ["projects"]],
-  "985e9f1dac7c604e": "Projekte durchsuchen",
-  "c5411f9b4e5753a8": "Projekte durchsuchen...",
-  "a39800db88f2d5c6": ["Projekteinstellungen für ", ["project"]],
   "aecc9205399a91a7": "Filter threads by environment (filter active)",
   "c4664e872a13bbbb": "Filter threads by environment",
   "67869bdb794465ef": "Suchergebnisse für Threads",
@@ -8192,7 +8187,6 @@
   "3fa8f2db539948b2": "Wird geladen",
   "b655b62eded46c1a": "Ältere Threads konnten nicht geladen werden. Erneut versuchen",
   "c7b9aa68a7157096": ["Show only ", ["environment"]],
-  "08ff4b5e32bc46b8": "Keine passenden Projekte.",
   "873ae13250e5bc5c": "Alle Umgebungen",
   "b4492e8994829ae6": "At least one environment must remain selected",
   "b7eb00cc1d287ebd": "Füge eines hinzu, um seine Threads hier zu sehen.",
@@ -10050,7 +10044,7 @@
   "26497c298258aac5": "Carries on without it",
   "2188eee8f81b0f51": "Subagent öffnen",
   "b90e87f4b7125237": "Details",
-  "16dc67f5429d8bae": "Hintergrundarbeit",
+  "16dc67f5429d8bae": "Background work",
   "cdf8194eec1f8932": "Typ",
   "204167c06dc9fb6e": "Status",
   "8e7bdb314813b183": "Läuft",
@@ -10257,8 +10251,8 @@
   "868c5460ca1ae356": "Thread-ID konnte nicht kopiert werden",
   "90b4f7b247511d54": "Thread-ID kopieren",
   "faa445c38ffaeb3f": "Feedback-Hinweis schließen",
-  "aca49af80df5d1da": ["Berechtigungen: ", ["mode"], ". ", ["description"]],
-  "a780c1b51c861343": ["Berechtigungen: ", ["mode"]],
+  "aca49af80df5d1da": ["Permissions: ", ["mode"], ". ", ["description"]],
+  "a780c1b51c861343": ["Permissions: ", ["mode"]],
   "77a5a402f217da4b": "Berechtigungen",
   "f0d4573b2e03e2a7": "Berechtigungen",
   "6e389393e0a32fda": "Deine nächste Nachricht startet eine neue Sitzung",
@@ -10276,16 +10270,16 @@
     ]
   ],
   "1f7eedafdb6423d7": "Nachricht wird gesendet",
-  "25c5ce0cd564a6eb": [["option"], " an"],
-  "e124560813bfaf77": [["option"], " aus"],
+  "25c5ce0cd564a6eb": [["option"], " On"],
+  "e124560813bfaf77": [["option"], " Off"],
   "7a011c17a2c1423b": "Schnellmodus",
   "eb2f809e0c2899f4": ["Denken: ", ["detail"]],
-  "d8f19562174b57a4": "Optionen",
-  "32cf7644d9c2ba41": "Standard",
-  "ec8f64656b3d83a8": "An",
-  "5247616dc4bf5c38": "Aus",
-  "3fbd7249c987df12": "Aufwand",
-  "1ed68d1bf9db2d7a": "Keine Aufwandsstufen",
+  "d8f19562174b57a4": "Options",
+  "32cf7644d9c2ba41": "Default",
+  "ec8f64656b3d83a8": "On",
+  "5247616dc4bf5c38": "Off",
+  "3fbd7249c987df12": "Effort",
+  "1ed68d1bf9db2d7a": "No effort levels",
   "c4a614427d045f96": "Abbrechen",
   "9b21cb7d12ee73d7": "Ablehnen",
   "bf587ec07350b1ba": "In dieser Sitzung immer erlauben",
@@ -11217,8 +11211,8 @@
   "2a2fa55f8a6965af": "Zielvorgabe",
   "80de5b45f1bfe113": "Ziel konnte nicht fortgesetzt werden.",
   "7fd704ecd22e0262": "Ziel konnte nicht gelöscht werden.",
-  "014fa4b777e09303": "Wartet",
-  "d3287679a6193a80": "Läuft",
+  "014fa4b777e09303": "Waiting",
+  "d3287679a6193a80": "Running",
   "c629914b3e5b5a97": "Branch geändert",
   "ec4a8e73f4673cde": "Hinweis zur Branch-Änderung schließen",
   "c186a804cc67f057": "Genehmigung öffnen",
@@ -11774,6 +11768,7 @@
   "3d7bbc303ccd2dd1": "More actions",
   "98221e86b713e652": "Wird geprüft…",
   "82bae19370780d87": "Erneut prüfen",
+  "985e9f1dac7c604e": "Projekte durchsuchen",
   "16a8dea865f34121": "Zielprojekt",
   "32cfc1bf9dd250a7": "Projektordner ändern",
   "23e7449cfd05fb45": "Ordner auswählen",
@@ -11784,6 +11779,7 @@
   "9ed416604a3e6a5f": "Der Gesprächsverlauf bleibt im Thread. Die Dateien bleiben in ihrem aktuellen Ordner.",
   "6837963e9a802a65": "Aktueller Ordner",
   "cf13d3cec58613fb": "Kein Projekt",
+  "08ff4b5e32bc46b8": "Keine passenden Projekte.",
   "7ac4455553fe632a": "Weiter",
   "dbdefddd97dbdbac": "Thread verschieben",
   "2eb5dc55455e0d27": "(leere Antwort)",
@@ -12098,7 +12094,7 @@
   "4a6f2a7f22f6edd4": "Aufwand",
   "2021121537d174f1": "Denkaufwand",
   "58d130323d1dea57": "Denken",
-  "0492d000917ad57f": "Dein Prompt enthält „ultrathink“ im Text. Entferne es, um diese Option zu ändern.",
+  "0492d000917ad57f": "Your prompt contains \"ultrathink\" in the text. Remove it to change this option.",
   "866b2e7be2433828": "Standard",
   "da531a1ea0b7b967": "An",
   "36411ef98a3f56a6": "Aus",
@@ -12529,6 +12525,7 @@
   "0a58171324dc365f": "Vorschau konnte nicht geöffnet werden",
   "d20f79d41609a48e": "Codeblock im Chat",
   "31b60d3150b19482": "Diese Frage kann keine Anhänge annehmen.",
+  "422734bb99eac85f": ["Du kannst bis zu ", ["max"], " Dateien pro Nachricht anhängen."],
   "ae7c801438d57a3c": ["„", ["name"], "“ konnte nicht als Bild gelesen werden."],
   "e6fe89c225496515": [
     "'",
@@ -12536,7 +12533,6 @@
     "' ist kein unterstützter Bildtyp. Hänge GIF-, HEIC-, HEIF-, JPEG-, PNG- oder WebP-Bilder an."
   ],
   "019717b4c58809c6": ["„", ["name"], "“ ist zu groß zum Anhängen, selbst nach der Komprimierung."],
-  "422734bb99eac85f": ["Du kannst bis zu ", ["max"], " Dateien pro Nachricht anhängen."],
   "d4e09351930b6f94": ["'", ["name"], "' ist leer oder konnte nicht gelesen werden."],
   "c6ccb0295c76cfbb": ["Großer eingefügter Text als ", ["name"], " angehängt"],
   "02c260d6e23ee0b4": ["Mit ", ["shortcut"], " bleibt ein großer eingefügter Text inline."],
@@ -14045,6 +14041,7 @@
   "9d82ebf35bfb4043": "Hier ist noch nichts passiert.",
   "72676bb6ee0259c2": "Status",
   "b41dac24853bef0c": "Beteiligung",
+  "b80b9f86f2172c46": "Alle Projekte",
   "5bcb1854d06fdb27": [["hidden"], " ausgeblendet"],
   "e339f34bb2e4ad66": "Beliebig",
   "2b234896c0ffea22": [
@@ -17474,8 +17471,8 @@
   "82489df317cb56f7": "Breit",
   "238e97d628be7d44": "Voll",
   "3030dbd27556b44d": "Wie Chat",
-  "6e884c1f8bd20472": "Wort",
-  "355a2fee28a2a337": "Balken",
+  "6e884c1f8bd20472": "Word",
+  "355a2fee28a2a337": "Bars",
   "7c7f12c6f3212346": "Only built-in themes show artwork, so this theme shows the version pill. Turn it on with the moon button on the theme's card.",
   "feecebd38a962c27": "Only built-in themes show artwork. Turn it on with the moon button on the theme's card.",
   "ad0aa38ee9fe8b32": "Wähle, wie Dev- und Nightly-Umgebungen gekennzeichnet werden.",
@@ -17497,10 +17494,10 @@
   "1c8dbd99150e8f2e": "Breite der HTML-Vorschau auf Standard zurücksetzen",
   "42f01328ce4aba60": "Breite der HTML-Vorschau",
   "c940675f5257fa3a": "Wie Chat (Standard)",
-  "00364d9cedf7c909": "Den Denkaufwand im Eingabefeld als Namen, etwa Hoch, oder als Balken anzeigen.",
-  "8945d4f46f6f548f": "Anzeige des Aufwands auf Standard zurücksetzen",
-  "ed11c79aa6b8865d": "Aufwandsanzeige",
-  "09e3374ce6e149d0": "Wort (Standard)",
+  "00364d9cedf7c909": "Show reasoning effort in the composer as its name, such as High, or as bars.",
+  "8945d4f46f6f548f": "Reset effort display to default",
+  "ed11c79aa6b8865d": "Effort display",
+  "09e3374ce6e149d0": "Word (default)",
   "b39959839820cb3f": "LaTeX-Formeln wie $x^2$ oder \\[x^2\\] in Nachrichten und Markdown-Vorschauen setzen. Im Eingabefeld bleibt der TeX-Quelltext bearbeitbar.",
   "fbf55f7b88a7ed01": "Mathe-Darstellung auf Standard zurücksetzen",
   "742e09370bcf1022": "Formeln darstellen",
@@ -17534,18 +17531,20 @@
   "f0e943bdf993c7da": "Über sein Menü in der Seitenleiste.",
   "96e36e0333af5535": "Erledigte Threads",
   "ce399c8daf2eb57c": "Aus „Erledigt“ entfernt.",
-  "ab67052aeac0fb2c": [
-    "Archiviert ",
+  "e1e8654e70eb2cf8": [
+    "Archived",
+    " ",
     {
       "i": 1,
-      "v": "rt"
+      "v": "v"
     }
   ],
-  "ebe56b790e3d15f5": [
-    "Erstellt ",
+  "9de62e437c494090": [
+    "Created",
+    " ",
     {
       "i": 1,
-      "v": "rt"
+      "v": "v"
     }
   ],
   "5e6255c7e2540cb8": [
@@ -19550,6 +19549,7 @@
   "c684ff9c409fc8c0": "Client-Secret",
   "2645be659a9140fb": "Aussteller, falls nicht der des Servers",
   "7cdd2d273988c65d": "Token-Endpunkt, falls nicht unter der Adresse des Ausstellers",
+  "ef9d2fa913e924e7": "Dieser MCP-Server existiert nicht mehr.",
   "27b44316eab62b46": "Server hinzufügen",
   "47ad995f980033f7": "T3 Code hat bereits einen Server mit diesem Namen.",
   "d5ae1220fef464ca": "Verwende Kleinbuchstaben, Ziffern, - und _, beginnend mit einem Buchstaben.",
@@ -20820,6 +20820,7 @@
   "d8506254b2ca66a2": "Geheimnis",
   "0f9749e966e8230f": "Unverändert",
   "b0ffaf688e9721b9": "Gemeinsames Geheimnis",
+  "9834b62d4d7016b7": "Run on",
   "62d0df8d35434fb6": "Ausführungstage",
   "c0cc9a2ed837134d": "Ausführen um",
   "5042f6bdf471006d": "Ausführen alle",
@@ -21636,13 +21637,13 @@
       }
     ]
   ],
-  "10a85bb6ce4c7947": [
+  "4982cc81f15d2b83": [
     [
       "count",
       "plural",
       {
         "one": "Tag",
-        "other": "Tage"
+        "other": "Tagen"
       }
     ]
   ],
@@ -22057,6 +22058,16 @@
   "06488e13efb35ebc": "Worktree-Speicherort",
   "7d8ffe2859155d11": "Benutzerdefiniert",
   "d3f2820b22c3cd5c": [["label"], " in Tagen"],
+  "10a85bb6ce4c7947": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Tag",
+        "other": "Tage"
+      }
+    ]
+  ],
   "6b24800eb19dce6d": "Rotierte Logs",
   "d2ec244eb75fd586": "Browser-Artefakte",
   "13e7faef464f6529": [
@@ -23073,7 +23084,7 @@
   "43641551d79f7e37": "breit volle breite inline seite rendern diagramm dashboard artefakt zentriert",
   "817c75fd131771b6": "anpassen anzeigen ausblenden panel karte umgebung editor skripte branch pull request git änderungen server automatisierungen herkunft nutzung limits 5 stunden wöchentlich kontingent tokens kontextfenster",
   "b5c67211f1634ede": "anpassen layout seitenleiste thread zeile karte branch worktree umgebung rechner projekt pull request issues terminals agenten ausblenden verschieben",
-  "a9c3ac6e1ee4a822": "reasoning aufwand denken balken grafik wort bezeichnung stufe eingabefeld",
+  "a9c3ac6e1ee4a822": "reasoning effort thinking bars graph word label level composer",
   "afee5bb650bfaf54": "dock taskleiste favicon logo nightly blueprint sunrise orbital schwarz klassisch",
   "d588ba32a73e7116": "latex tex katex gleichungen formeln markdown",
   "364129bd8b51b457": "Stil",
@@ -23396,6 +23407,9 @@
       "v": "v"
     }
   ],
+  "2a75a0477e58f02c": ["Projekte: ", ["projects"]],
+  "c5411f9b4e5753a8": "Projekte durchsuchen...",
+  "a39800db88f2d5c6": ["Projekteinstellungen für ", ["project"]],
   "e2d530b6975f1016": "Hinweis zum Anbieter-Update schließen",
   "3cef7762c22f5fb1": "Ausblenden, bis sich der Anbieterstatus ändert",
   "0d3c18666db35887": ["Gruppenaktionen für ", ["name"]],
@@ -24070,10 +24084,10 @@
       "v": "v"
     }
   ],
+  "2bebb2c9c65ced7b": "T3 Code kann für ChatGPT-Verbindungen keine Limits anzeigen. Sieh dir deine Nutzung in ChatGPT an oder verwende ein Codex-CLI-Abo-Login, um die Limits hier zu sehen.",
   "3ea294de7a865364": "Keine Limits anzuzeigen",
   "e91f0a573bf74809": "Sign in to a supported provider to view subscription limits here.",
   "8bd6f07136317c8f": "Kein Anbieter in den ausgewählten Umgebungen meldet Abo-Limits.",
-  "87f5d0c61b335f38": "Nutzung in ChatGPT mit deinem verbundenen Konto ansehen.",
   "d57eef71f53204b9": "Kosten",
   "794c799ae95f95cd": "Ohne Preis",
   "f22f04439026c7a9": "Tokens",

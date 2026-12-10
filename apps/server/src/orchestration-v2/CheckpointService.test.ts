@@ -572,7 +572,7 @@ it.effect(
                 }),
               ),
               Layer.mock(CheckpointStore.CheckpointStore)({
-                isGitRepository: (cwd) => Effect.succeed(cwd === "/repo/tracked"),
+                isCheckpointable: (cwd) => Effect.succeed(cwd === "/repo/tracked"),
                 resolveCleanHead: () => Effect.succeed(null),
                 hasCheckpointRef: () => Effect.succeed(false),
                 captureCheckpoint: () => Effect.fail(captureError),

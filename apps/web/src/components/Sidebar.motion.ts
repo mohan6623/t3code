@@ -6,7 +6,18 @@ const MAX_SLIDE_ROWS = 1.5;
 // Fades clone removed rows and animate clones and entries; intervening layout reads force reflows.
 const MAX_FADED_ROWS_PER_UPDATE = 40;
 
-type RowPosition = { top: number; left: number; width: number; height: number };
+type RowPosition = {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+  section: string | undefined;
+};
+
+// Starting or finishing a run can carry a row across the whole list, so it fades out at its old
+// place and in at its new one instead of sliding.
+const crossesWorking = (from: RowPosition, to: RowPosition) =>
+  from.section !== to.section && (from.section === "working" || to.section === "working");
 
 const motions = new WeakMap<Element, { scrolled(): void }>();
 
@@ -226,6 +237,7 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
               left: node.offsetLeft,
               width: node.offsetWidth,
               height: node.offsetHeight,
+              section: node.dataset.sidebarSection,
             },
           ]),
       );
@@ -242,12 +254,13 @@ export function createSidebarListMotion(parent: HTMLUListElement) {
       const oldOrder = positions === null ? [] : [...positions.keys()];
       const crossing = crossingRows(nextOrder, new Map(oldOrder.map((n, i) => [n, i] as const)));
       for (const [node, position] of next) {
-        const previousTop = positions?.get(node)?.top;
+        const previous = positions?.get(node);
         if (
-          previousTop !== undefined &&
-          position.height > 0 &&
-          Math.abs(previousTop + remainingOffset(node) - position.top) >
-            position.height * MAX_SLIDE_ROWS
+          previous !== undefined &&
+          (crossesWorking(previous, position) ||
+            (position.height > 0 &&
+              Math.abs(previous.top + remainingOffset(node) - position.top) >
+                position.height * MAX_SLIDE_ROWS))
         ) {
           crossing.add(node);
         }

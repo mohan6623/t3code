@@ -8771,7 +8771,6 @@
   "feb74aaaa671c005": "Ten czas uśpienia już minął. Wybierz inny czas.",
   "9fc9c45ad6a9bd17": "Działanie na wątku niedostępne",
   "c09ae2eda0c0bdb5": "To połączenie nie może zmieniać jednego lub więcej wybranych wątków.",
-  "b80b9f86f2172c46": "Wszystkie projekty",
   "7f1ecb85ce32596b": "Nie udało się skopiować gałęzi",
   "373e4ba119612e4e": "Nie udało się skopiować identyfikatora wątku",
   "98fc8937fe327596": "Tytuł wątku nie może być pusty",
@@ -8847,10 +8846,6 @@
   "c81f48a1488d2e78": "Usunąć wątek?",
   "db54c53b467c8bd7": "Usuń wątek",
   "2713f967f437f01d": "Nie udało się usunąć wątku",
-  "2a75a0477e58f02c": ["Projekty: ", ["projects"]],
-  "985e9f1dac7c604e": "Szukaj projektów",
-  "c5411f9b4e5753a8": "Szukaj projektów...",
-  "a39800db88f2d5c6": ["Ustawienia projektu dla ", ["project"]],
   "aecc9205399a91a7": "Filter threads by environment (filter active)",
   "c4664e872a13bbbb": "Filter threads by environment",
   "67869bdb794465ef": "Wyniki wyszukiwania wątków",
@@ -8882,7 +8877,6 @@
   "3fa8f2db539948b2": "Wczytywanie",
   "b655b62eded46c1a": "Nie udało się wczytać starszych wątków. Ponów",
   "c7b9aa68a7157096": ["Show only ", ["environment"]],
-  "08ff4b5e32bc46b8": "Brak pasujących projektów.",
   "873ae13250e5bc5c": "Wszystkie środowiska",
   "b4492e8994829ae6": "At least one environment must remain selected",
   "b7eb00cc1d287ebd": "Dodaj projekt, aby zobaczyć tu jego wątki.",
@@ -10924,7 +10918,7 @@
   "26497c298258aac5": "Carries on without it",
   "2188eee8f81b0f51": "Otwórz subagenta",
   "b90e87f4b7125237": "Szczegóły",
-  "16dc67f5429d8bae": "Praca w tle",
+  "16dc67f5429d8bae": "Background work",
   "cdf8194eec1f8932": "Typ",
   "204167c06dc9fb6e": "Status",
   "8e7bdb314813b183": "Uruchomione",
@@ -11135,8 +11129,8 @@
   "868c5460ca1ae356": "Nie udało się skopiować identyfikatora wątku",
   "90b4f7b247511d54": "Skopiuj ID wątku",
   "faa445c38ffaeb3f": "Zamknij informację o opinii",
-  "aca49af80df5d1da": ["Uprawnienia: ", ["mode"], ". ", ["description"]],
-  "a780c1b51c861343": ["Uprawnienia: ", ["mode"]],
+  "aca49af80df5d1da": ["Permissions: ", ["mode"], ". ", ["description"]],
+  "a780c1b51c861343": ["Permissions: ", ["mode"]],
   "77a5a402f217da4b": "Uprawnienia",
   "f0d4573b2e03e2a7": "Uprawnienia",
   "6e389393e0a32fda": "Twoja następna wiadomość rozpocznie nową sesję",
@@ -11156,16 +11150,16 @@
     ]
   ],
   "1f7eedafdb6423d7": "Wysyłanie wiadomości",
-  "25c5ce0cd564a6eb": [["option"], ": Włączone"],
-  "e124560813bfaf77": [["option"], ": Wyłączone"],
+  "25c5ce0cd564a6eb": [["option"], " On"],
+  "e124560813bfaf77": [["option"], " Off"],
   "7a011c17a2c1423b": "Tryb szybki",
   "eb2f809e0c2899f4": ["Rozumowanie: ", ["detail"]],
-  "d8f19562174b57a4": "Opcje",
-  "32cf7644d9c2ba41": "Domyślne",
-  "ec8f64656b3d83a8": "Włączone",
-  "5247616dc4bf5c38": "Wyłączone",
-  "3fbd7249c987df12": "Wysiłek",
-  "1ed68d1bf9db2d7a": "Brak poziomów wysiłku",
+  "d8f19562174b57a4": "Options",
+  "32cf7644d9c2ba41": "Default",
+  "ec8f64656b3d83a8": "On",
+  "5247616dc4bf5c38": "Off",
+  "3fbd7249c987df12": "Effort",
+  "1ed68d1bf9db2d7a": "No effort levels",
   "c4a614427d045f96": "Anuluj",
   "9b21cb7d12ee73d7": "Odmów",
   "bf587ec07350b1ba": "Zawsze zezwalaj w tej sesji",
@@ -12114,8 +12108,8 @@
   "2a2fa55f8a6965af": "Cel",
   "80de5b45f1bfe113": "Nie udało się wznowić celu.",
   "7fd704ecd22e0262": "Nie udało się wyczyścić celu.",
-  "014fa4b777e09303": "Oczekiwanie",
-  "d3287679a6193a80": "Uruchomione",
+  "014fa4b777e09303": "Waiting",
+  "d3287679a6193a80": "Running",
   "c629914b3e5b5a97": "Gałąź zmieniona",
   "ec4a8e73f4673cde": "Zamknij powiadomienie o zmianie gałęzi",
   "c186a804cc67f057": "Otwórz zatwierdzenie",
@@ -12662,6 +12656,7 @@
   "3d7bbc303ccd2dd1": "More actions",
   "98221e86b713e652": "Sprawdzanie…",
   "82bae19370780d87": "Sprawdź ponownie",
+  "985e9f1dac7c604e": "Szukaj projektów",
   "16a8dea865f34121": "Projekt docelowy",
   "32cfc1bf9dd250a7": "Zmień folder projektu",
   "23e7449cfd05fb45": "Wybierz folder",
@@ -12672,6 +12667,7 @@
   "9ed416604a3e6a5f": "Historia rozmowy zostanie w wątku. Pliki pozostaną w bieżącym folderze.",
   "6837963e9a802a65": "Bieżący folder",
   "cf13d3cec58613fb": "Brak projektu",
+  "08ff4b5e32bc46b8": "Brak pasujących projektów.",
   "7ac4455553fe632a": "Kontynuuj",
   "dbdefddd97dbdbac": "Przenieś wątek",
   "2eb5dc55455e0d27": "(pusta odpowiedź)",
@@ -13002,7 +12998,7 @@
   "4a6f2a7f22f6edd4": "Wysiłek",
   "2021121537d174f1": "Wysiłek rozumowania",
   "58d130323d1dea57": "Rozumowanie",
-  "0492d000917ad57f": "Twój prompt zawiera w tekście \\\"ultrathink\\\". Usuń to, aby zmienić tę opcję.",
+  "0492d000917ad57f": "Your prompt contains \"ultrathink\" in the text. Remove it to change this option.",
   "866b2e7be2433828": "Domyślny",
   "da531a1ea0b7b967": "Włączony",
   "36411ef98a3f56a6": "Wyłączony",
@@ -13459,6 +13455,7 @@
   "0a58171324dc365f": "Nie udało się otworzyć podglądu",
   "d20f79d41609a48e": "Blok kodu w czacie",
   "31b60d3150b19482": "To pytanie nie może przyjmować załączników.",
+  "422734bb99eac85f": ["Możesz załączyć do ", ["max"], " plików na wiadomość."],
   "ae7c801438d57a3c": ["Nie udało się odczytać '", ["name"], "' jako obrazu."],
   "e6fe89c225496515": [
     "'",
@@ -13466,7 +13463,6 @@
     "' nie jest obsługiwanym typem obrazu. Załącz obrazy GIF, HEIC, HEIF, JPEG, PNG lub WebP."
   ],
   "019717b4c58809c6": ["'", ["name"], "' jest za duży do załączenia, nawet po kompresji."],
-  "422734bb99eac85f": ["Możesz załączyć do ", ["max"], " plików na wiadomość."],
   "d4e09351930b6f94": ["'", ["name"], "' jest pusty albo nie udało się go odczytać."],
   "c6ccb0295c76cfbb": ["Duże wklejenie załączono jako ", ["name"]],
   "02c260d6e23ee0b4": ["Użyj ", ["shortcut"], ", aby zachować duże wklejenie w treści."],
@@ -15030,6 +15026,7 @@
   "9d82ebf35bfb4043": "Nic się tutaj jeszcze nie stało.",
   "72676bb6ee0259c2": "Stan",
   "b41dac24853bef0c": "Udział",
+  "b80b9f86f2172c46": "Wszystkie projekty",
   "5bcb1854d06fdb27": [["hidden"], " ukrytych"],
   "e339f34bb2e4ad66": "Dowolny",
   "2b234896c0ffea22": [
@@ -18820,8 +18817,8 @@
   "82489df317cb56f7": "Szerokie",
   "238e97d628be7d44": "Pełne",
   "3030dbd27556b44d": "Dopasuj do czatu",
-  "6e884c1f8bd20472": "Słowo",
-  "355a2fee28a2a337": "Paski",
+  "6e884c1f8bd20472": "Word",
+  "355a2fee28a2a337": "Bars",
   "7c7f12c6f3212346": "Only built-in themes show artwork, so this theme shows the version pill. Turn it on with the moon button on the theme's card.",
   "feecebd38a962c27": "Only built-in themes show artwork. Turn it on with the moon button on the theme's card.",
   "ad0aa38ee9fe8b32": "Wybierz, jak identyfikowane są środowiska Dev i Nightly.",
@@ -18843,10 +18840,10 @@
   "1c8dbd99150e8f2e": "Przywróć domyślną szerokość podglądu HTML",
   "42f01328ce4aba60": "Szerokość podglądu HTML",
   "c940675f5257fa3a": "Dopasuj do czatu (domyślnie)",
-  "00364d9cedf7c909": "Pokazuj poziom rozumowania w edytorze jako jego nazwę, na przykład Wysoki, albo jako paski.",
-  "8945d4f46f6f548f": "Przywróć domyślne wyświetlanie poziomu rozumowania",
-  "ed11c79aa6b8865d": "Wyświetlanie poziomu rozumowania",
-  "09e3374ce6e149d0": "Słowo (domyślnie)",
+  "00364d9cedf7c909": "Show reasoning effort in the composer as its name, such as High, or as bars.",
+  "8945d4f46f6f548f": "Reset effort display to default",
+  "ed11c79aa6b8865d": "Effort display",
+  "09e3374ce6e149d0": "Word (default)",
   "b39959839820cb3f": "Składaj matematykę LaTeX, taką jak $x^2$ albo \\[x^2\\], w wiadomościach i podglądach Markdown. Edytor zachowuje edytowalne źródło TeX.",
   "fbf55f7b88a7ed01": "Przywróć domyślne renderowanie matematyki",
   "742e09370bcf1022": "Renderowanie matematyki",
@@ -18882,18 +18879,20 @@
   "f0e943bdf993c7da": "Z jego menu na pasku bocznym.",
   "96e36e0333af5535": "Dokończone wątki",
   "ce399c8daf2eb57c": "Usunięte z Dokończonych.",
-  "ab67052aeac0fb2c": [
-    "Zarchiwizowano ",
+  "e1e8654e70eb2cf8": [
+    "Archived",
+    " ",
     {
       "i": 1,
-      "v": "rt"
+      "v": "v"
     }
   ],
-  "ebe56b790e3d15f5": [
-    "Utworzono ",
+  "9de62e437c494090": [
+    "Created",
+    " ",
     {
       "i": 1,
-      "v": "rt"
+      "v": "v"
     }
   ],
   "5e6255c7e2540cb8": [
@@ -20961,6 +20960,7 @@
   "c684ff9c409fc8c0": "Sekret klienta",
   "2645be659a9140fb": "Wystawca, jeśli inny niż serwer",
   "7cdd2d273988c65d": "Endpoint tokenów, jeśli nie pod adresem wystawcy",
+  "ef9d2fa913e924e7": "Ten serwer MCP już nie istnieje.",
   "27b44316eab62b46": "Dodaj serwer",
   "47ad995f980033f7": "T3 Code ma już serwer o tej nazwie.",
   "d5ae1220fef464ca": "Użyj małych liter, cyfr, - i _, zaczynając od litery.",
@@ -22241,6 +22241,7 @@
   "d8506254b2ca66a2": "Sekret",
   "0f9749e966e8230f": "Bez zmian",
   "b0ffaf688e9721b9": "Współdzielony sekret",
+  "9834b62d4d7016b7": "Run on",
   "62d0df8d35434fb6": "Dni uruchamiania",
   "c0cc9a2ed837134d": "Uruchom o",
   "5042f6bdf471006d": "Uruchamiaj co",
@@ -23065,7 +23066,7 @@
       }
     ]
   ],
-  "10a85bb6ce4c7947": [
+  "4982cc81f15d2b83": [
     [
       "count",
       "plural",
@@ -23491,6 +23492,18 @@
   "06488e13efb35ebc": "Lokalizacja worktree",
   "7d8ffe2859155d11": "Niestandardowe",
   "d3f2820b22c3cd5c": [["label"], " w dniach"],
+  "10a85bb6ce4c7947": [
+    [
+      "count",
+      "plural",
+      {
+        "few": "dni",
+        "many": "dni",
+        "one": "dzień",
+        "other": "dni"
+      }
+    ]
+  ],
   "6b24800eb19dce6d": "Rotowane logi",
   "d2ec244eb75fd586": "Artefakty przeglądarki",
   "13e7faef464f6529": [
@@ -24559,7 +24572,7 @@
   "43641551d79f7e37": "szeroko pełna szerokość w linii strona renderowanie wykres kokpit artefakt wyśrodkowany",
   "817c75fd131771b6": "dostosuj pokaż ukryj panel karta środowisko edytor skrypty gałąź pull request zmiany gita serwery automatyzacje pochodzenie limity użycia 5 godzin tygodniowy limit tokeny okno kontekstowe",
   "b5c67211f1634ede": "dostosuj układ pasek boczny wątek wiersz karta linia gałąź worktree środowisko maszyna projekt pull request zgłoszenia terminale agenci ukryj przenieś",
-  "a9c3ac6e1ee4a822": "wnioskowanie wysiłek myślenie słupki wykres słowo etykieta poziom composer",
+  "a9c3ac6e1ee4a822": "reasoning effort thinking bars graph word label level composer",
   "afee5bb650bfaf54": "dock taskbar favicon logo nightly blueprint sunrise orbital black classic pasek zadań ikona logo czarny klasyczny",
   "d588ba32a73e7116": "latex tex katex równania wzory markdown",
   "364129bd8b51b457": "Styl",
@@ -24936,6 +24949,9 @@
       "v": "v"
     }
   ],
+  "2a75a0477e58f02c": ["Projekty: ", ["projects"]],
+  "c5411f9b4e5753a8": "Szukaj projektów...",
+  "a39800db88f2d5c6": ["Ustawienia projektu dla ", ["project"]],
   "e2d530b6975f1016": "Ukryj powiadomienie o aktualizacji dostawcy",
   "3cef7762c22f5fb1": "Ukryj do zmiany stanu dostawcy",
   "0d3c18666db35887": ["Działania dla grupy ", ["name"]],
@@ -25675,10 +25691,10 @@
       "v": "v"
     }
   ],
+  "2bebb2c9c65ced7b": "T3 Code nie może pokazać limitów dla połączeń ChatGPT. Sprawdź użycie w ChatGPT albo użyj logowania subskrypcją Codex CLI, aby zobaczyć limity tutaj.",
   "3ea294de7a865364": "Brak limitów do pokazania",
   "e91f0a573bf74809": "Sign in to a supported provider to view subscription limits here.",
   "8bd6f07136317c8f": "Żaden dostawca w wybranych środowiskach nie raportuje limitów subskrypcji.",
-  "87f5d0c61b335f38": "Zobacz użycie w ChatGPT na swoim połączonym koncie.",
   "d57eef71f53204b9": "Koszt",
   "794c799ae95f95cd": "Bez ceny",
   "f22f04439026c7a9": "Tokeny",

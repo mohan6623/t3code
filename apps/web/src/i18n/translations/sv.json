@@ -7951,7 +7951,6 @@
   "feb74aaaa671c005": "Den snooze-tiden har passerat. Välj en annan tid.",
   "9fc9c45ad6a9bd17": "Trådåtgärden är inte tillgänglig",
   "c09ae2eda0c0bdb5": "Den här anslutningen kan inte ändra en eller flera av de valda trådarna.",
-  "b80b9f86f2172c46": "Alla projekt",
   "7f1ecb85ce32596b": "Det gick inte att kopiera grenen",
   "373e4ba119612e4e": "Det gick inte att kopiera tråd-ID",
   "98fc8937fe327596": "Trådens titel får inte vara tom",
@@ -8027,10 +8026,6 @@
   "c81f48a1488d2e78": "Ta bort tråden?",
   "db54c53b467c8bd7": "Ta bort tråd",
   "2713f967f437f01d": "Det gick inte att ta bort tråden",
-  "2a75a0477e58f02c": ["Projekt: ", ["projects"]],
-  "985e9f1dac7c604e": "Sök projekt",
-  "c5411f9b4e5753a8": "Sök projekt...",
-  "a39800db88f2d5c6": ["Projektinställningar för ", ["project"]],
   "aecc9205399a91a7": "Filter threads by environment (filter active)",
   "c4664e872a13bbbb": "Filter threads by environment",
   "67869bdb794465ef": "Sökresultat för trådar",
@@ -8060,7 +8055,6 @@
   "3fa8f2db539948b2": "Läser in",
   "b655b62eded46c1a": "Kunde inte läsa in äldre trådar. Försök igen",
   "c7b9aa68a7157096": ["Show only ", ["environment"]],
-  "08ff4b5e32bc46b8": "Inga matchande projekt.",
   "873ae13250e5bc5c": "Alla miljöer",
   "b4492e8994829ae6": "At least one environment must remain selected",
   "b7eb00cc1d287ebd": "Lägg till ett för att se dess trådar här.",
@@ -9909,7 +9903,7 @@
   "26497c298258aac5": "Carries on without it",
   "2188eee8f81b0f51": "Öppna subagent",
   "b90e87f4b7125237": "Detaljer",
-  "16dc67f5429d8bae": "Bakgrundsarbete",
+  "16dc67f5429d8bae": "Background work",
   "cdf8194eec1f8932": "Typ",
   "204167c06dc9fb6e": "Status",
   "8e7bdb314813b183": "Körs",
@@ -10116,8 +10110,8 @@
   "868c5460ca1ae356": "Kunde inte kopiera tråd-ID",
   "90b4f7b247511d54": "Kopiera tråd-id",
   "faa445c38ffaeb3f": "Stäng feedbackmeddelandet",
-  "aca49af80df5d1da": ["Behörigheter: ", ["mode"], ". ", ["description"]],
-  "a780c1b51c861343": ["Behörigheter: ", ["mode"]],
+  "aca49af80df5d1da": ["Permissions: ", ["mode"], ". ", ["description"]],
+  "a780c1b51c861343": ["Permissions: ", ["mode"]],
   "77a5a402f217da4b": "Behörigheter",
   "f0d4573b2e03e2a7": "Behörigheter",
   "6e389393e0a32fda": "Ditt nästa meddelande startar en ny session",
@@ -10135,16 +10129,16 @@
     ]
   ],
   "1f7eedafdb6423d7": "Skickar meddelande",
-  "25c5ce0cd564a6eb": [["option"], " på"],
-  "e124560813bfaf77": [["option"], " av"],
+  "25c5ce0cd564a6eb": [["option"], " On"],
+  "e124560813bfaf77": [["option"], " Off"],
   "7a011c17a2c1423b": "Snabbläge",
   "eb2f809e0c2899f4": ["Resonemang: ", ["detail"]],
-  "d8f19562174b57a4": "Alternativ",
-  "32cf7644d9c2ba41": "Standard",
-  "ec8f64656b3d83a8": "På",
-  "5247616dc4bf5c38": "Av",
-  "3fbd7249c987df12": "Ansträngning",
-  "1ed68d1bf9db2d7a": "Inga ansträngningsnivåer",
+  "d8f19562174b57a4": "Options",
+  "32cf7644d9c2ba41": "Default",
+  "ec8f64656b3d83a8": "On",
+  "5247616dc4bf5c38": "Off",
+  "3fbd7249c987df12": "Effort",
+  "1ed68d1bf9db2d7a": "No effort levels",
   "c4a614427d045f96": "Avbryt",
   "9b21cb7d12ee73d7": "Neka",
   "bf587ec07350b1ba": "Tillåt alltid under den här sessionen",
@@ -11068,8 +11062,8 @@
   "2a2fa55f8a6965af": "Målbeskrivning",
   "80de5b45f1bfe113": "Det gick inte att återuppta målet.",
   "7fd704ecd22e0262": "Det gick inte att rensa målet.",
-  "014fa4b777e09303": "Väntar",
-  "d3287679a6193a80": "Körs",
+  "014fa4b777e09303": "Waiting",
+  "d3287679a6193a80": "Running",
   "c629914b3e5b5a97": "Grenen ändrades",
   "ec4a8e73f4673cde": "Stäng meddelandet om grenbyte",
   "c186a804cc67f057": "Öppna godkännande",
@@ -11594,6 +11588,7 @@
   "3d7bbc303ccd2dd1": "More actions",
   "98221e86b713e652": "Kontrollerar…",
   "82bae19370780d87": "Kontrollera igen",
+  "985e9f1dac7c604e": "Sök projekt",
   "16a8dea865f34121": "Målprojekt",
   "32cfc1bf9dd250a7": "Byt projektmapp",
   "23e7449cfd05fb45": "Välj mapp",
@@ -11604,6 +11599,7 @@
   "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",
   "6837963e9a802a65": "Nuvarande mapp",
   "cf13d3cec58613fb": "Inget projekt",
+  "08ff4b5e32bc46b8": "Inga matchande projekt.",
   "7ac4455553fe632a": "Fortsätt",
   "dbdefddd97dbdbac": "Flytta tråd",
   "2eb5dc55455e0d27": "(tomt svar)",
@@ -11918,7 +11914,7 @@
   "4a6f2a7f22f6edd4": "Ansträngning",
   "2021121537d174f1": "Resonemangsnivå",
   "58d130323d1dea57": "Resonemang",
-  "0492d000917ad57f": "Din prompt innehåller ”ultrathink” i texten. Ta bort det för att ändra det här alternativet.",
+  "0492d000917ad57f": "Your prompt contains \"ultrathink\" in the text. Remove it to change this option.",
   "866b2e7be2433828": "Standard",
   "da531a1ea0b7b967": "På",
   "36411ef98a3f56a6": "Av",
@@ -12349,6 +12345,7 @@
   "0a58171324dc365f": "Kunde inte öppna förhandsvisningen",
   "d20f79d41609a48e": "Kodblock i chatten",
   "31b60d3150b19482": "Den här frågan kan inte ta emot bilagor.",
+  "422734bb99eac85f": ["Du kan bifoga upp till ", ["max"], " filer per meddelande."],
   "ae7c801438d57a3c": ["”", ["name"], "” kunde inte läsas som en bild."],
   "e6fe89c225496515": [
     "'",
@@ -12356,7 +12353,6 @@
     "' är inte en bildtyp som stöds. Bifoga GIF-, HEIC-, HEIF-, JPEG-, PNG- eller WebP-bilder."
   ],
   "019717b4c58809c6": ["”", ["name"], "” är för stor att bifoga, även efter komprimering."],
-  "422734bb99eac85f": ["Du kan bifoga upp till ", ["max"], " filer per meddelande."],
   "d4e09351930b6f94": ["'", ["name"], "' är tom eller kunde inte läsas."],
   "c6ccb0295c76cfbb": ["Stor inklistring bifogad som ", ["name"]],
   "02c260d6e23ee0b4": [
@@ -13855,6 +13851,7 @@
   "9d82ebf35bfb4043": "Inget har hänt här än.",
   "72676bb6ee0259c2": "Status",
   "b41dac24853bef0c": "Inblandning",
+  "b80b9f86f2172c46": "Alla projekt",
   "5bcb1854d06fdb27": [["hidden"], " dolda"],
   "e339f34bb2e4ad66": "Alla",
   "2b234896c0ffea22": [
@@ -17343,8 +17340,8 @@
   "82489df317cb56f7": "Bred",
   "238e97d628be7d44": "Full",
   "3030dbd27556b44d": "Samma som chatten",
-  "6e884c1f8bd20472": "Ord",
-  "355a2fee28a2a337": "Staplar",
+  "6e884c1f8bd20472": "Word",
+  "355a2fee28a2a337": "Bars",
   "7c7f12c6f3212346": "Only built-in themes show artwork, so this theme shows the version pill. Turn it on with the moon button on the theme's card.",
   "feecebd38a962c27": "Only built-in themes show artwork. Turn it on with the moon button on the theme's card.",
   "ad0aa38ee9fe8b32": "Välj hur Dev- och Nightly-miljöer identifieras.",
@@ -17366,10 +17363,10 @@
   "1c8dbd99150e8f2e": "Återställ bredd för HTML-förhandsvisning till standard",
   "42f01328ce4aba60": "Bredd för HTML-förhandsvisning",
   "c940675f5257fa3a": "Samma som chatten (standard)",
-  "00364d9cedf7c909": "Visa resonemangsnivån i inmatningsfältet som sitt namn, till exempel Hög, eller som staplar.",
-  "8945d4f46f6f548f": "Återställ visning av ansträngning till standard",
-  "ed11c79aa6b8865d": "Visning av ansträngning",
-  "09e3374ce6e149d0": "Ord (standard)",
+  "00364d9cedf7c909": "Show reasoning effort in the composer as its name, such as High, or as bars.",
+  "8945d4f46f6f548f": "Reset effort display to default",
+  "ed11c79aa6b8865d": "Effort display",
+  "09e3374ce6e149d0": "Word (default)",
   "b39959839820cb3f": "Typsätt LaTeX-matematik, till exempel $x^2$ eller \\[x^2\\], i meddelanden och Markdown-förhandsvisningar. Inmatningsfältet behåller TeX-källan redigerbar.",
   "fbf55f7b88a7ed01": "Återställ matematikrendering till standard",
   "742e09370bcf1022": "Rendera matematik",
@@ -17403,18 +17400,20 @@
   "f0e943bdf993c7da": "Från dess meny i sidofältet.",
   "96e36e0333af5535": "Klara trådar",
   "ce399c8daf2eb57c": "Rensad från Klara.",
-  "ab67052aeac0fb2c": [
-    "Arkiverad ",
+  "e1e8654e70eb2cf8": [
+    "Archived",
+    " ",
     {
       "i": 1,
-      "v": "rt"
+      "v": "v"
     }
   ],
-  "ebe56b790e3d15f5": [
-    "Skapad ",
+  "9de62e437c494090": [
+    "Created",
+    " ",
     {
       "i": 1,
-      "v": "rt"
+      "v": "v"
     }
   ],
   "5e6255c7e2540cb8": [
@@ -19380,6 +19379,7 @@
   "c684ff9c409fc8c0": "Klienthemlighet",
   "2645be659a9140fb": "Utfärdare, om det inte är serverns egen",
   "7cdd2d273988c65d": "Tokenslutpunkt, om den inte finns på utfärdarens adress",
+  "ef9d2fa913e924e7": "MCP-servern finns inte längre.",
   "27b44316eab62b46": "Lägg till server",
   "47ad995f980033f7": "T3 Code har redan en server med det här namnet.",
   "d5ae1220fef464ca": "Använd gemener, siffror, - och _, och börja med en bokstav.",
@@ -20637,6 +20637,7 @@
   "d8506254b2ca66a2": "Hemlighet",
   "0f9749e966e8230f": "Oförändrad",
   "b0ffaf688e9721b9": "Delad hemlighet",
+  "9834b62d4d7016b7": "Run on",
   "62d0df8d35434fb6": "Dagar att köra",
   "c0cc9a2ed837134d": "Kör kl.",
   "5042f6bdf471006d": "Kör var",
@@ -21446,7 +21447,7 @@
       }
     ]
   ],
-  "10a85bb6ce4c7947": [
+  "4982cc81f15d2b83": [
     [
       "count",
       "plural",
@@ -21868,6 +21869,16 @@
   "06488e13efb35ebc": "Plats för worktrees",
   "7d8ffe2859155d11": "Anpassat",
   "d3f2820b22c3cd5c": [["label"], " i dagar"],
+  "10a85bb6ce4c7947": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "dag",
+        "other": "dagar"
+      }
+    ]
+  ],
   "6b24800eb19dce6d": "Roterade loggar",
   "d2ec244eb75fd586": "Webbläsarartefakter",
   "13e7faef464f6529": [
@@ -22880,7 +22891,7 @@
   "43641551d79f7e37": "bred full bredd inbäddad sida rendera diagram instrumentpanel artefakt centrerad",
   "817c75fd131771b6": "anpassa visa dölj panel kort miljö redigerare skript gren pull request git ändringar servrar automatiseringar härkomst användning gränser 5 timmar vecka kvot token kontextfönster",
   "b5c67211f1634ede": "anpassa layout sidofält tråd rad kort gren worktree miljö dator projekt pull request ärenden terminaler agenter dölj flytta",
-  "a9c3ac6e1ee4a822": "resonemang ansträngning tänkande staplar diagram ord etikett nivå inmatningsfält",
+  "a9c3ac6e1ee4a822": "reasoning effort thinking bars graph word label level composer",
   "afee5bb650bfaf54": "dock aktivitetsfält favicon logotyp nightly blueprint sunrise orbital svart klassisk",
   "d588ba32a73e7116": "latex tex katex ekvationer formler markdown",
   "364129bd8b51b457": "Stil",
@@ -23194,6 +23205,9 @@
       "v": "v"
     }
   ],
+  "2a75a0477e58f02c": ["Projekt: ", ["projects"]],
+  "c5411f9b4e5753a8": "Sök projekt...",
+  "a39800db88f2d5c6": ["Projektinställningar för ", ["project"]],
   "e2d530b6975f1016": "Stäng meddelandet om leverantörsuppdatering",
   "3cef7762c22f5fb1": "Stäng tills leverantörsstatusen ändras",
   "0d3c18666db35887": ["Gruppåtgärder för ", ["name"]],
@@ -23857,10 +23871,10 @@
       "v": "v"
     }
   ],
+  "2bebb2c9c65ced7b": "T3 Code kan inte visa gränser för ChatGPT-anslutningar. Visa din användning i ChatGPT eller använd en prenumerationsinloggning i Codex CLI för att se gränserna här.",
   "3ea294de7a865364": "Inga gränser att visa",
   "e91f0a573bf74809": "Sign in to a supported provider to view subscription limits here.",
   "8bd6f07136317c8f": "Ingen leverantör i de valda miljöerna rapporterar abonnemangsgränser.",
-  "87f5d0c61b335f38": "Visa användning i ChatGPT med ditt anslutna konto.",
   "d57eef71f53204b9": "Kostnad",
   "794c799ae95f95cd": "Utan pris",
   "f22f04439026c7a9": "Token",

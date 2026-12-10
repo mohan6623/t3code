@@ -15,8 +15,9 @@ import {
 import {
   isSelectionRectVisible,
   observeSelectionActions,
+  resolveSelectionActionPosition,
   resolveSelectionToolbarMaxWidth,
-  resolveSelectionToolbarPosition,
+  type SelectionActionPoint,
 } from "~/lib/selectionActions";
 import { isEditableTarget } from "../SelectionNote";
 import { useOwnerWindow } from "~/lib/ownerWindow";
@@ -44,10 +45,7 @@ export function AssistantSelectionToolbar({
 }) {
   const [selection, setSelection] = useState<{
     citation: AssistantCitation;
-    placement: Pick<
-      Parameters<typeof resolveSelectionToolbarPosition>[0],
-      "bounds" | "selection" | "anchorLeft"
-    >;
+    placement: { bounds: DOMRect; selectionRect: DOMRect; pointer: SelectionActionPoint | null };
     sourceAnchor: AssistantCitationSourceAnchor;
   } | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -66,7 +64,7 @@ export function AssistantSelectionToolbar({
     // an earlier position near the right edge would wrap them sooner.
     toolbar.style.left = "0px";
     toolbar.style.maxWidth = `${resolveSelectionToolbarMaxWidth({ bounds: selection.placement.bounds, viewport })}px`;
-    const position = resolveSelectionToolbarPosition({
+    const position = resolveSelectionActionPosition({
       ...selection.placement,
       size: { width: toolbar.offsetWidth, height: toolbar.offsetHeight },
       viewport,
@@ -79,7 +77,7 @@ export function AssistantSelectionToolbar({
   useEffect(() => {
     if (!viewport) return;
     const clear = () => setSelection(null);
-    const update = () => {
+    const update = (pointer: SelectionActionPoint | null) => {
       const nativeSelection = view.getSelection();
       const captured = captureAssistantTextSelection(viewport, nativeSelection);
       const messageId = captured?.source.dataset.assistantCitationSource;
@@ -139,6 +137,17 @@ export function AssistantSelectionToolbar({
         clear();
         return;
       }
+      const selectionLines = captured.range.getClientRects();
+      // Fork: the actions open where the pointer let go of the selection, when that was on it.
+      const pointerOnText =
+        pointer !== null &&
+        Array.from(selectionLines).some(
+          (line) =>
+            pointer.x >= line.left - 8 &&
+            pointer.x <= line.right + 8 &&
+            pointer.y >= line.top - 8 &&
+            pointer.y <= line.bottom + 8,
+        );
       setSelection({
         sourceAnchor: { source: captured.source, range: captured.range, viewport },
         citation: {
@@ -149,9 +158,8 @@ export function AssistantSelectionToolbar({
         },
         placement: {
           bounds: viewportRect,
-          selection: rect,
-          // The message's own edge, so every selection in it shows the actions in one column.
-          anchorLeft: captured.source.getBoundingClientRect().left,
+          selectionRect: selectionLines.item(selectionLines.length - 1) ?? rect,
+          pointer: pointerOnText ? pointer : null,
         },
       });
     };

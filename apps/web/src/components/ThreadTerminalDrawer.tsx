@@ -57,11 +57,8 @@ import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { readTextFromClipboard, writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { cn } from "~/lib/utils";
 import { type TerminalContextSelection } from "~/lib/terminalContext";
-import {
-  resolveSelectionActionPosition,
-  type SelectionActionPoint,
-  SelectionNoteCard,
-} from "./SelectionNote";
+import { resolveSelectionActionPosition, type SelectionActionPoint } from "~/lib/selectionActions";
+import { SelectionNoteCard } from "./SelectionNote";
 import {
   GhosttyTerminalSurface,
   type GhosttyTerminalSurfaceOptions,

@@ -46,7 +46,7 @@ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter"
 import { makeProviderFailureTurnItem } from "@t3tools/provider-core/server/failure";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import { stripUnservedToolOutputImageBytes } from "./toolOutputImageBytes.ts";
-import { boundFileChangeForStorage } from "./WireProjection.ts";
+import { boundFileChangeForStorage } from "@t3tools/shared/wireProjection";
 import { estimateOutputGenerationMs, estimateOutputTokens } from "./outputGeneration.ts";
 
 export class ProviderEventNormalizeError extends Schema.TaggedError<ProviderEventNormalizeError>()(
@@ -915,8 +915,9 @@ export const layer: Layer.Layer<
                 threadId: input.event.threadId,
                 itemId: idAllocator.derive.userTurnItem({ messageId: input.event.messageId }),
               });
+              // A steered delegated completion or notification is shown as a notification item.
               if (
-                item?.type !== "user_message" ||
+                (item?.type !== "user_message" && item?.type !== "notification") ||
                 item.runId !== input.event.runId ||
                 item.status === input.event.status ||
                 (item.status !== "pending" && item.status !== "completed")
@@ -1067,7 +1068,8 @@ export const layer: Layer.Layer<
                   ...(input.event.type === "steer.updated" &&
                   input.event.status === "completed" &&
                   input.event.atPromptStart &&
-                  update?.type === "turn-item.updated"
+                  update?.type === "turn-item.updated" &&
+                  update.payload.type === "user_message"
                     ? { moveTurnItemToEnd: update.payload.id }
                     : {}),
                   events,

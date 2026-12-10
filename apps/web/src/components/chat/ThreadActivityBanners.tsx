@@ -8,6 +8,10 @@ import type {
 } from "@t3tools/contracts";
 import type { EnvironmentThreadShell, ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import {
+  sideThreadOpenIntentOf,
+  type SideThreadOpenIntent,
+} from "@t3tools/client-runtime/side-thread";
+import {
   compactBackgroundWorkLabels,
   presentPendingBackgroundWork,
   presentProviderGoal,
@@ -32,6 +36,7 @@ import {
 import { Fragment } from "react";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { tickTextContent } from "~/lib/tickTextContent";
+import { isMacPlatform } from "~/lib/utils";
 import { Button, InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -47,6 +52,7 @@ export function extensionStatusBannerItem(
     id: "pi-extension-status",
     variant: "default",
     icon: <span>▸</span>,
+    // oxlint-disable-next-line t3code/no-dot-separated-text -- Main's Pi extension status line; the redesign restyles it later.
     title: <output>{`Pi · ${statuses.map((status) => status.text).join(" · ")}`}</output>,
   };
 }
@@ -57,7 +63,11 @@ export function childInputNowItem(
     readonly childThreadInputs: ReadonlyArray<EnvironmentThreadShell>;
     readonly parentAwaitingUser: boolean;
     // A task delegated to a linked environment lives there, not where the parent runs.
-    readonly onOpenThread: (threadId: ThreadId, environmentId: EnvironmentId) => void;
+    readonly onOpenThread: (
+      threadId: ThreadId,
+      environmentId: EnvironmentId,
+      intent?: SideThreadOpenIntent,
+    ) => void;
   },
   resolve: MessageResolver = m,
 ): (ThreadNowItem & { readonly waitingLabel: string }) | null {
@@ -80,7 +90,16 @@ export function childInputNowItem(
       <Fragment key={child.id}>
         {index > 0 ? " " : null}
         <span className="whitespace-nowrap">
-          <InlineButton tone="muted" onClick={() => onOpenThread(child.id, child.environmentId)}>
+          <InlineButton
+            tone="muted"
+            onClick={(event) =>
+              onOpenThread(
+                child.id,
+                child.environmentId,
+                sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+              )
+            }
+          >
             {child.title}
           </InlineButton>
           {index < childThreadInputs.length - 1 ? "," : null}
@@ -88,9 +107,19 @@ export function childInputNowItem(
       </Fragment>
     )),
     actions: (
-      <InlineButton onClick={() => onOpenThread(first.id, first.environmentId)}>
+      <Button
+        size="xs"
+        variant="ghost-muted"
+        onClick={(event) =>
+          onOpenThread(
+            first.id,
+            first.environmentId,
+            sideThreadOpenIntentOf(event, isMacPlatform(navigator.platform)),
+          )
+        }
+      >
         {first.hasPendingApprovals ? <T>Open approval</T> : <T>Open question</T>}
-      </InlineButton>
+      </Button>
     ),
   };
 }
@@ -119,9 +148,11 @@ export function goalNowItem(
     icon: <TargetIcon />,
     title: (
       <Popover>
-        <PopoverTrigger openOnHover render={<InlineButton />}>
-          {presentation.title}
-          {presentation.usage === null ? null : ` · ${presentation.usage}`}
+        <PopoverTrigger openOnHover render={<InlineButton className="min-w-0 max-w-full" />}>
+          <span className="min-w-0 truncate">
+            {presentation.title}
+            {presentation.usage === null ? null : <> {presentation.usage}</>}
+          </span>
         </PopoverTrigger>
         <PopoverPopup
           side="top"
@@ -129,7 +160,7 @@ export function goalNowItem(
           padding="compact"
           aria-label={resolve(msg("Goal objective"))}
         >
-          <p className="whitespace-pre-wrap wrap-anywhere text-sm">{presentation.objective}</p>
+          <p className="whitespace-pre-wrap wrap-anywhere text-body">{presentation.objective}</p>
         </PopoverPopup>
       </Popover>
     ),
@@ -137,23 +168,23 @@ export function goalNowItem(
     actions: controls.canClear ? (
       <>
         {controls.canResume ? (
-          <>
-            <InlineButton
-              onClick={() =>
-                void onSendCommand("/goal resume", resolve(msg("Failed to resume goal.")))
-              }
-            >
-              <T context="verb, resumes the goal">Resume</T>
-            </InlineButton>
-            <span aria-hidden>·</span>
-          </>
+          <Button
+            size="xs"
+            variant="ghost-muted"
+            onClick={() =>
+              void onSendCommand("/goal resume", resolve(msg("Failed to resume goal.")))
+            }
+          >
+            <T context="verb, resumes the goal">Resume</T>
+          </Button>
         ) : null}
-        <InlineButton
-          tone="muted"
+        <Button
+          size="xs"
+          variant="ghost-muted"
           onClick={() => void onSendCommand("/goal clear", resolve(msg("Failed to clear goal.")))}
         >
           <T context="verb, clears the goal">Clear</T>
-        </InlineButton>
+        </Button>
       </>
     ) : undefined,
   };
@@ -194,9 +225,14 @@ export function runStopNowItem(input: {
           className="tabular-nums"
         />
         {unresponsive && input.canForceStop ? (
-          <InlineButton disabled={input.forceStopping} onClick={input.onForceStop}>
+          <Button
+            size="xs"
+            variant="ghost-muted"
+            disabled={input.forceStopping}
+            onClick={input.onForceStop}
+          >
             {input.forceStopping ? <T>Force stopping...</T> : <T>Force stop</T>}
-          </InlineButton>
+          </Button>
         ) : null}
       </>
     ),
@@ -213,7 +249,11 @@ export function backgroundWorkNowItem(
     readonly stopDisabled: boolean;
     readonly stopping: boolean;
     readonly onStop: () => Promise<void>;
-    readonly onOpenThread: (threadId: ThreadId) => void;
+    readonly onOpenThread: (
+      threadId: ThreadId,
+      environmentId?: EnvironmentId,
+      intent?: SideThreadOpenIntent,
+    ) => void;
   },
   resolve: MessageResolver = m,
 ): ThreadNowItem | null {
@@ -259,15 +299,10 @@ export function backgroundWorkNowItem(
     title:
       only && typeof only.label !== "string" && only.task.label !== only.task.kind ? (
         <>
-          {presentation.waiting ? (
-            <T>
-              Waiting · <Var>{only.label}</Var>
-            </T>
-          ) : (
-            <T>
-              Running · <Var>{only.label}</Var>
-            </T>
-          )}
+          {presentation.waiting
+            ? resolve(msg({ context: "status of background work" })`Waiting`)
+            : resolve(msg({ context: "status of background work" })`Running`)}{" "}
+          {only.label}
         </>
       ) : (
         presentation.title
@@ -306,9 +341,14 @@ export function backgroundWorkNowItem(
           turnItems={input.turnItems}
           onOpenThread={onOpenThread}
         />
-        <InlineButton disabled={input.stopDisabled} onClick={() => void input.onStop()}>
+        <Button
+          size="xs"
+          variant="ghost-muted"
+          disabled={input.stopDisabled}
+          onClick={() => void input.onStop()}
+        >
           {input.stopping ? <T>Stopping...</T> : <T context="verb, stops background work">Stop</T>}
-        </InlineButton>
+        </Button>
       </>
     ),
   };
@@ -327,37 +367,34 @@ export function branchMismatchBannerItem(
   resolve: MessageResolver = m,
 ): ComposerBannerStackItem {
   const { mismatch } = input;
-  const branchTooltip = (
-    <SharedTooltipTrigger
-      render={
-        <code className="min-w-0 truncate font-medium text-foreground">
-          {mismatch.threadBranch}
-        </code>
-      }
-      label={
-        <>
+  return {
+    id: `branch-mismatch:${input.mismatchKey}`,
+    variant: "warning",
+    icon: <GitBranchIcon />,
+    title: resolve(msg("Branch changed")),
+    description: (
+      <SharedTooltipTrigger
+        render={<span className="min-w-0 truncate" />}
+        label={
           <T>
             This thread last ran on <Var>{mismatch.threadBranch}</Var>. Sending will continue on{" "}
             <Var>{mismatch.currentBranch}</Var>.
           </T>
-        </>
-      }
-    />
-  );
-  return {
-    id: `branch-mismatch:${input.mismatchKey}`,
-    variant: "info",
-    icon: <GitBranchIcon />,
-    title: (
-      <span className="flex min-w-0 items-baseline gap-1.5">
+        }
+        side="top"
+      >
         <T>
-          <span className="shrink-0 font-normal text-muted-foreground">Branch changed from</span>
-          <Var>{branchTooltip}</Var>
+          was <Var>{mismatch.threadBranch}</Var>
         </T>
-      </span>
+      </SharedTooltipTrigger>
     ),
     actions: (
-      <Button size="xs" variant="ghost" disabled={input.restoreDisabled} onClick={input.onRestore}>
+      <Button
+        size="xs"
+        variant="ghost-muted"
+        disabled={input.restoreDisabled}
+        onClick={input.onRestore}
+      >
         {input.restoring ? <T>Restoring...</T> : <T>Restore branch</T>}
       </Button>
     ),

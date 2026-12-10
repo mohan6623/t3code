@@ -98,110 +98,35 @@ export function shouldShowComposerContextStrip(input: {
   hasActiveProject: boolean;
   isGitRepo: boolean;
   showEnvironmentIndicator: boolean;
-  hostsRestingComposerControls: boolean;
 }): boolean {
+  // A new thread always shows the strip, since it names the permissions the first send uses.
   return (
     input.hasActiveProject &&
-    (input.isDraftHeroState || input.persistInActiveThreads) &&
-    (input.isGitRepo || input.showEnvironmentIndicator || input.hostsRestingComposerControls)
+    (input.isDraftHeroState ||
+      (input.persistInActiveThreads && (input.isGitRepo || input.showEnvironmentIndicator)))
   );
 }
 
 // Hysteresis prevents labels and icons from flapping at the width boundary.
 const CONTEXT_STRIP_COMPACT_EXPAND_HYSTERESIS_PX = 16;
 
-export function resolveContextStripLabelsCompact(input: {
-  compact: boolean;
+export type ContextStripCompaction = "none" | "labels" | "branch";
+
+export function readContextStripCompaction(value: string | undefined): ContextStripCompaction {
+  return value === "labels" || value === "branch" ? value : "none";
+}
+
+export function resolveContextStripCompaction(input: {
+  current: ContextStripCompaction;
   neededWidth: number;
+  labelsNeededWidth: number;
   availableWidth: number;
-}): boolean {
-  return input.compact
-    ? input.neededWidth > input.availableWidth - CONTEXT_STRIP_COMPACT_EXPAND_HYSTERESIS_PX
-    : input.neededWidth > input.availableWidth;
-}
-
-/**
- * Fork: the dock's priority table. As the composer narrows, each step yields in this order,
- * the first step first. These never yield: the model logo and name (they only truncate, as
- * the last resort), the "…" menu, the usage bars, and the account initials.
- */
-export const DOCK_FOLD_ORDER = [
-  // Branch, PR and environment chips: the text folds, the icon stays.
-  "context-labels",
-  // Effort, access, mode, Build: label to icon, then into the "…" menu, last control first.
-  "composer-controls",
-  // The prompt-cache timer hides.
-  "cache-timer",
-  // The % and reset figures fold; the bars stay. The badge never grows a second line, which
-  // would make the dock taller and push its figures out of line with the other controls.
-  "usage-figures",
-  // Last resort: the model name truncates with an ellipsis. It never hides.
-  "model-name",
-] as const;
-
-export type DockFoldStep = (typeof DOCK_FOLD_ORDER)[number];
-
-/** The steps the context strip applies itself; the controls host handles the other two. */
-export const CONTEXT_STRIP_FOLD_STEPS: readonly DockFoldStep[] = DOCK_FOLD_ORDER.filter(
-  (step) => step !== "composer-controls" && step !== "model-name",
-);
-
-/** 0 shows everything; level n applies the first n strip steps. */
-export type ContextStripFoldLevel = 0 | 1 | 2 | 3;
-
-export function contextStripFoldStepLevel(step: DockFoldStep): ContextStripFoldLevel {
-  return (CONTEXT_STRIP_FOLD_STEPS.indexOf(step) + 1) as ContextStripFoldLevel;
-}
-
-/**
- * Whether the strip may move past `level` only after the composer controls are all in the
- * "…" menu. Before that, the controls keep their natural width in the strip's sums.
- */
-export function contextStripFoldUsesCollapsedControls(level: number): boolean {
-  const next = CONTEXT_STRIP_FOLD_STEPS[level];
-  return (
-    next !== undefined &&
-    DOCK_FOLD_ORDER.indexOf("composer-controls") < DOCK_FOLD_ORDER.indexOf(next)
-  );
-}
-
-/** The strip levels each folding part shows on, first and last, keyed by its fold name. */
-export const CONTEXT_STRIP_PART_LEVELS: Record<string, readonly [number, number]> = {
-  // A chip label (`data-composer-label` with no fold name).
-  label: [0, contextStripFoldStepLevel("context-labels") - 1],
-  timer: [0, contextStripFoldStepLevel("cache-timer") - 1],
-  figures: [0, contextStripFoldStepLevel("usage-figures") - 1],
-};
-
-/** The strip's fold level as the data attributes its children's styles read. */
-export function contextStripFoldAttributes(level: ContextStripFoldLevel) {
-  const at = (step: DockFoldStep) => (level >= contextStripFoldStepLevel(step) ? "" : undefined);
-  return {
-    "data-compact": at("context-labels"),
-    "data-fold-timer": at("cache-timer"),
-    "data-fold-figures": at("usage-figures"),
-  };
-}
-
-/**
- * `neededWidths[level]` is the width the strip needs at that level, measured from natural
- * widths that do not depend on the current level, so a fold cannot undo itself. Unfolding needs
- * the same slack as the labels above.
- */
-export function resolveContextStripFoldLevel(input: {
-  level: ContextStripFoldLevel;
-  neededWidths: readonly number[];
-  availableWidth: number;
-}): ContextStripFoldLevel {
-  const last = CONTEXT_STRIP_FOLD_STEPS.length as ContextStripFoldLevel;
-  for (let level = 0; level < last; level += 1) {
-    const slack = level < input.level ? CONTEXT_STRIP_COMPACT_EXPAND_HYSTERESIS_PX : 0;
-    const needed = input.neededWidths[level];
-    if (needed !== undefined && needed <= input.availableWidth - slack) {
-      return level as ContextStripFoldLevel;
-    }
-  }
-  return last;
+}): ContextStripCompaction {
+  const fits = (width: number, expanding: boolean) =>
+    width <= input.availableWidth - (expanding ? CONTEXT_STRIP_COMPACT_EXPAND_HYSTERESIS_PX : 0);
+  if (fits(input.neededWidth, input.current !== "none")) return "none";
+  if (fits(input.labelsNeededWidth, input.current === "branch")) return "labels";
+  return "branch";
 }
 
 export function resolveEnvModeLabel(mode: EnvMode, resolve: MessageResolver = m): string {
@@ -238,6 +163,8 @@ export function resolveLockedWorkspaceLabel(
 export interface PreviousWorktreeSeed {
   branch: string | null;
   worktreePath: string;
+  /** When a thread last touched the worktree, for the picker's "2h ago". */
+  updatedAt: string;
 }
 
 export function resolvePreviousWorktreeSeed(input: {
@@ -249,7 +176,12 @@ export function resolvePreviousWorktreeSeed(input: {
   }>;
   currentWorktreePath: string | null;
 }): PreviousWorktreeSeed | null {
-  let latest: { branch: string | null; worktreePath: string; updatedAt: number } | null = null;
+  let latest: {
+    branch: string | null;
+    worktreePath: string;
+    updatedAt: number;
+    updatedAtIso: string;
+  } | null = null;
   for (const thread of input.threads) {
     if (
       !thread.worktreePath ||
@@ -267,10 +199,13 @@ export function resolvePreviousWorktreeSeed(input: {
         branch: thread.branch,
         worktreePath: thread.worktreePath,
         updatedAt,
+        updatedAtIso: thread.updatedAt,
       };
     }
   }
-  return latest === null ? null : { branch: latest.branch, worktreePath: latest.worktreePath };
+  return latest === null
+    ? null
+    : { branch: latest.branch, worktreePath: latest.worktreePath, updatedAt: latest.updatedAtIso };
 }
 
 export function resolvePreviousWorktreeLabel(
@@ -514,4 +449,30 @@ export function shouldIncludeBranchPickerItem(input: {
     sanitizedQuery !== normalizedQuery &&
     refSearchMatches(itemValue, sanitizedQuery)
   );
+}
+
+/** Ref names for the picker: local branches first, then remote refs, each in server order. */
+export function orderRefNamesByGroup(refs: ReadonlyArray<VcsRef>): string[] {
+  return [
+    ...refs.filter((ref) => !ref.isRemote).map((ref) => ref.name),
+    ...refs.filter((ref) => ref.isRemote).map((ref) => ref.name),
+  ];
+}
+
+/**
+ * The section label each group's first visible row carries, keyed by item value. Items whose
+ * group is null (create, checkout-by-reference) get no label and do not start a group.
+ */
+export function groupLabelsForPickerItems(
+  items: ReadonlyArray<string>,
+  groupOf: (item: string) => string | null,
+): ReadonlyMap<string, string> {
+  const labels = new Map<string, string>();
+  let previousGroup: string | null = null;
+  for (const item of items) {
+    const group = groupOf(item);
+    if (group !== null && group !== previousGroup) labels.set(item, group);
+    previousGroup = group;
+  }
+  return labels;
 }

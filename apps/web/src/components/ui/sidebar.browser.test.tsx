@@ -3,6 +3,10 @@ import { describe, expect, it } from "vite-plus/test";
 
 import "~/index.css";
 
+import {
+  __resetClientSettingsPersistenceForTests,
+  __setClientSettingsForTests,
+} from "~/hooks/useSettings";
 import { render } from "../../../test/render";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "./menu";
 import { Sidebar, SidebarProvider, SidebarTrigger } from "./sidebar";

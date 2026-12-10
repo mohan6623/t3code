@@ -5,7 +5,7 @@ import { type AppModelOption } from "../../modelSelection";
 import { useGT } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
-import { ComposerControl, ComposerControlSeparator } from "./ComposerControl";
+import { ComposerControl } from "./ComposerControl";
 import {
   ComposerFooterModeControls,
   ComposerModelPicker,
@@ -19,21 +19,26 @@ import {
   type RuntimeMode,
   type ServerProvider,
 } from "@t3tools/contracts";
+import type { EffortDisplay } from "@t3tools/contracts/settings";
 import { cn } from "~/lib/utils";
+import { resolveComposerTraitsInput } from "./composerProviderState";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import {
-  renderProviderTraitsMenuContent,
-  renderProviderTraitsPicker,
-} from "./composerProviderState";
+  ComposerEffortColumn,
+  ComposerReasoningPicker,
+  hasComposerModelOptions,
+} from "./ComposerModelEffort";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
+import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
 
 /**
- * The composer footer controls: model picker, traits, mode controls and the overflow menu for
- * blocks that do not fit. Rendered in the expanded footer or the resting controls host.
+ * The composer footer controls: separate model, reasoning and permission menus,
+ * and the overflow menu for blocks that do not fit. Rendered in the
+ * expanded footer or the resting controls host.
  */
-// Fork: the fork keeps its pre-3841 composer and dock; upstream's composer redesign (nightly 3841) changed this file.
-// Keep the fork side here when syncing (see .github/workflows/fork-upstream-sync.yml).
+const TEXT_CONTROL_STATES = "data-pressed:text-foreground data-popup-open:text-foreground";
+
 export function ComposerControlsBar(props: {
   environmentId: EnvironmentId;
   workspaceCwd: string | null;
@@ -48,13 +53,15 @@ export function ComposerControlsBar(props: {
   reportedModelSelection: ChatComposerProps["reportedModelSelection"];
   promptUltrathink: PromptUltrathink;
   onPromptEdit: (edit: (prompt: string) => string) => void;
+  effortDisplay: EffortDisplay;
   compatibleRuntimeMode: RuntimeMode;
+  defaultRuntimeMode: RuntimeMode | undefined;
   compatibleRuntimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   handleRuntimeModeChange: (mode: RuntimeMode) => void;
-  composerControlsCollapsed: boolean;
   restingHiddenBlockCount: number;
   iconOnlyBlockCount: number;
-  showLeadingSeparator: boolean;
+  traitsIconOnly: boolean;
+  pickerIconOnly: boolean;
   showProviderUnavailable: boolean;
   providerSetupInstanceId: ProviderInstanceId | undefined;
   onOpenProviderSetup: ChatComposerProps["onOpenProviderSetup"];
@@ -93,12 +100,13 @@ export function ComposerControlsBar(props: {
     promptUltrathink,
     onPromptEdit,
     compatibleRuntimeMode,
+    defaultRuntimeMode,
     compatibleRuntimeModeOptions,
     handleRuntimeModeChange,
-    composerControlsCollapsed,
-    restingHiddenBlockCount,
+    restingHiddenBlockCount: measuredHiddenBlockCount,
     iconOnlyBlockCount,
-    showLeadingSeparator,
+    traitsIconOnly,
+    pickerIconOnly,
     showProviderUnavailable,
     providerSetupInstanceId,
     onOpenProviderSetup,
@@ -123,10 +131,21 @@ export function ComposerControlsBar(props: {
     modelPickerIconClassName,
     getModelDisabledReason,
   } = props;
+  const accessMatchesDefault = compatibleRuntimeMode === defaultRuntimeMode;
+  const {
+    accessDisplay,
+    showModeBlock,
+    hiddenBlockCount: restingHiddenBlockCount,
+    hiddenBlockIds: hiddenRestingBlockIds,
+  } = resolveComposerControlsOwnership({
+    matchesDefault: false,
+    collapsed: false,
+    measuredHiddenBlockCount,
+  });
   const gt = useGT();
   const applyThreadModelPick = useApplyThreadModelPick();
   const applyRouteThreadModelPick = useStableCallback(() => applyThreadModelPick(routeThreadRef));
-  const providerTraitsMenuContent = renderProviderTraitsMenuContent({
+  const traitsInput = resolveComposerTraitsInput({
     provider: selectedProvider,
     instanceId: selectedInstanceId,
     ...(routeKind === "server"
@@ -140,52 +159,24 @@ export function ComposerControlsBar(props: {
     promptUltrathink,
     onPromptEdit,
   });
-  const providerTraitsPickerInput = {
-    provider: selectedProvider,
-    instanceId: selectedInstanceId,
-    ...(routeKind === "server"
-      ? { threadRef: routeThreadRef, onDraftModelOptionsChange: applyRouteThreadModelPick }
-      : {}),
-    ...(routeKind === "draft" && draftId ? { draftId } : {}),
-    model: selectedModel,
-    models: selectedProviderModels,
-    modelOptions: composerModelOptions?.[selectedInstanceId],
-    reportedModelSelection,
-    promptUltrathink,
-    onPromptEdit,
-    isComposerOwned: true,
-  } satisfies Parameters<typeof renderProviderTraitsPicker>[0];
-  const providerTraitsPicker = renderProviderTraitsPicker(providerTraitsPickerInput);
-  const restingProviderTraitsPicker = renderProviderTraitsPicker({
-    ...providerTraitsPickerInput,
-    size: composerControlsCollapsed ? "xs" : "sm",
-    hidden: restingHiddenBlockCount > 1,
-  });
-  const restingBlockDefs = [
-    ...(providerTraitsPicker
-      ? [
-          {
-            id: "traits",
-            content: restingProviderTraitsPicker,
-          },
-        ]
-      : []),
-    {
-      id: "mode",
-      content: (
-        <ComposerFooterModeControls
-          runtimeMode={compatibleRuntimeMode}
-          runtimeModeOptions={compatibleRuntimeModeOptions}
-          size={composerControlsCollapsed ? "xs" : "sm"}
-          hidden={restingHiddenBlockCount > 0}
-          onRuntimeModeChange={handleRuntimeModeChange}
-        />
-      ),
-    },
-  ];
-  const hiddenRestingBlockIds = restingBlockDefs
-    .slice(restingBlockDefs.length - restingHiddenBlockCount)
-    .map((def) => def.id);
+  const restingBlockDefs = showModeBlock
+    ? [
+        {
+          id: "mode",
+          content: (
+            <ComposerFooterModeControls
+              runtimeMode={compatibleRuntimeMode}
+              runtimeModeOptions={compatibleRuntimeModeOptions}
+              size="xs"
+              hidden={restingHiddenBlockCount > 0}
+              accessDisplay={accessDisplay}
+              emphasized={!accessMatchesDefault}
+              onRuntimeModeChange={handleRuntimeModeChange}
+            />
+          ),
+        },
+      ]
+    : [];
   // Its own element, so typing (which rebuilds the controls around it) leaves it cached.
   const composerModelPicker = (
     <ComposerModelPicker
@@ -193,6 +184,8 @@ export function ComposerControlsBar(props: {
       workspaceCwd={props.workspaceCwd}
       compact={false}
       isComposerOwned
+      // The trigger grows away from this edge when its model or effort label changes.
+      popupAlign="start"
       disabled={providerCatalogPending || isSendBusy}
       multipleModelsEnabled={multipleModelsEnabled}
       multipleModelSelections={multipleModelSelections}
@@ -214,21 +207,23 @@ export function ComposerControlsBar(props: {
       instanceEntries={providerInstanceEntries}
       keybindings={keybindings}
       modelOptionsByInstance={modelOptionsByInstance}
-      size={composerControlsCollapsed ? "xs" : "sm"}
-      triggerClassName={
-        composerControlsCollapsed
-          ? // Fork: the model name always shows. It truncates only as the last resort.
-            "min-w-13 shrink text-xs!"
-          : "-ms-2 min-w-13"
+      size="xs"
+      triggerClassName={cn(
+        "group/model-trigger",
+        TEXT_CONTROL_STATES,
+        "text-meta!",
+        pickerIconOnly
+          ? "min-w-0 shrink-0 [&>span:has(>[data-chat-provider-model-picker-label])]:-mx-0.5 [&_[data-chat-provider-model-picker-label]]:pointer-events-none [&_[data-chat-provider-model-picker-label]]:invisible [&_[data-chat-provider-model-picker-label]]:absolute [&_[data-chat-provider-model-picker-label]]:w-max [&_[data-chat-provider-model-picker-label]]:max-w-none"
+          : "shrink-0",
+      )}
+      effortColumn={
+        hasComposerModelOptions(traitsInput) ? (
+          <ComposerEffortColumn traits={traitsInput} optionsOnly />
+        ) : undefined
       }
       terminalOpen={terminalOpen}
       open={modelPickerOpen}
-      instanceIndicatorBackground={
-        composerControlsCollapsed
-          ? "color-mix(in srgb, var(--chat-composer-glass-surface) var(--glass-opacity), transparent)"
-          : "var(--contrast-input)"
-      }
-      // Fork: the logo keeps its own colours in the strip below the composer too.
+      instanceIndicatorBackground="var(--chat-composer-surface)"
       {...(modelPickerIconClassName
         ? { activeProviderIconClassName: modelPickerIconClassName }
         : {})}
@@ -255,15 +250,25 @@ export function ComposerControlsBar(props: {
     </ComposerControl>
   ) : (
     <>
-      {showLeadingSeparator ? (
-        <ComposerControlSeparator
-          size="xs"
-          // Fork: first in the clipped controls host, so a negative start margin would hide it.
-          className="ms-0 @max-[400px]/composer-surface:hidden"
-          data-resting-controls-separator="true"
-        />
-      ) : null}
       {composerModelPicker}
+      {traitsInput ? (
+        <div
+          data-resting-fixed-control
+          data-composer-block-icon-only={traitsIconOnly ? "true" : "false"}
+          className={cn(
+            "flex shrink-0 items-center",
+            traitsIconOnly &&
+              "[&_[data-composer-control-label]]:pointer-events-none [&_[data-composer-control-label]]:invisible [&_[data-composer-control-label]]:absolute [&_[data-composer-control-label]]:w-max [&_[data-composer-control-label]]:max-w-none",
+          )}
+        >
+          <ComposerReasoningPicker
+            traits={traitsInput}
+            effortDisplay={props.effortDisplay}
+            size="xs"
+            disabled={providerCatalogPending || isSendBusy}
+          />
+        </div>
+      ) : null}
 
       <>
         {restingBlockDefs.map((def, index) => {
@@ -300,11 +305,10 @@ export function ComposerControlsBar(props: {
           <CompactComposerControlsMenu
             runtimeMode={compatibleRuntimeMode}
             runtimeModeOptions={compatibleRuntimeModeOptions}
-            size={composerControlsCollapsed ? "xs" : "sm"}
+            size="xs"
             hidden={hiddenRestingBlockIds.length === 0}
-            traitsMenuContent={
-              hiddenRestingBlockIds.includes("traits") ? providerTraitsMenuContent : undefined
-            }
+            // Permissions join the overflow only when their normal home is in it.
+            showPermissions
             onRuntimeModeChange={handleRuntimeModeChange}
           />
         </div>

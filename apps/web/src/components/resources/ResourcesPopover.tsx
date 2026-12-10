@@ -31,8 +31,11 @@ import { useResourceTelemetry } from "~/lib/resourceTelemetryState";
 import { cn } from "~/lib/utils";
 import { useEnvironments } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
-import { Button } from "../ui/button";
+import { Badge } from "../ui/badge";
+import { Button, ContentButton } from "../ui/button";
+import { Input } from "../ui/input";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { Text } from "../ui/text";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import {
   recentFleetReadingsAtom,
@@ -79,7 +82,7 @@ const LEVEL_STROKE: Record<ResourceLevel, string> = {
   critical: "text-destructive",
 };
 const LEVEL_FILL: Record<ResourceLevel, string> = {
-  normal: "bg-foreground/60",
+  normal: "bg-foreground opacity-60",
   warn: "bg-warning",
   critical: "bg-destructive",
 };
@@ -178,7 +181,7 @@ function RangeSwitch({
   };
   return (
     <div className="flex items-center justify-between gap-2 px-2.5 pb-1.5">
-      <span className="text-2xs text-muted-foreground">{labels[range]}</span>
+      <span className="text-caption text-muted-foreground">{labels[range]}</span>
       <ToggleGroup
         aria-label={gt`History range`}
         value={[range]}
@@ -239,27 +242,28 @@ function UsageTiles({
           const level = levelOf(usage[metric]);
           const shown = percent(usage[metric]);
           return (
-            <div key={metric} className="flex min-w-0 flex-col rounded-md border bg-background p-2">
-              <div className="flex items-baseline justify-between gap-1 text-2xs text-muted-foreground">
+            <div
+              key={metric}
+              className="flex min-w-0 flex-col rounded-item border surface-card-fill p-2"
+            >
+              <div className="flex items-baseline justify-between gap-1 text-caption text-muted-foreground">
                 <span>{labels[metric]}</span>
                 <span className="truncate tabular-nums">{capacity[metric]}</span>
               </div>
-              <div
-                className={cn(
-                  "text-xl font-semibold tabular-nums tracking-tight",
-                  LEVEL_TEXT[level],
-                )}
-              >
+              <div className={cn("text-title tabular-nums tracking-tight", LEVEL_TEXT[level])}>
                 {shown === null ? "-" : shown}
-                <span className="ms-px text-xs font-medium text-muted-foreground">%</span>
+                <span className="ms-px text-meta text-muted-foreground">%</span>
               </div>
               <span className="mt-1">
                 <Sparkline values={values} level={level} height={26} showPeak />
               </span>
-              <div className="mt-1 truncate text-2xs text-muted-foreground tabular-nums">
-                {[detail[metric], peak ? gt`peak ${{ percent: percent(peak.value) ?? 0 }}%` : ""]
-                  .filter(Boolean)
-                  .join(" · ")}
+              <div className="mt-1 flex justify-between gap-1 text-caption text-muted-foreground tabular-nums">
+                <span className="min-w-0 truncate">{detail[metric]}</span>
+                {peak ? (
+                  <span className="shrink-0">
+                    {gt`peak ${{ percent: percent(peak.value) ?? 0 }}%`}
+                  </span>
+                ) : null}
               </div>
             </div>
           );
@@ -287,7 +291,7 @@ function UsageSummary({
         const shown = percent(usage[metric]);
         return (
           <span key={metric} className="flex min-w-0 flex-col gap-0.5">
-            <span className="flex items-baseline justify-between text-2xs text-muted-foreground">
+            <span className="flex items-baseline justify-between text-caption text-muted-foreground">
               <span>{labels[metric]}</span>
               <span className={cn("tabular-nums", LEVEL_TEXT[level])}>
                 {shown === null ? "-" : `${shown}%`}
@@ -296,7 +300,7 @@ function UsageSummary({
             {style === "graphs" ? (
               <RowGraph environmentId={environmentId} metric={metric} level={level} />
             ) : (
-              <span className="block h-1 overflow-hidden rounded-full bg-muted">
+              <span className="block h-1 overflow-hidden rounded-full surface-badge">
                 <span
                   className={cn("block h-full rounded-full", LEVEL_FILL[level])}
                   style={{ width: `${shown ?? 0}%` }}
@@ -357,7 +361,7 @@ function MachineActions({
       <div className="flex flex-wrap gap-1.5 px-2.5 pb-2.5">
         <Button
           size="xs"
-          variant="outline"
+          variant="secondary"
           onClick={() => {
             onDone();
             void navigate({ to: "/settings/connections" });
@@ -374,7 +378,7 @@ function MachineActions({
       {hot ? (
         <Button
           size="xs"
-          variant="soft"
+          variant="default"
           onClick={() =>
             void startThread(
               investigatePrompt({ machine: machine.label, usage: machine.usage, topProcesses }),
@@ -385,7 +389,7 @@ function MachineActions({
           {hot === "disk" ? gt`Ask agent to free disk` : gt`Ask agent to investigate`}
         </Button>
       ) : null}
-      <Button size="xs" variant="outline" onClick={() => void startThread()}>
+      <Button size="xs" variant="secondary" onClick={() => void startThread()}>
         {gt`New thread here`}
       </Button>
     </div>
@@ -395,10 +399,10 @@ function MachineActions({
 function MachineStatus({ machine }: { machine: FleetMachine }) {
   const gt = useGT();
   if (!machine.reachable) {
-    return <span className="flex-1 truncate text-xs text-destructive">{gt`Not responding`}</span>;
+    return <span className="flex-1 truncate text-meta text-destructive">{gt`Not responding`}</span>;
   }
   return (
-    <span className="flex-1 truncate text-xs text-muted-foreground">
+    <span className="flex-1 truncate text-meta text-muted-foreground">
       {machine.connecting ? gt`Connecting…` : gt`Reading…`}
     </span>
   );
@@ -461,46 +465,48 @@ function MachineCard({
   return (
     <div
       className={cn(
-        "rounded-lg border bg-muted/30",
+        "rounded-card border surface-card",
         current && "border-foreground/15",
         attentionBorder(machine),
       )}
     >
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => onOpenChange(!open)}
-        className="flex w-full min-w-0 items-center gap-2 px-2.5 py-2 text-start"
-      >
-        {current ? (
-          <MonitorIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        ) : (
-          <MachineDot machine={machine} />
-        )}
-        <span className="flex w-24 min-w-0 shrink-0 flex-col">
-          <span className="truncate text-sm font-medium text-foreground">{machine.label}</span>
+      <div className="px-0.5 py-1">
+        <ContentButton
+          variant="inset-row-multiline"
+          aria-expanded={open}
+          onClick={() => onOpenChange(!open)}
+          className="min-w-0"
+        >
           {current ? (
-            <span className="truncate text-2xs text-muted-foreground">{gt`This thread`}</span>
-          ) : null}
-        </span>
-        {open && current ? (
-          <span className="flex-1" />
-        ) : usage ? (
-          <UsageSummary environmentId={machine.environmentId} usage={usage} style={rowStyle} />
-        ) : (
-          <MachineStatus machine={machine} />
-        )}
-        <ChevronDownIcon
-          aria-hidden
-          className={cn("size-3.5 shrink-0 text-muted-foreground", open && "rotate-180")}
-        />
-      </button>
+            <MonitorIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          ) : (
+            <MachineDot machine={machine} />
+          )}
+          <span className="flex w-24 min-w-0 shrink-0 flex-col">
+            <span className="truncate text-label text-foreground">{machine.label}</span>
+            {current ? (
+              <span className="truncate text-caption text-muted-foreground">{gt`This thread`}</span>
+            ) : null}
+          </span>
+          {open && current ? (
+            <span className="flex-1" />
+          ) : usage ? (
+            <UsageSummary environmentId={machine.environmentId} usage={usage} style={rowStyle} />
+          ) : (
+            <MachineStatus machine={machine} />
+          )}
+          <ChevronDownIcon
+            aria-hidden
+            className={cn("size-3.5 shrink-0 text-muted-foreground", open && "rotate-180")}
+          />
+        </ContentButton>
+      </div>
       {open ? (
         <div>
           {snapshot && usage ? (
             <UsageTiles environmentId={machine.environmentId} snapshot={snapshot} usage={usage} />
           ) : !machine.reachable ? (
-            <p className="px-2.5 pb-2 text-xs text-muted-foreground">
+            <p className="px-2.5 pb-2 text-meta text-muted-foreground">
               {gt`T3 cannot reach this machine. It may be asleep, stuck or offline.`}
             </p>
           ) : null}
@@ -533,9 +539,9 @@ function BreakdownLine({
       <span className="flex size-3.5 shrink-0 items-center justify-center text-muted-foreground">
         {icon}
       </span>
-      <span className="min-w-0 flex-1 truncate text-foreground">
-        {label}
-        {detail ? <span className="text-muted-foreground"> · {detail}</span> : null}
+      <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+        <span className="min-w-0 truncate text-foreground">{label}</span>
+        {detail ? <span className="shrink-0 text-muted-foreground">{detail}</span> : null}
       </span>
       <span className="w-14 shrink-0 text-end text-muted-foreground tabular-nums">
         {usage.cpu === null ? "" : gt`${{ value: percent(usage.cpu) ?? 0 }}% CPU`}
@@ -547,7 +553,7 @@ function BreakdownLine({
   );
 }
 
-const LINE = "flex w-full min-w-0 items-center gap-2 px-2.5 py-1 text-start text-xs";
+const LINE = "flex w-full min-w-0 items-center gap-2 px-2.5 py-1 text-start";
 
 /** What runs on the thread's machine: T3's agents, terminals and server, and the rest. */
 function MachineBreakdownView({
@@ -572,19 +578,24 @@ function MachineBreakdownView({
   const share = (bytes: number) =>
     `${host.totalMemoryBytes > 0 ? Math.min(100, (bytes / host.totalMemoryBytes) * 100) : 0}%`;
   const segments = [
-    { key: "app", label: gt`T3 server`, bytes: app.memoryBytes, fill: "bg-foreground/60" },
-    { key: "agents", label: gt`Agents`, bytes: sum(breakdown.agents), fill: "bg-foreground/40" },
+    { key: "app", label: gt`T3 server`, bytes: app.memoryBytes, fill: "bg-foreground opacity-60" },
+    {
+      key: "agents",
+      label: gt`Agents`,
+      bytes: sum(breakdown.agents),
+      fill: "bg-foreground opacity-40",
+    },
     {
       key: "terminals",
       label: gt`Terminals`,
       bytes: sum(breakdown.terminals),
-      fill: "bg-foreground/25",
+      fill: "bg-foreground opacity-25",
     },
     {
       key: "other",
       label: gt`Not T3`,
       bytes: breakdown.other.memoryBytes,
-      fill: "bg-foreground/10",
+      fill: "bg-foreground opacity-10",
     },
   ];
   const agentLines = breakdown.agents.map((row) => (
@@ -628,13 +639,13 @@ function MachineBreakdownView({
     </div>
   ));
   const empty = (text: string) => (
-    <p className="px-2.5 py-2 text-center text-xs text-muted-foreground">{text}</p>
+    <p className="px-2.5 py-2 text-center text-muted-foreground">{text}</p>
   );
   const cores = Math.max(1, host.cpuCount);
   return (
     <div className="flex flex-col gap-2 px-2.5 pb-2.5">
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+        <div className="flex items-center gap-3 text-meta text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <BotIcon aria-hidden className="size-3.5" />
             {gt`${plural(
@@ -664,7 +675,7 @@ function MachineBreakdownView({
           aria-label={segments
             .map((segment) => `${segment.label} ${formatBytes(segment.bytes)}`)
             .join(", ")}
-          className="flex h-1.5 overflow-hidden rounded-full bg-muted"
+          className="flex h-1.5 overflow-hidden rounded-full surface-badge"
         >
           {segments.map((segment) => (
             <span
@@ -676,7 +687,7 @@ function MachineBreakdownView({
         </div>
         <div
           aria-hidden
-          className="flex flex-wrap gap-x-3 gap-y-0.5 text-2xs text-muted-foreground"
+          className="flex flex-wrap gap-x-3 gap-y-0.5 text-caption text-muted-foreground"
         >
           {segments.map((segment) => (
             <span key={segment.key} className="inline-flex items-center gap-1">
@@ -700,7 +711,7 @@ function MachineBreakdownView({
         <Toggle value="terminals">{gt`Terminals`}</Toggle>
         <Toggle value="app">{gt`App`}</Toggle>
       </ToggleGroup>
-      <div className="-mx-2.5 flex flex-col">
+      <div className="-mx-2.5 flex flex-col text-meta">
         {tab === "agents"
           ? agentLines.length > 0
             ? agentLines
@@ -751,19 +762,21 @@ function MachineBreakdownView({
               />
             </div>
             {breakdown.otherTop.length > 0 ? (
-              <button
-                type="button"
-                aria-expanded={otherOpen}
-                onClick={() => setOtherOpen(!otherOpen)}
-                className={cn(LINE, "rounded-md hover:bg-accent")}
-              >
-                <BreakdownLine
-                  icon={<BoxIcon aria-hidden className="size-3.5" />}
-                  label={gt`Not T3`}
-                  detail={gt`top 3`}
-                  usage={breakdown.other}
-                />
-              </button>
+              <div className="px-0.5">
+                <ContentButton
+                  variant="inset-row-multiline"
+                  aria-expanded={otherOpen}
+                  onClick={() => setOtherOpen(!otherOpen)}
+                  className="min-w-0"
+                >
+                  <BreakdownLine
+                    icon={<BoxIcon aria-hidden className="size-3.5" />}
+                    label={gt`Not T3`}
+                    detail={gt`top 3`}
+                    usage={breakdown.other}
+                  />
+                </ContentButton>
+              </div>
             ) : (
               <div className={LINE}>
                 <BreakdownLine
@@ -852,8 +865,13 @@ function ResourcesPanel({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2 px-0.5">
-        <span className="flex-1 text-sm font-semibold text-foreground">{gt`Resources`}</span>
-        <span className="text-2xs text-muted-foreground">{gt`Live · every 5 s`}</span>
+        <span className="flex-1">
+          <Text variant="label" emphasis>{gt`Resources`}</Text>
+        </span>
+        <span className="flex items-center gap-1 text-caption text-muted-foreground">
+          <span>{gt`Live`}</span>
+          <span>{gt`every 5 s`}</span>
+        </span>
         <Button
           size="icon-xs"
           variant="ghost-muted"
@@ -868,13 +886,13 @@ function ResourcesPanel({
         </Button>
       </div>
       {searching ? (
-        <input
+        <Input
+          size="sm"
           autoFocus
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={gt`Filter machines`}
           aria-label={gt`Filter machines`}
-          className="rounded-md border bg-background px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         />
       ) : null}
       {current ? (
@@ -889,8 +907,10 @@ function ResourcesPanel({
       {others.length > 0 || filter !== "" ? (
         <>
           <div className="flex items-center justify-between gap-2 px-0.5 pt-1">
-            <span className="text-2xs text-muted-foreground">
-              {gt`Other machines · ${{ count: others.length }} · busiest first`}
+            <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
+              <span className="shrink-0">{gt`Other machines`}</span>
+              <Badge size="sm">{others.length}</Badge>
+              <span className="truncate">{gt`busiest first`}</span>
             </span>
             <ToggleGroup
               aria-label={gt`Row style`}
@@ -916,13 +936,13 @@ function ResourcesPanel({
             />
           ))}
           {others.length === 0 ? (
-            <p className="py-3 text-center text-xs text-muted-foreground">
+            <p className="py-3 text-center text-meta text-muted-foreground">
               {gt`No machine matches.`}
             </p>
           ) : null}
         </>
       ) : null}
-      <p className="px-0.5 text-center text-2xs text-muted-foreground">
+      <p className="px-0.5 text-center text-caption text-muted-foreground">
         {gt`Each machine records its own last 24 hours. Only machines running T3 are listed.`}
       </p>
     </div>
@@ -972,10 +992,10 @@ export const ResourcesButton = memo(function ResourcesButton({
           </span>
         ) : null}
         {others > 0 ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-1.5 text-2xs font-semibold text-destructive">
+          <Badge variant="error">
             <span aria-hidden className="size-1.5 rounded-full bg-current" />
             {gt`${{ count: others }} busy`}
-          </span>
+          </Badge>
         ) : null}
       </PopoverTrigger>
       <PopoverPopup side="bottom" align="end" width="lg" padding="compact" scrollbar="hidden">

@@ -333,18 +333,18 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
           <DialogPanel>
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
               <div className="flex min-w-0 flex-col gap-1">
-                <span className="flex min-w-0 items-center gap-1.5 font-medium text-sm">
+                <span className="flex min-w-0 items-center gap-1.5 text-label">
                   <EnvironmentMachineIcon
                     kind={resolveEnvironmentMachineKind(source?.serverConfig ?? null)}
                     className="size-3.5 shrink-0"
                   />
                   <span className="truncate">{source?.label ?? gt`This machine`}</span>
                 </span>
-                <span className="flex min-w-0 font-mono text-muted-foreground text-xs">
+                <span className="flex min-w-0 font-mono text-muted-foreground text-meta">
                   <MiddleTruncate value={project?.workspaceRoot ?? ""} />
                 </span>
               </div>
-              <div className="flex w-28 flex-col items-center gap-0.5 text-muted-foreground text-xs">
+              <div className="flex w-28 flex-col items-center gap-0.5 text-muted-foreground text-meta">
                 {nestedRepositories.length > 0 ? (
                   <span>{gt`${{ count: nestedRepositories.length + 1 }} git clones`}</span>
                 ) : (
@@ -396,14 +396,14 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                     </SelectPopup>
                   </Select>
                 ) : (
-                  <span className="flex min-w-0 items-center gap-1.5 font-medium text-sm">
+                  <span className="flex min-w-0 items-center gap-1.5 text-label">
                     {target ? (
                       <EnvironmentMachineIcon kind={target.machine} className="size-3.5 shrink-0" />
                     ) : null}
                     <span className="truncate">{target?.label ?? gt`No machine available`}</span>
                   </span>
                 )}
-                <span className="flex min-w-0 font-mono text-muted-foreground text-xs">
+                <span className="flex min-w-0 font-mono text-muted-foreground text-meta">
                   <MiddleTruncate value={destinationPath} />
                 </span>
               </div>
@@ -428,7 +428,9 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   <Toggle value="https">HTTPS</Toggle>
                 </ToggleGroup>
               ) : null}
-              <span className="truncate font-mono text-muted-foreground text-xs">{remoteUrl}</span>
+              <span className="truncate font-mono text-muted-foreground text-meta">
+                {remoteUrl}
+              </span>
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -454,12 +456,12 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                 <Label>
                   <T>Nested repositories</T>
                 </Label>
-                <div className="max-h-40 overflow-y-auto rounded-md border">
+                <div className="max-h-40 overflow-y-auto rounded-row border">
                   {nestedRepositories.map((repository) => (
                     <NestedRepositoryRow key={repository.relativePath} repository={repository} />
                   ))}
                 </div>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-muted-foreground text-meta">
                   <T>
                     Each is cloned at the same path and branch after the main repository. One that
                     cannot be cloned is reported and the rest carry on.
@@ -476,9 +478,11 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   </Label>
                   {copyable.length > 0 ? (
                     <>
-                      <span className="text-muted-foreground text-xs">
-                        {gt`${{ selected: selectedFiles.size }} of ${{ total: allFiles.length }}`}
-                        {selectedBytes > 0 ? ` · ${formatBytes(selectedBytes)}` : ""}
+                      <span className="flex flex-col items-end gap-0.5 text-muted-foreground text-meta">
+                        <span>
+                          {gt`${{ selected: selectedFiles.size }} of ${{ total: allFiles.length }}`}
+                        </span>
+                        {selectedBytes > 0 ? <span>{formatBytes(selectedBytes)}</span> : null}
                       </span>
                       <Button type="button" variant="ghost" size="xs" onClick={toggleShownFiles}>
                         {allCopyableSelected
@@ -515,9 +519,9 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   />
                 ) : null}
                 {ignoredFiles.error ? (
-                  <p className="text-destructive-foreground text-xs">{ignoredFiles.error}</p>
+                  <p className="text-destructive-foreground text-meta">{ignoredFiles.error}</p>
                 ) : files.length === 0 ? (
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-muted-foreground text-meta">
                     {!ignoredFiles.isSuccess
                       ? gt`Finding ignored files…`
                       : searching
@@ -538,7 +542,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                   </div>
                 )}
                 {filesTruncated ? (
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-muted-foreground text-meta">
                     {canSearchFiles
                       ? gt`${plural(
                           { count: files.length },
@@ -556,7 +560,7 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
                         )}`}
                   </p>
                 ) : null}
-                <p className="text-muted-foreground text-xs">
+                <p className="text-muted-foreground text-meta">
                   <T>
                     Files are copied after the clone finishes. Folders git ignores whole, like
                     node_modules, are left out.
@@ -565,10 +569,10 @@ function AddProjectToMachineDialog({ request }: { request: AddProjectToMachineRe
               </div>
             ) : null}
 
-            {error ? <p className="text-destructive-foreground text-sm">{error}</p> : null}
+            {error ? <p className="text-destructive-foreground text-body">{error}</p> : null}
           </DialogPanel>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={close}>
+            <Button type="button" variant="secondary" onClick={close}>
               <T>Cancel</T>
             </Button>
             <Button type="submit" disabled={unavailable || submitting}>
@@ -647,13 +651,13 @@ function NestedRepositoryRow({ repository }: { repository: ProjectNestedReposito
   const gt = useGT();
   const note = nestedRepositoryNote(repository, gt);
   return (
-    <div className="flex items-center gap-2 px-2.5 py-1.5 text-sm not-last:border-b">
-      <span className="min-w-0 flex-1 truncate font-mono text-xs">{repository.relativePath}</span>
+    <div className="flex items-center gap-2 px-2.5 py-1.5 text-body not-last:border-b">
+      <span className="min-w-0 flex-1 truncate font-mono text-meta">{repository.relativePath}</span>
       <span
         className={
           note.warning
-            ? "min-w-0 shrink truncate text-warning-foreground text-xs"
-            : "min-w-0 shrink truncate text-muted-foreground text-xs"
+            ? "min-w-0 shrink truncate text-warning-foreground text-meta"
+            : "min-w-0 shrink truncate text-muted-foreground text-meta"
         }
       >
         {note.text}
@@ -676,14 +680,14 @@ function IgnoredFileRow({
   const gt = useGT();
   const tooLarge = file.byteLength > COPYABLE_FILE_MAX_BYTES;
   return (
-    <label className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-sm not-last:border-b has-disabled:cursor-not-allowed has-disabled:opacity-64">
+    <label className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-body not-last:border-b has-disabled:cursor-not-allowed has-disabled:opacity-64">
       <Checkbox
         checked={checked}
         disabled={tooLarge || disabled}
         onCheckedChange={onCheckedChange}
       />
-      <span className="min-w-0 flex-1 truncate font-mono text-xs">{file.path}</span>
-      <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
+      <span className="min-w-0 flex-1 truncate font-mono text-meta">{file.path}</span>
+      <span className="shrink-0 text-muted-foreground text-meta tabular-nums">
         {tooLarge ? gt`Over 100 MB` : formatBytes(file.byteLength)}
       </span>
     </label>

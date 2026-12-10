@@ -1,6 +1,6 @@
 # Permission modes
 
-Permission modes control when an agent must ask for your approval before running commands or editing files. Set the mode per thread from the composer's mode chip (or `mod+shift+a`).
+Permission modes control when an agent must ask for your approval before running commands or editing files. Set the mode per thread from the composer (`mod+shift+a` or the model picker's **Permissions** menu).
 
 Configure the default for new threads in **Settings → Threads → New threads → Permissions** (default: **Full access**; projects can override). Administrators can cap available modes with a [managed policy](./managed-policy.md#permission-modes).
 
@@ -12,6 +12,8 @@ Configure the default for new threads in **Settings → Threads → New threads 
 | **Full access**       | Runs commands and edits without approval prompts.                                         |
 
 Permission modes never stop an agent from asking clarifying questions. Subagent approval requests appear in the parent conversation with the subagent's name so you can approve without switching threads.
+
+Approval requests appear as a card in the conversation. Choose **Approve** or **Decline** to let the agent continue. For an actionable approval, press `Enter` with an empty message box to approve, or send a non-empty message to decline it and redirect the agent.
 
 ## Git push hooks below Full access
 

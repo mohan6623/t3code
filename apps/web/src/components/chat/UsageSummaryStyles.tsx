@@ -61,17 +61,24 @@ export function resetsIn(window: ServerProviderUsageWindow, now: number): string
   return Number.isFinite(at) && at > now ? formatDuration(at - now, m) : null;
 }
 
+/** Meter's neutral track for the account in use; other accounts' cards get a firmer one. */
+function trackClass(inUse: boolean): string {
+  return inUse ? "surface-badge" : "bg-muted-foreground/24";
+}
+
 export function Bar({
   percent,
   color,
+  inUse = true,
   className,
 }: {
   percent: number;
   color: string;
+  inUse?: boolean;
   className?: string;
 }) {
   return (
-    <span className={cn("block h-1 overflow-hidden rounded-full bg-muted", className)}>
+    <span className={cn("block h-1 overflow-hidden rounded-full", trackClass(inUse), className)}>
       <span
         className="block h-full rounded-full"
         style={{ width: `${clampPercent(percent)}%`, backgroundColor: color }}
@@ -104,7 +111,7 @@ interface SummaryProps {
   readonly compact?: boolean | undefined;
 }
 
-const TEXT = "text-2xs leading-none text-muted-foreground tabular-nums";
+const TEXT = "text-caption leading-none text-muted-foreground tabular-nums";
 
 /** Percent and reset time in fixed columns, so every card's figures line up. */
 function Figures({ windows, now, compact }: Pick<SummaryProps, "windows" | "now" | "compact">) {
@@ -147,7 +154,7 @@ function Figures({ windows, now, compact }: Pick<SummaryProps, "windows" | "now"
 
 /**
  * Badge figures fold away when the composer strip runs short of room, at the
- * "usage-figures" step of DOCK_FOLD_ORDER. The strip reads this label's natural
+ * "branch" compaction step. The strip reads this label's natural
  * width to decide, the same way it folds its Git labels.
  */
 function FoldingLabel({ children }: { children: ReactNode }) {
@@ -172,10 +179,10 @@ function BarsSummary({ windows, color, inUse, now }: SummaryProps) {
           <Bar
             percent={window.usedPercent}
             color={color}
+            inUse={inUse}
             className={cn(
               "w-10 shrink-0",
               windows.length > 1 && (index === 0 ? "translate-y-0.5" : "-translate-y-0.5"),
-              !inUse && "bg-foreground/15",
             )}
           />
           <span className="w-7 shrink-0 text-end text-foreground/80">
@@ -196,8 +203,8 @@ function BlocksSummary({ windows, color, inUse, now }: SummaryProps) {
         <span
           key={window.id}
           className={cn(
-            "relative flex items-center justify-between overflow-hidden rounded-sm px-1 py-0.5",
-            inUse ? "bg-muted" : "bg-foreground/10",
+            "relative flex items-center justify-between overflow-hidden rounded-kbd px-1 py-0.5",
+            trackClass(inUse),
           )}
         >
           <span
@@ -219,16 +226,12 @@ function BlocksSummary({ windows, color, inUse, now }: SummaryProps) {
 function TableSummary({ windows, color, inUse, now }: SummaryProps) {
   return (
     <span
-      className={cn("flex shrink-0 flex-col gap-0.5 rounded-md bg-foreground/5 px-1 py-1", TEXT)}
+      className={cn("flex shrink-0 flex-col gap-0.5 rounded-row surface-badge px-1 py-1", TEXT)}
     >
       {windows.map((window) => (
         <span key={window.id} className="flex items-center gap-1">
           <span className="w-4 shrink-0 text-muted-foreground/70">{shortLabel(window)}</span>
-          <Bar
-            percent={window.usedPercent}
-            color={color}
-            className={cn("w-5 shrink-0", !inUse && "bg-foreground/15")}
-          />
+          <Bar percent={window.usedPercent} color={color} inUse={inUse} className="w-5 shrink-0" />
           <span className="w-7 shrink-0 text-end text-foreground/80">
             {clampPercent(window.usedPercent)}%
           </span>
@@ -251,7 +254,7 @@ function DotsSummary({ windows, color, inUse, now, compact }: SummaryProps) {
               {Array.from({ length: 10 }, (_, dot) => (
                 <span
                   key={dot}
-                  className={cn("h-1.5 w-1 rounded-full", inUse ? "bg-muted" : "bg-foreground/15")}
+                  className={cn("h-1.5 w-1 rounded-full", trackClass(inUse))}
                   style={dot < lit ? { backgroundColor: color } : undefined}
                 />
               ))}
@@ -318,7 +321,7 @@ function TugSummary({ windows, color, inUse, now }: SummaryProps) {
       <span
         className={cn(
           "relative block h-1.5 w-full overflow-hidden rounded-full",
-          inUse ? "bg-muted" : "bg-foreground/15",
+          trackClass(inUse),
         )}
       >
         {windows.map((window, index) => (
@@ -404,21 +407,14 @@ function HorizonSummary({ windows, color, inUse, now }: SummaryProps) {
   return (
     <span className={cn("flex w-28 shrink-0 flex-col justify-center gap-0.5", TEXT)}>
       {windows.slice(0, 1).map(line)}
-      <span
-        className={cn(
-          "flex flex-col gap-px overflow-hidden rounded-full",
-          inUse ? "bg-muted" : "bg-foreground/15",
-        )}
-      >
+      <span className={cn("flex flex-col gap-px overflow-hidden rounded-full", trackClass(inUse))}>
         {windows.map((window) => (
           <Bar
             key={window.id}
             percent={window.usedPercent}
             color={color}
-            className={cn(
-              windows.length > 1 ? "h-0.5 rounded-none" : "h-1",
-              !inUse && "bg-foreground/15",
-            )}
+            inUse={inUse}
+            className={windows.length > 1 ? "h-0.5 rounded-none" : "h-1"}
           />
         ))}
       </span>
@@ -439,12 +435,7 @@ function FaderSummary({ windows, color, inUse, now, compact }: SummaryProps) {
               key={window.id}
               className={cn("relative flex w-12 items-center", compact ? "h-2.5" : "h-3")}
             >
-              <span
-                className={cn(
-                  "absolute inset-x-0 h-1 rounded-full",
-                  inUse ? "bg-muted" : "bg-foreground/15",
-                )}
-              />
+              <span className={cn("absolute inset-x-0 h-1 rounded-full", trackClass(inUse))} />
               <span
                 className="absolute start-0 h-1 rounded-full"
                 style={{ width: `${used}%`, backgroundColor: color }}
@@ -479,11 +470,7 @@ function ChevronsSummary({ windows, color, inUse, now, compact }: SummaryProps) 
               {Array.from({ length: 5 }, (_, arrow) => (
                 <span
                   key={arrow}
-                  className={cn(
-                    compact ? "h-2.5" : "h-3",
-                    "w-2",
-                    inUse ? "bg-muted" : "bg-foreground/15",
-                  )}
+                  className={cn(compact ? "h-2.5" : "h-3", "w-2", trackClass(inUse))}
                   style={{
                     clipPath: CHEVRON,
                     ...(arrow < lit ? { backgroundColor: color } : null),
@@ -509,11 +496,7 @@ function PieSummary({ windows, color, inUse, now, compact }: SummaryProps) {
           return (
             <span
               key={window.id}
-              className={cn(
-                compact ? "size-2.5" : "size-3",
-                "rounded-full",
-                inUse ? "bg-muted" : "bg-foreground/15",
-              )}
+              className={cn(compact ? "size-2.5" : "size-3", "rounded-full", trackClass(inUse))}
               style={{
                 backgroundImage: `conic-gradient(${color} 0 ${used}%, transparent ${used}% 100%)`,
               }}
@@ -573,7 +556,7 @@ function ShapesSummary({
                     typeof segmentClassName === "function"
                       ? segmentClassName(index)
                       : segmentClassName,
-                    inUse ? "bg-muted" : "bg-foreground/15",
+                    trackClass(inUse),
                   )}
                   style={{
                     ...(shape ? { clipPath: shape } : null),
@@ -604,7 +587,7 @@ function SignalSummary(props: SummaryProps) {
       {...props}
       direction="top"
       segmentClassName={(index) =>
-        cn("w-1.5 rounded-xs", (props.compact ? COMPACT_SIGNAL_HEIGHTS : SIGNAL_HEIGHTS)[index])
+        cn("w-1.5", (props.compact ? COMPACT_SIGNAL_HEIGHTS : SIGNAL_HEIGHTS)[index])
       }
     />
   );

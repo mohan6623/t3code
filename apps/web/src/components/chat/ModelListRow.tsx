@@ -56,7 +56,12 @@ export const ModelListRow = memo(function ModelListRow(props: {
       <div className="min-w-0 flex-1 text-left">
         <div className="flex min-w-0 items-center gap-2">
           <div
-            className="min-w-0 truncate text-sm font-normal leading-snug"
+            className={cn(
+              "min-w-0 truncate text-label group-data-highlighted:text-foreground",
+              props.isSelected
+                ? "text-foreground"
+                : "text-(--model-picker-label,var(--foreground))",
+            )}
             // Names the row in full on hover only when it is cut off.
             onPointerEnter={(event) => {
               const name = event.currentTarget;
@@ -68,7 +73,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
           {props.isSelected ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
           {props.showNewBadge ? (
             <span
-              className="shrink-0 rounded border border-update/35 bg-update/15 px-0.5 py-px text-3xs font-bold uppercase leading-none tracking-wide text-update-foreground"
+              className="shrink-0 rounded-model-tag border border-transparent bg-badge-neutral px-0.5 py-px text-3xs font-bold leading-none text-muted-foreground"
               aria-label={gt`New model`}
             >
               {gt({ context: "badge on a newly added model" })`New`}
@@ -89,9 +94,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
               acpRegistryIconUrl={props.acpRegistryIconUrl}
               customLogoUrl={props.customLogoUrl}
               className="size-3"
-              iconClassName="size-3"
+              iconClassName="size-3 opacity-60"
             />
-            <span className="truncate text-xs font-normal leading-snug text-muted-foreground/70">
+            <span className="truncate text-meta font-normal text-dim-foreground">
               {providerLabel}
             </span>
           </div>
@@ -117,9 +122,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
               <StarIcon
                 className={cn(
                   "size-3.5 sm:size-3",
-                  props.isFavorite
-                    ? "fill-current text-warning"
-                    : "opacity-0 group-hover:opacity-100 group-data-highlighted:opacity-100 in-focus-visible:opacity-100 pointer-coarse:opacity-100",
+                  props.isFavorite && "fill-current text-warning-foreground",
                 )}
               />
             </Button>
@@ -137,6 +140,12 @@ export const ModelListRow = memo(function ModelListRow(props: {
   }
 
   return (
-    <SharedTooltipTrigger render={row} label={props.disabledReason} side="left" align="center" />
+    <SharedTooltipTrigger
+      render={row}
+      label={props.disabledReason}
+      side="left"
+      align="center"
+      disabled={false}
+    />
   );
 });

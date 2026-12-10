@@ -1,5 +1,3 @@
-import type { ServerProvider } from "@t3tools/contracts";
-
 // Fork: helpers for the in-app Claude sign-in (see apps/server/src/provider/claudeLoginAuth.ts).
 
 /** ESC ] 8 ; params ; target ST. Claude prints its sign-in link as one of these. */
@@ -50,53 +48,4 @@ export function findTerminalSignInUrl(output: string): string | null {
     return url.replace(/[.,;:!?'")\]>]+$/, "");
   }
   return null;
-}
-
-/** The web app's copy of CLAUDE_TOKEN_AUTH_TYPE in claudeLoginAuth.ts. */
-const CLAUDE_TOKEN_AUTH_TYPE = "oauthToken";
-
-export type ClaudeAccountState =
-  | { readonly kind: "subscription"; readonly plan: string | null }
-  | { readonly kind: "token" }
-  | { readonly kind: "apiKey" }
-  | { readonly kind: "signedOut" };
-
-/** How a Claude instance is signed in, or null for other providers and unknown states. */
-export function readClaudeAccountState(
-  provider: Pick<ServerProvider, "driver" | "auth">,
-): ClaudeAccountState | null {
-  if (provider.driver !== "claudeAgent") return null;
-  if (provider.auth.status === "unauthenticated") return { kind: "signedOut" };
-  if (provider.auth.status !== "authenticated") return null;
-  switch (provider.auth.type) {
-    case CLAUDE_TOKEN_AUTH_TYPE:
-      return { kind: "token" };
-    case "apiKey":
-      return { kind: "apiKey" };
-    case undefined:
-    case "bedrock":
-    case "customEndpoint":
-      return null;
-    default: {
-      // The server labels plans "Claude Max Subscription"; keep the plan name.
-      const label = provider.auth.label?.trim() ?? "";
-      const plan = /^Claude (.+?) Subscription$/i.exec(label)?.[1] ?? label;
-      return { kind: "subscription", plan: plan || null };
-    }
-  }
-}
-
-export function describeClaudeAccount(state: ClaudeAccountState): string {
-  switch (state.kind) {
-    case "subscription":
-      return state.plan
-        ? `Signed in with your Claude subscription (${state.plan})`
-        : "Signed in with your Claude subscription";
-    case "token":
-      return "Using a token. MCP connectors and usage are off";
-    case "apiKey":
-      return "Using an API key. MCP connectors and usage are off";
-    case "signedOut":
-      return "Signed out";
-  }
 }

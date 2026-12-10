@@ -17,7 +17,9 @@ const FILE_CONTENT_MIN_WIDTH = 256;
 export function FileExplorerPane({
   resizable,
   onCollapse,
+  visible = true,
   children,
+  className,
   storageKey = "t3code.fileExplorerWidth",
   defaultWidth = 256,
   defaultWidthFraction,
@@ -27,7 +29,9 @@ export function FileExplorerPane({
   resizable: boolean;
   /** Fork: dragging the handle past the minimum width closes the explorer. */
   onCollapse?: () => void;
+  visible?: boolean;
   children: ReactNode;
+  className?: string;
   storageKey?: string;
   defaultWidth?: number;
   defaultWidthFraction?: number;
@@ -64,14 +68,20 @@ export function FileExplorerPane({
           setMaxWidth(Math.max(minWidth, Math.min(MAX_WIDTH, availableWidth)));
           setResponsiveDefaultWidth(initialWidth);
         };
-        measure();
+        // observeResize delivers the initial size before paint via flushSync; calling measure()
+        // synchronously here forces a layout during commit.
+        if (typeof ResizeObserver === "undefined") {
+          measure();
+          return;
+        }
         return observeResize(row, measure);
       }}
       aria-label={gt`File explorer`}
-      // Fork: beside content the explorer is an inset card, not a column split by a hairline.
       className={cn(
-        "relative flex min-h-0 min-w-0 shrink-0 bg-background",
-        resizable ? "pr-1.5 pb-1.5 pl-1" : "flex-1",
+        "relative min-h-0 min-w-0 shrink-0 bg-background",
+        visible ? "flex" : "hidden",
+        resizable ? "border-l border-border" : "flex-1",
+        className,
       )}
       style={
         resizable
@@ -84,7 +94,6 @@ export function FileExplorerPane({
     >
       {resizable ? (
         <RightPanelResizeHandle
-          variant="grip"
           handlers={handlers}
           label={resizeLabel ?? gt`Resize file explorer`}
           tabIndex={0}
@@ -116,13 +125,7 @@ export function FileExplorerPane({
           }}
         />
       ) : null}
-      {resizable ? (
-        <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-border/60 bg-card">
-          {children}
-        </div>
-      ) : (
-        children
-      )}
+      {children}
     </aside>
   );
 }

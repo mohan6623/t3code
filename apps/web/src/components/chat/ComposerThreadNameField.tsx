@@ -1,6 +1,8 @@
+import { useGT } from "gt-react";
 import { PencilLineIcon } from "lucide-react";
 import { memo, useRef } from "react";
 
+import { Input } from "../ui/input";
 import { ComposerBanner } from "./ComposerBanner";
 
 /**
@@ -13,20 +15,25 @@ export const ComposerThreadNameField = memo(function ComposerThreadNameField(pro
   onNameChange: (name: string) => void;
   onSubmit: () => void;
 }) {
+  const gt = useGT();
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
     <ComposerBanner.Attachment>
-      <ComposerBanner.Root density="comfortable" data-composer-thread-name="true">
+      <ComposerBanner.Root data-composer-thread-name="true">
         <ComposerBanner.Row>
           <ComposerBanner.Icon>
             <PencilLineIcon />
           </ComposerBanner.Icon>
           <ComposerBanner.Content>
-            <input
+            <Input
               ref={inputRef}
-              aria-label="Thread name"
-              placeholder="Thread name (optional)"
+              unstyled
+              nativeInput
+              size="compact"
+              className="-ms-2.5 min-w-0 flex-1"
+              aria-label={gt`Thread name`}
+              placeholder={gt`Thread name (optional)`}
               value={props.name}
               onChange={(event) => props.onNameChange(event.target.value)}
               onKeyDown={(event) => {
@@ -35,13 +42,12 @@ export const ComposerThreadNameField = memo(function ComposerThreadNameField(pro
                 event.preventDefault();
                 props.onSubmit();
               }}
-              className="h-7 w-full min-w-0 text-ellipsis bg-transparent font-medium text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground sm:h-6"
             />
           </ComposerBanner.Content>
           {props.name ? (
             <ComposerBanner.Actions>
               <ComposerBanner.Dismiss
-                aria-label="Clear thread name"
+                aria-label={gt`Clear thread name`}
                 onClick={() => {
                   props.onNameChange("");
                   inputRef.current?.focus();

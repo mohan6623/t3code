@@ -180,17 +180,17 @@ export default function ProviderAuthTerminal({
       <div
         ref={mountSurface}
         aria-label={gt`Provider sign-in terminal`}
-        className="relative h-64 overflow-hidden rounded-md border border-border"
+        className="relative h-64 overflow-hidden rounded-control border border-border"
       />
       {/* Fork: buttons for when the terminal's own link, copy, and paste do not work. */}
       <div className="flex flex-wrap items-center gap-1.5 pt-2">
-        <Button size="sm" variant="outline" disabled={!signInUrl} onClick={openLink}>
+        <Button size="sm" variant="secondary" disabled={!signInUrl} onClick={openLink}>
           <T>Open link</T>
         </Button>
-        <Button size="sm" variant="outline" disabled={!signInUrl} onClick={copyLink}>
+        <Button size="sm" variant="secondary" disabled={!signInUrl} onClick={copyLink}>
           <T>Copy link</T>
         </Button>
-        <Button size="sm" variant="outline" onClick={paste}>
+        <Button size="sm" variant="secondary" onClick={paste}>
           <T>Paste</T>
         </Button>
       </div>
@@ -211,7 +211,7 @@ export default function ProviderAuthTerminal({
           value={code}
           onChange={(event) => setCode(event.target.value)}
         />
-        <Button type="submit" size="sm" variant="outline" disabled={!code.trim()}>
+        <Button type="submit" size="sm" variant="secondary" disabled={!code.trim()}>
           <T context="send the sign-in code">Send</T>
         </Button>
       </form>

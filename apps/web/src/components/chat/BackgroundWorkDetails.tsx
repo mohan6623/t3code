@@ -5,6 +5,7 @@ import {
   type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
+import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { PendingBackgroundWorkItem } from "@t3tools/client-runtime/state/thread-execution";
@@ -13,7 +14,6 @@ import {
   BotIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  EyeIcon,
   RadarIcon,
   SquareTerminalIcon,
 } from "lucide-react";
@@ -26,8 +26,15 @@ import { usePrimarySettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { useLinkedThreadOpener } from "~/state/linkedThreadView";
 import { formatDayAwareTimestamp } from "~/timestampFormat";
-import { Button } from "../ui/button";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { Button, ContentButton } from "../ui/button";
+import {
+  Dialog,
+  DialogHeader,
+  DialogPanel,
+  DialogPopup,
+  DialogTitle,
+  DialogTrigger,
+} from "../ui/dialog";
 import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 
@@ -92,7 +99,7 @@ function withTurnItemDetails(
   };
 }
 
-/** Whole seconds, ticking; mounted only inside the open popover. */
+/** Whole seconds, ticking; mounted only inside the open dialog. */
 function RunningFor(props: { readonly startedAt: number }) {
   const elapsed = Math.floor((useNowSecond() - props.startedAt) / 1_000) * 1_000;
   return <>{formatDuration(Math.max(1_000, elapsed))}</>;
@@ -119,7 +126,7 @@ function RemoteSubagentOpenButton(props: {
   return (
     <Button
       size="sm"
-      variant="outline"
+      variant="secondary"
       {...trigger(
         (intent) => {
           props.onOpened();
@@ -134,9 +141,9 @@ function RemoteSubagentOpenButton(props: {
 }
 
 /**
- * Fork: what the "Running ..." strip is running. Like Claude Code's
- * background tasks dialog, it lists the work grouped by kind, one line each;
- * choosing a line shows its command and live output, or opens its subagent.
+ * Fork: upstream's background work dialog, laid out like Claude Code's: the work
+ * grouped by kind with run times, one line each; choosing a line shows its
+ * command and live output, or opens its subagent.
  */
 export function BackgroundWorkDetails(props: {
   readonly environmentId: EnvironmentId;
@@ -144,9 +151,12 @@ export function BackgroundWorkDetails(props: {
   readonly items: ReadonlyArray<PendingBackgroundWorkItem>;
   readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
   readonly turnItems: ThreadStructure["turnItems"];
-  readonly onOpenThread: (threadId: ThreadId) => void;
+  readonly onOpenThread: (
+    threadId: ThreadId,
+    environmentId?: EnvironmentId,
+    intent?: SideThreadOpenIntent,
+  ) => void;
 }) {
-  const gt = useGT();
   const [open, setOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   // A single task needs no list: show it straight away.
@@ -168,37 +178,37 @@ export function BackgroundWorkDetails(props: {
   };
 
   return (
-    <Popover open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
-      <PopoverTrigger
-        render={<Button size="icon-xs" variant="ghost" aria-label={gt`Show what is running`} />}
-      >
-        <EyeIcon />
-      </PopoverTrigger>
-      <PopoverPopup
-        aria-label={gt`Background tasks`}
-        side="top"
-        align="end"
-        className="w-[min(36rem,calc(100vw-2rem))]"
-      >
-        {selected ? (
-          <BackgroundWorkItemDetails
-            environmentId={props.environmentId}
-            item={selected}
-            items={props.items}
-            onBack={onlyItem ? undefined : () => setSelectedTaskId(null)}
-            onOpenThread={(threadId) => {
-              close();
-              props.onOpenThread(threadId);
-            }}
-            parentRef={scopeThreadRef(props.environmentId, props.threadId)}
-            remoteChild={remoteChild}
-            onRemoteOpened={close}
-          />
-        ) : (
-          <BackgroundWorkList items={props.items} onSelect={setSelectedTaskId} />
-        )}
-      </PopoverPopup>
-    </Popover>
+    <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : close())}>
+      <DialogTrigger render={<Button size="xs" variant="ghost-muted" />}>
+        <T>Details</T>
+      </DialogTrigger>
+      <DialogPopup>
+        <DialogHeader>
+          <DialogTitle>
+            <T>Background work</T>
+          </DialogTitle>
+        </DialogHeader>
+        <DialogPanel>
+          {selected ? (
+            <BackgroundWorkItemDetails
+              environmentId={props.environmentId}
+              item={selected}
+              items={props.items}
+              onBack={onlyItem ? undefined : () => setSelectedTaskId(null)}
+              onOpenThread={(threadId, intent) => {
+                close();
+                props.onOpenThread(threadId, undefined, intent);
+              }}
+              parentRef={scopeThreadRef(props.environmentId, props.threadId)}
+              remoteChild={remoteChild}
+              onRemoteOpened={close}
+            />
+          ) : (
+            <BackgroundWorkList items={props.items} onSelect={setSelectedTaskId} />
+          )}
+        </DialogPanel>
+      </DialogPopup>
+    </Dialog>
   );
 }
 
@@ -209,11 +219,11 @@ function BackgroundWorkList(props: {
   const gt = useGT();
   const m = useMessages();
   return (
-    <div className="text-xs">
-      <div className="mb-2 font-medium">
-        {gt`Background tasks · ${{ count: props.items.length }} running`}
+    <div className="text-body">
+      <div className="mb-2 text-muted-foreground">
+        {gt`${{ count: props.items.length }} running`}
       </div>
-      <div className="max-h-[60vh] space-y-2.5 overflow-y-auto">
+      <div className="space-y-2.5">
         {GROUPS.map((group) => {
           const items = props.items.filter((item) => item.kind === group.kind);
           if (items.length === 0) return null;
@@ -226,16 +236,16 @@ function BackgroundWorkList(props: {
               <ul>
                 {items.map((item) => (
                   <li key={item.taskId}>
-                    <button
-                      type="button"
-                      className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-start hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                    <ContentButton
+                      variant="inset-row-multiline"
+                      className="min-w-0"
                       onClick={() => props.onSelect(item.taskId)}
                     >
                       <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate">{item.label}</span>
                         {item.command && item.command !== item.label ? (
-                          <span className="block truncate font-mono text-2xs text-muted-foreground">
+                          <span className="block truncate font-mono text-caption text-muted-foreground">
                             {item.command}
                           </span>
                         ) : null}
@@ -250,7 +260,7 @@ function BackgroundWorkList(props: {
                         aria-hidden
                         className="size-3.5 shrink-0 text-muted-foreground"
                       />
-                    </button>
+                    </ContentButton>
                   </li>
                 ))}
               </ul>
@@ -267,7 +277,7 @@ function BackgroundWorkItemDetails(props: {
   readonly item: PendingBackgroundWorkItem;
   readonly items: ReadonlyArray<PendingBackgroundWorkItem>;
   readonly onBack: (() => void) | undefined;
-  readonly onOpenThread: (threadId: ThreadId) => void;
+  readonly onOpenThread: (threadId: ThreadId, intent: SideThreadOpenIntent) => void;
   readonly parentRef: ScopedThreadRef;
   readonly remoteChild: OrchestrationV2RemoteTaskChild | undefined;
   readonly onRemoteOpened: () => void;
@@ -276,6 +286,7 @@ function BackgroundWorkItemDetails(props: {
   const gt = useGT();
   const m = useMessages();
   const streamsOutput = useCommandOutputStreaming(props.environmentId);
+  const trigger = useSideThreadTrigger();
   const Icon = KIND_ICON[item.kind];
   const childThreadId = item.childThreadId;
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
@@ -284,8 +295,8 @@ function BackgroundWorkItemDetails(props: {
       ? undefined
       : (props.items.find((other) => other.taskId === item.parentTaskId)?.label ?? gt`A subagent`);
   return (
-    <div className="min-w-0 space-y-2.5 text-xs">
-      <div className="flex min-w-0 items-center gap-1.5 font-medium">
+    <div className="min-w-0 space-y-2.5 text-body">
+      <div className="flex min-w-0 items-center gap-1.5 text-label">
         {props.onBack ? (
           <Button
             size="icon-xs"
@@ -313,18 +324,27 @@ function BackgroundWorkItemDetails(props: {
           <RunningDot />
           <T context="status of background work">Running</T>
           {item.startedAt === undefined ? null : (
-            <span className="text-muted-foreground tabular-nums">
-              <T>
-                for{" "}
-                <Var>
-                  <RunningFor startedAt={item.startedAt} />
-                </Var>{" "}
-                · since{" "}
-                <Var>
-                  {formatDayAwareTimestamp(new Date(item.startedAt).toISOString(), timestampFormat)}
-                </Var>
-              </T>
-            </span>
+            <>
+              <span className="text-muted-foreground tabular-nums">
+                <T>
+                  for{" "}
+                  <Var>
+                    <RunningFor startedAt={item.startedAt} />
+                  </Var>
+                </T>
+              </span>
+              <span className="text-muted-foreground tabular-nums">
+                <T>
+                  since{" "}
+                  <Var>
+                    {formatDayAwareTimestamp(
+                      new Date(item.startedAt).toISOString(),
+                      timestampFormat,
+                    )}
+                  </Var>
+                </T>
+              </span>
+            </>
           )}
         </dd>
         {item.kind === "subagent" ? null : (
@@ -349,7 +369,7 @@ function BackgroundWorkItemDetails(props: {
           <div className="text-muted-foreground">
             <T context="a background shell command">Command</T>
           </div>
-          <div className={cn(MONO, "rounded-md bg-muted/40 px-2 py-1.5")}>
+          <div className={cn(MONO, "rounded-item surface-well px-2 py-1.5")}>
             <ShellCommandBlock command={item.command} />
           </div>
         </div>
@@ -359,7 +379,7 @@ function BackgroundWorkItemDetails(props: {
           <div className="text-muted-foreground">
             <T context="a command's output">Output</T>
           </div>
-          <div className={cn(MONO, "rounded-md bg-muted/20 px-2 py-1.5")}>
+          <div className={cn(MONO, "rounded-item surface-well px-2 py-1.5")}>
             <CommandOutputPanel
               environmentId={props.environmentId}
               threadId={item.output.threadId}
@@ -369,7 +389,11 @@ function BackgroundWorkItemDetails(props: {
         </div>
       ) : null}
       {childThreadId !== undefined ? (
-        <Button size="xs" variant="outline" onClick={() => props.onOpenThread(childThreadId)}>
+        <Button
+          size="sm"
+          variant="secondary"
+          {...trigger((intent) => props.onOpenThread(childThreadId, intent))}
+        >
           <T>Open subagent</T>
         </Button>
       ) : props.remoteChild ? (

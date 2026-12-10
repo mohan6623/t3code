@@ -1,11 +1,6 @@
-import { ProviderDriverKind } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  describeClaudeAccount,
-  findTerminalSignInUrl,
-  readClaudeAccountState,
-} from "./ProviderAuthenticationSection.logic";
+import { findTerminalSignInUrl } from "./ProviderAuthenticationSection.logic";
 
 // The link `claude auth login --claudeai` prints, with test-only PKCE values.
 const SIGN_IN_URL =
@@ -81,55 +76,5 @@ describe("findTerminalSignInUrl", () => {
   it("finds nothing before the link is printed", () => {
     expect(findTerminalSignInUrl("")).toBeNull();
     expect(findTerminalSignInUrl("Opening browser to sign in…\r\n")).toBeNull();
-  });
-});
-
-describe("readClaudeAccountState", () => {
-  const claude = ProviderDriverKind.make("claudeAgent");
-
-  it("reads a subscription login and its plan", () => {
-    const state = readClaudeAccountState({
-      driver: claude,
-      auth: { status: "authenticated", type: "max", label: "Claude Max Subscription" },
-    });
-    expect(state).toEqual({ kind: "subscription", plan: "Max" });
-    expect(describeClaudeAccount(state!)).toBe("Signed in with your Claude subscription (Max)");
-  });
-
-  it("reads a setup token", () => {
-    const state = readClaudeAccountState({
-      driver: claude,
-      auth: { status: "authenticated", type: "oauthToken", label: "Claude token" },
-    });
-    expect(state).toEqual({ kind: "token" });
-    expect(describeClaudeAccount(state!)).toBe("Using a token. MCP connectors and usage are off");
-  });
-
-  it("reads a signed-out instance and an API key", () => {
-    const signedOut = readClaudeAccountState({
-      driver: claude,
-      auth: { status: "unauthenticated" },
-    });
-    expect(signedOut).toEqual({ kind: "signedOut" });
-    expect(describeClaudeAccount(signedOut!)).toBe("Signed out");
-    expect(
-      readClaudeAccountState({
-        driver: claude,
-        auth: { status: "authenticated", type: "apiKey", label: "Claude API Key" },
-      }),
-    ).toEqual({ kind: "apiKey" });
-  });
-
-  it("says nothing for other providers or unknown states", () => {
-    expect(
-      readClaudeAccountState({
-        driver: ProviderDriverKind.make("codex"),
-        auth: { status: "unauthenticated" },
-      }),
-    ).toBeNull();
-    expect(readClaudeAccountState({ driver: claude, auth: { status: "unknown" } })).toBeNull();
-    expect(
-      readClaudeAccountState({ driver: claude, auth: { status: "authenticated" } }),
-    ).toBeNull();
   });
 });

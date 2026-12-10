@@ -5,35 +5,14 @@ import { MessageSquarePlusIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { observeSelectionActions } from "~/lib/selectionActions";
+import {
+  observeSelectionActions,
+  resolveSelectionActionPosition,
+  type SelectionActionPoint,
+} from "~/lib/selectionActions";
 import { Button } from "./ui/button";
+import { Text } from "./ui/text";
 import { Textarea } from "./ui/textarea";
-
-export type SelectionActionPoint = { x: number; y: number };
-
-/** Where a note action sits: at the pointer, else below the selection's end, inside `bounds`. */
-export function resolveSelectionActionPosition(options: {
-  bounds: { left: number; top: number; width: number; height: number };
-  selectionRect: { right: number; bottom: number } | null;
-  pointer: SelectionActionPoint | null;
-  viewport: { width: number; height: number };
-}): SelectionActionPoint {
-  const { bounds, selectionRect, pointer, viewport } = options;
-  const preferred = pointer ?? {
-    x: selectionRect?.right ?? bounds.left + bounds.width - 140,
-    y: selectionRect ? selectionRect.bottom + 4 : bounds.top + 12,
-  };
-  return {
-    x: Math.max(
-      8,
-      Math.min(Math.max(bounds.left, preferred.x), bounds.left + bounds.width, viewport.width - 8),
-    ),
-    y: Math.max(
-      8,
-      Math.min(Math.max(bounds.top, preferred.y), bounds.top + bounds.height, viewport.height - 8),
-    ),
-  };
-}
 
 function clampToViewport(element: HTMLElement, position: SelectionActionPoint) {
   const rect = element.getBoundingClientRect();
@@ -48,10 +27,16 @@ export function isEditableTarget(target: EventTarget | null): boolean {
   );
 }
 
+/** Names the selection's source; the detail (such as a line range) sits beside it. */
+export interface SelectionNoteLabel {
+  name: string;
+  detail: string | null;
+}
+
 /** A floating card that asks for an optional note before the selection goes to the composer. */
 export function SelectionNoteCard(props: {
   position: SelectionActionPoint;
-  label: string;
+  label: SelectionNoteLabel;
   onSubmit: (note: string) => void;
   onCancel: () => void;
   cardRef?: (element: HTMLDivElement | null) => void;
@@ -86,7 +71,7 @@ export function SelectionNoteCard(props: {
       ref={attach}
       role="dialog"
       aria-label={gt`Add selection to chat`}
-      className="dropdown-glass fixed z-50 flex w-80 max-w-full flex-col gap-2 rounded-lg p-2 shadow-lg"
+      className="surface-popover fixed z-50 flex w-80 max-w-full flex-col gap-2 rounded-card p-2"
       style={{ left: position.x, top: position.y }}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -96,7 +81,14 @@ export function SelectionNoteCard(props: {
         }
       }}
     >
-      <div className="truncate px-1 text-muted-foreground text-xs">{props.label}</div>
+      <div className="flex min-w-0 items-baseline gap-1.5 px-1">
+        <Text variant="meta" tone="muted" truncate>
+          {props.label.name}
+        </Text>
+        {props.label.detail ? (
+          <span className="shrink-0 text-meta text-dim-foreground">{props.label.detail}</span>
+        ) : null}
+      </div>
       <Textarea
         size="sm"
         rows={2}
@@ -130,7 +122,7 @@ export function SelectionNoteCard(props: {
  */
 export function TextSelectionNoteToolbar(props: {
   element: HTMLElement | null;
-  label: (text: string) => string;
+  label: (text: string) => SelectionNoteLabel;
   onAdd: (text: string, note: string) => void;
 }) {
   const { element } = props;
@@ -246,7 +238,7 @@ export function TextSelectionNoteToolbar(props: {
       }}
       type="button"
       size="xs"
-      variant="glass"
+      variant="floating"
       aria-label={gt`Add selection to chat`}
       className="fixed z-50"
       style={{ left: selection.position.x, top: selection.position.y }}

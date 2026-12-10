@@ -1,3 +1,5 @@
+import type { ContextStripCompaction } from "./BranchToolbar.logic";
+
 const COMPOSER_FOOTER_COMPACT_BREAKPOINT_PX = 620;
 const COMPOSER_FOOTER_WIDE_ACTIONS_COMPACT_BREAKPOINT_PX = 780;
 const RESTING_COMPOSER_IMAGE_THUMBNAIL_LIMIT = 3;
@@ -23,58 +25,6 @@ export function shouldUseCompactComposerFooter(
   return width !== null && width < breakpoint;
 }
 
-// Fork: a long draft rests too, clamped to one line, so a scroll frees the
-// timeline behind it; focusing the prompt or reaching the end expands it again.
-export function shouldUseRestingComposerLayout(input: {
-  isExistingThread: boolean;
-  isMobileViewport: boolean;
-  isScrollCollapsed: boolean;
-  hasExpandedChrome: boolean;
-  timelineOverflows: boolean;
-}): boolean {
-  return (
-    input.isExistingThread &&
-    !input.isMobileViewport &&
-    input.timelineOverflows &&
-    input.isScrollCollapsed &&
-    !input.hasExpandedChrome
-  );
-}
-
-/**
- * How much taller the empty expanded composer is than its resting row on
- * desktop widths, from the layout classes in ChatComposer: the body loses
- * 8px of top padding, the prompt clamps from min-h-17.5 (70px) to 32px, and
- * the 48px footer leaves flow.
- */
-const COMPOSER_RESTING_EXPANSION_MIN_PX = 94;
-
-/** Reserve expansion height because the timeline does not move when footer growth covers its last rows. */
-export function resolveComposerTimelineInset(input: {
-  currentInset: number;
-  overlayHeight: number;
-  isResting: boolean;
-  restingOnlyHeight?: number;
-}): number {
-  const overlayHeight = Math.ceil(input.overlayHeight);
-  return input.isResting
-    ? Math.max(
-        input.currentInset,
-        overlayHeight +
-          (input.currentInset === 0
-            ? COMPOSER_RESTING_EXPANSION_MIN_PX - (input.restingOnlyHeight ?? 0)
-            : 0),
-      )
-    : overlayHeight;
-}
-
-export function overlayComposerIsResting(input: {
-  composerMounted: boolean;
-  composerReportedResting: boolean;
-}): boolean {
-  return input.composerMounted && input.composerReportedResting;
-}
-
 export function shouldAnimateComposerRestingTransition(input: {
   hasCompletedInitialLayout: boolean;
   stateChanged: boolean;
@@ -95,18 +45,14 @@ export function shouldUseCompactComposerPrimaryActions(
 
 export interface RestingComposerControlsMeasurement {
   gap: number;
-  /** The model picker with its whole label, plus the separator before it. */
   naturalFixedWidth: number;
-  /** The model picker at its minimum truncated width, plus the separator. */
-  minimumFixedWidth: number;
   blockWidths: readonly number[];
   overflowWidth: number;
   iconOnlyBlockWidths?: readonly number[];
-}
-
-export interface RestingComposerControlsLayout {
-  hiddenCount: number;
-  iconOnlyCount?: number;
+  traitsIconOnlyFixedWidth?: number;
+  /** The leading picker's width with only its icon, when it has one. */
+  iconOnlyFixedWidth?: number;
+  compactLabels?: boolean;
 }
 
 function restingComposerControlsWidth(
@@ -134,71 +80,111 @@ function restingComposerControlsWidth(
   );
 }
 
-/** Reserve natural composer width to prevent strip labels from repeatedly expanding into space vacated by
- * hidden controls. */
-export function resolveRestingComposerControlsNaturalWidth(
-  input: RestingComposerControlsMeasurement,
-): number {
-  return restingComposerControlsWidth(input, 0);
-}
-
-/**
- * Fork: the controls with every block in the "…" menu and the model name whole. The strip
- * folds its own later steps (see DOCK_FOLD_ORDER) only once even this does not fit.
- */
-export function resolveRestingComposerControlsCollapsedWidth(
-  input: RestingComposerControlsMeasurement,
-): number {
-  return restingComposerControlsWidth(input, input.blockWidths.length);
-}
-
-/**
- * Fork: the narrowest the controls ever get: the model logo, the name truncated to its
- * minimum, and the "…" menu that holds every other control. The strip keeps this much for
- * them, so they never vanish.
- */
 export function resolveRestingComposerControlsMinimumWidth(
   input: RestingComposerControlsMeasurement,
 ): number {
-  return restingComposerControlsWidth(input, input.blockWidths.length, input.minimumFixedWidth);
+  return restingComposerControlsWidth(
+    input,
+    input.blockWidths.length,
+    input.iconOnlyFixedWidth ?? input.naturalFixedWidth,
+  );
 }
 
 const RESTING_CONTROLS_SLACK_PX = 1;
+
+export interface RestingComposerControlsLayout {
+  hiddenCount: number;
+  iconOnlyCount?: number;
+  traitsIconOnly?: boolean;
+  pickerIconOnly?: boolean;
+  visible: boolean;
+}
+
+function restingComposerControlsSteps(input: RestingComposerControlsMeasurement) {
+  const iconSteps = input.iconOnlyBlockWidths ? input.blockWidths.length : 0;
+  const traitsSteps = input.traitsIconOnlyFixedWidth === undefined ? 0 : 1;
+  const pickerSteps = input.iconOnlyFixedWidth === undefined ? 0 : 1;
+  const traitsStep = iconSteps + traitsSteps;
+  const labelSteps = traitsStep + pickerSteps;
+  const lastStep = labelSteps + input.blockWidths.length;
+  const widthAtStep = (step: number) => {
+    const pickerIconOnly = pickerSteps > 0 && step > traitsStep;
+    const traitsIconOnly = traitsSteps > 0 && step > iconSteps;
+    const fixedWidth = pickerIconOnly
+      ? input.iconOnlyFixedWidth!
+      : traitsIconOnly
+        ? input.traitsIconOnlyFixedWidth!
+        : input.naturalFixedWidth;
+    return restingComposerControlsWidth(
+      input,
+      Math.max(0, step - labelSteps),
+      fixedWidth,
+      Math.min(step, iconSteps),
+    );
+  };
+  const stepRange = (stripCompaction: ContextStripCompaction | undefined) =>
+    stripCompaction === "none"
+      ? ([0, traitsStep] as const)
+      : stripCompaction === "labels"
+        ? ([traitsStep, labelSteps] as const)
+        : stripCompaction === "branch"
+          ? ([labelSteps, lastStep] as const)
+          : ([0, lastStep] as const);
+  return { iconSteps, traitsSteps, pickerSteps, traitsStep, labelSteps, widthAtStep, stepRange };
+}
+
+export function resolveRestingComposerControlsNarrowestWidth(
+  input: RestingComposerControlsMeasurement,
+  stripCompaction: Exclude<ContextStripCompaction, "branch">,
+): number {
+  const { widthAtStep, stepRange } = restingComposerControlsSteps(input);
+  return widthAtStep(stepRange(stripCompaction)[1]);
+}
 
 export function resolveRestingComposerControlsLayout(
   input: RestingComposerControlsMeasurement & {
     hostWidth: number;
     previous?: RestingComposerControlsLayout;
+    stripCompaction?: ContextStripCompaction;
   },
 ): RestingComposerControlsLayout {
   const { blockWidths, hostWidth, previous } = input;
-  const iconSteps = input.iconOnlyBlockWidths ? blockWidths.length : 0;
+  const { iconSteps, traitsSteps, pickerSteps, traitsStep, labelSteps, widthAtStep, stepRange } =
+    restingComposerControlsSteps(input);
   const previousStep = previous
     ? previous.hiddenCount > 0
-      ? iconSteps + Math.min(previous.hiddenCount, blockWidths.length)
-      : Math.min(previous.iconOnlyCount ?? 0, iconSteps)
+      ? labelSteps + Math.min(previous.hiddenCount, blockWidths.length)
+      : previous.pickerIconOnly && pickerSteps > 0
+        ? labelSteps
+        : previous.traitsIconOnly && traitsSteps > 0
+          ? traitsStep
+          : Math.min(previous.iconOnlyCount ?? 0, iconSteps)
     : 0;
-  let step = 0;
-  const widthAtStep = (candidate: number, fixedWidth = input.naturalFixedWidth) =>
-    restingComposerControlsWidth(
-      input,
-      Math.max(0, candidate - iconSteps),
-      fixedWidth,
-      Math.min(candidate, iconSteps),
-    );
-  // Use 1px slack for natural-width jitter on promotion; demote immediately to avoid clipping or layout
-  // flapping.
+  const [rangeStart, rangeEnd] = stepRange(input.stripCompaction);
+  const firstStep = input.compactLabels ? Math.max(rangeStart, labelSteps) : rangeStart;
+  const lastStep = input.compactLabels ? Math.max(rangeEnd, labelSteps) : rangeEnd;
+  let step = firstStep;
+  // Use 1px slack for natural-width jitter on promotion; demote immediately to avoid clipping.
   while (
-    step < iconSteps + blockWidths.length &&
+    step < lastStep &&
     widthAtStep(step) > hostWidth - (step < previousStep ? RESTING_CONTROLS_SLACK_PX : 0)
   ) {
     step += 1;
   }
-  const hiddenCount = Math.max(0, step - iconSteps);
+  const hiddenCount = Math.max(0, step - labelSteps);
   const iconOnlyCount = Math.min(step, iconSteps);
-  // Fork: the controls never hide as a whole. Below this, the model name truncates in the
-  // host, and the strip keeps room for its minimum (resolveRestingComposerControlsMinimumWidth).
-  return { hiddenCount, ...(input.iconOnlyBlockWidths ? { iconOnlyCount } : {}) };
+  const width = widthAtStep(step);
+  const visible =
+    previous && !previous.visible
+      ? width <= hostWidth - RESTING_CONTROLS_SLACK_PX
+      : width <= hostWidth;
+  return {
+    hiddenCount,
+    ...(input.iconOnlyBlockWidths ? { iconOnlyCount } : {}),
+    ...(traitsSteps > 0 ? { traitsIconOnly: step > iconSteps } : {}),
+    ...(pickerSteps > 0 ? { pickerIconOnly: step > traitsStep } : {}),
+    visible,
+  };
 }
 
 export function resolveScrollToEndClearance(input: {

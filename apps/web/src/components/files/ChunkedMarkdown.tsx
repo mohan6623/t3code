@@ -400,8 +400,8 @@ export function ChunkedMarkdown(props: {
         drawDistance={800}
         recycleItems={false}
         className="h-full scrollbar-gutter-both"
-        // Fork: tight inset so the text starts near the toolbar instead of floating in padding.
-        contentContainerClassName="pt-2 pb-5"
+        contentContainerClassName="py-5"
+        ListHeaderComponent={<div aria-hidden className="h-[var(--surface-top-inset,0px)]" />}
         ListFooterComponent={props.loading ? spinner : null}
         renderItem={({ item }) => {
           if (item.kind === "footnotes") {
@@ -413,7 +413,7 @@ export function ChunkedMarkdown(props: {
                   relativePath={props.relativePath}
                   threadRef={props.threadRef}
                   workspaceMutationId={props.workspaceMutationId}
-                  className="mx-auto max-w-4xl px-3"
+                  className="mx-auto max-w-4xl px-6"
                   extensions={CHUNK_FOOTNOTES_ONLY}
                   onTaskListChange={
                     onTaskListChange &&
@@ -432,7 +432,7 @@ export function ChunkedMarkdown(props: {
             return (
               <div className="pb-5" data-markdown-find-row={item.index}>
                 {/* One block this long (a huge fence or HTML block) is too slow to parse. */}
-                <pre className="mx-auto max-w-4xl overflow-x-auto px-3 font-mono text-xs whitespace-pre">
+                <pre className="mx-auto max-w-4xl overflow-x-auto px-6 font-mono text-meta whitespace-pre">
                   {item.chunk.text}
                 </pre>
               </div>
@@ -458,7 +458,7 @@ export function ChunkedMarkdown(props: {
                 relativePath={props.relativePath}
                 threadRef={props.threadRef}
                 workspaceMutationId={props.workspaceMutationId}
-                className="mx-auto max-w-4xl px-3"
+                className="mx-auto max-w-4xl px-6"
                 extensions={extensions}
                 onTaskListChange={
                   onTaskListChange &&

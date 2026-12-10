@@ -12,7 +12,7 @@ import {
   resolveSubagentMetadata,
   subagentDetailPreview,
 } from "@t3tools/client-runtime/state/subagent-display";
-import { readSelectedEffortValue } from "@t3tools/client-runtime/state/thread-execution";
+import { formatSubagentEffort } from "@t3tools/client-runtime/state/thread-execution";
 import { resolveSelectableModel } from "@t3tools/shared/model";
 import { formatLimitShare } from "@t3tools/shared/usageCost";
 import { formatTokens } from "@t3tools/shared/usageFormat";
@@ -97,10 +97,11 @@ export function SubagentTooltipContent(props: {
     childModel === modelSlug && childSelection?.instanceId === props.providerInstanceId
       ? childSelection
       : undefined;
-  const effort = readSelectedEffortValue(
-    matchingSelection,
-    providerModel?.capabilities?.optionDescriptors,
-  );
+  const effort = formatSubagentEffort({
+    modelSlug,
+    modelSelection: childSelection,
+    provider: props.provider,
+  });
   const speed = provider
     ? providerModel?.capabilities?.optionDescriptors
         ?.map((descriptor) => {
@@ -167,13 +168,11 @@ export function SubagentTooltipContent(props: {
         ) : (
           <BotIcon className="size-3 shrink-0" />
         )}
-        <span className="inline-flex min-w-0 items-center gap-1 text-foreground/75">
-          <span className="min-w-0 truncate">
-            {showInstanceBadge ? `${modelLabel} · ${entry.displayName}` : modelLabel}
-          </span>
+        <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
+          <span className="min-w-0 truncate">{modelLabel}</span>
+          {showInstanceBadge ? <span className="shrink-0">{entry.displayName}</span> : null}
           {effort || speed?.speedIcon ? (
             <span className="inline-flex shrink-0 items-center gap-1">
-              {effort ? " · " : null}
               {speed?.speedIcon && provider ? (
                 <TraitsSpeedIcon provider={provider.driver} speedIcon={speed.speedIcon} size="xs" />
               ) : null}
@@ -187,11 +186,11 @@ export function SubagentTooltipContent(props: {
           className={cn(
             "inline-flex items-center gap-1 rounded-sm font-medium capitalize",
             working
-              ? "text-info"
+              ? "text-info-foreground"
               : failed
-                ? "text-error"
+                ? "text-error-foreground"
                 : props.status === "completed"
-                  ? "text-success"
+                  ? "text-success-foreground"
                   : "text-muted-foreground",
           )}
         >
@@ -217,9 +216,12 @@ export function SubagentTooltipContent(props: {
         <span className="inline-flex min-w-0 items-center gap-2 tabular-nums">
           {props.usage ? (
             <span className="text-muted-foreground">
-              {props.usage.toolUses
-                ? gt`${{ tokens: formatTokens(props.usage.totalTokens) }} tokens · ${{ tools: props.usage.toolUses }} tools`
-                : gt`${{ tokens: formatTokens(props.usage.totalTokens) }} tokens`}
+              {gt`${{ tokens: formatTokens(props.usage.totalTokens) }} tokens`}
+            </span>
+          ) : null}
+          {props.usage?.toolUses ? (
+            <span className="text-muted-foreground">
+              {gt`${{ tools: props.usage.toolUses }} tools`}
             </span>
           ) : null}
           {props.elapsed}
@@ -233,18 +235,20 @@ export function SubagentTooltipContent(props: {
             : "";
         const figures =
           share.windows.length === 0
-            ? gt`learning this account's limits`
-            : share.windows
-                .map((window) => `${window.label} ${formatLimitShare(window.percent)}`)
-                .join(" · ");
+            ? [gt`learning this account's limits`]
+            : share.windows.map((window) => `${window.label} ${formatLimitShare(window.percent)}`);
         return (
           // Estimated from tokens: providers report limits only for the whole account.
           <div key={share.providerInstanceId} className="flex min-w-0 items-center gap-2">
             <GaugeIcon aria-hidden className="size-3 shrink-0" />
             <span className="sr-only">{gt`Limit used, estimated`}</span>
-            <span className="min-w-0 truncate tabular-nums">
-              {account}
-              {figures}
+            <span className="flex min-w-0 items-center gap-2 tabular-nums">
+              {account ? <span className="shrink-0">{account}</span> : null}
+              {figures.map((figure) => (
+                <span key={figure} className="min-w-0 truncate">
+                  {figure}
+                </span>
+              ))}
             </span>
           </div>
         );

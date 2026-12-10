@@ -11,9 +11,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { InfoIcon, RotateCwIcon, WifiOffIcon } from "lucide-react";
-import { cn } from "~/lib/utils";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { WifiOffIcon } from "lucide-react";
+import { secondTick } from "@t3tools/client-runtime/clock";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { environmentCatalog } from "../../connection/catalog";
 import { ConnectionDiagnosisHeadline } from "../settings/ConnectionDiagnosisDetails";
@@ -28,7 +27,6 @@ import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import { ENVIRONMENT_RECONNECT_WARNING_GRACE_MS } from "../ChatView.logic";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ServerUpdateAction, serverUpdateStageLabel } from "../ServerUpdateAction";
 import { useAutoBalanceUpdateBanner } from "./useAutoBalanceUpdateBanner";
 import { ComposerServerUpdateIcon } from "./ComposerServerUpdateStatus";
@@ -92,11 +90,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
     activeReconnectingEnvironmentId,
     ENVIRONMENT_RECONNECT_WARNING_GRACE_MS,
   );
-  // Fork: spins the retry icon briefly so a click is visibly taken.
-  const [reconnectRequested, setReconnectRequested] = useState(false);
   const handleReconnectActiveEnvironment = async (environmentId: EnvironmentId) => {
-    setReconnectRequested(true);
-    setTimeout(() => setReconnectRequested(false), 1_200);
     // A retry does nothing while the environment is switched off.
     const result =
       activeEnvironment?.entry.enabled === false
@@ -181,7 +175,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
       canDisconnectActiveEnvironment && activeEnvironmentUnavailableState ? (
         <Button
           size="xs"
-          variant="ghost"
+          variant="ghost-muted"
           disabled={disconnectingEnvironment}
           title={gt`Hide this server's threads. Switch it on again in Environments.`}
           onClick={() =>
@@ -212,72 +206,47 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         variant: unavailableConnection.phase === "error" ? "error" : "warning",
         group: "environment",
         icon: <WifiOffIcon />,
-        // Fork: the last failure sits behind a small info icon beside the title.
-        title: awaitingApproval ? (
-          gt`${{ environment: activeEnvironmentUnavailableState.label }} is waiting to approve this device`
-        ) : (
-          <span className="inline-flex max-w-full items-center gap-1 align-top">
-            <span className="truncate">
-              {environmentReconnecting
-                ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is reconnecting`
-                : gt`${{ environment: activeEnvironmentUnavailableState.label }} is offline`}
-            </span>
-            {unavailableConnection.error ? (
-              <Popover>
-                <PopoverTrigger
-                  openOnHover
-                  render={
-                    <Button
-                      size="icon-micro"
-                      variant="ghost-muted"
-                      aria-label={gt`Show the connection error`}
-                      className="flex-none"
-                    />
-                  }
-                >
-                  <InfoIcon />
-                </PopoverTrigger>
-                <PopoverPopup
-                  aria-label={gt`Connection error`}
-                  tooltipStyle
-                  side="top"
-                  align="start"
-                  alignOffset={-6}
-                  className="max-w-[min(30rem,calc(100vw-2rem))] whitespace-normal wrap-anywhere"
-                >
-                  {unavailableConnection.error}
-                </PopoverPopup>
-              </Popover>
-            ) : null}
-          </span>
-        ),
+        title: awaitingApproval
+          ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is waiting to approve this device`
+          : environmentReconnecting
+            ? gt`${{ environment: activeEnvironmentUnavailableState.label }} is reconnecting`
+            : gt`${{ environment: activeEnvironmentUnavailableState.label }} is offline`,
         description: awaitingApproval ? (
           (unavailableConnection.error ?? undefined)
+        ) : environmentReconnecting && typeof unavailableConnection.retryAt === "number" ? (
+          <RetryCountdown retryAt={unavailableConnection.retryAt} />
         ) : activeEnvironment ? (
           <ConnectionDiagnosisHeadline environment={activeEnvironment} />
         ) : undefined,
-        // Fork: retry now, also while a reconnect is waiting for its next try.
+        descriptionDetails:
+          !awaitingApproval &&
+          environmentReconnecting &&
+          typeof unavailableConnection.retryAt === "number" &&
+          activeEnvironment ? (
+            <ConnectionDiagnosisHeadline environment={activeEnvironment} />
+          ) : undefined,
         actions: (
           <>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    size="icon-xs"
-                    variant="ghost"
-                    aria-label={gt`Retry now`}
-                    onClick={() =>
-                      void handleReconnectActiveEnvironmentStable(
-                        activeEnvironmentUnavailableState.environmentId,
-                      )
-                    }
-                  />
+            {unavailableConnection.phase !== "connecting" ? (
+              <Button
+                size="xs"
+                variant="ghost-muted"
+                onClick={() =>
+                  void handleReconnectActiveEnvironmentStable(
+                    activeEnvironmentUnavailableState.environmentId,
+                  )
                 }
               >
-                <RotateCwIcon className={cn(reconnectRequested && "animate-spin")} />
-              </TooltipTrigger>
-              <TooltipPopup side="top">{gt`Retry now`}</TooltipPopup>
-            </Tooltip>
+                {environmentReconnecting ? gt`Retry now` : gt`Reconnect`}
+              </Button>
+            ) : null}
+            <Button
+              size="xs"
+              variant="ghost-muted"
+              onClick={() => void navigate({ to: "/settings/connections" })}
+            >
+              {gt`Connections`}
+            </Button>
             {disconnectAction}
           </>
         ),
@@ -297,18 +266,24 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
         variant: updateFailed ? "error" : "default",
         group: "environment",
         icon: <ComposerServerUpdateIcon status={serverUpdateState.status} />,
-        title:
-          versionMismatchServerName !== null
-            ? updateFailed
-              ? gt`Could not update ${{ environment: versionMismatchServerName }} server`
-              : gt`Updating ${{ environment: versionMismatchServerName }} server`
-            : updateFailed
-              ? gt`Could not update server`
-              : gt`Updating server`,
+        title: updateFailed
+          ? versionMismatchServerName !== null
+            ? gt`${{ environment: versionMismatchServerName }} server update failed`
+            : gt`Server update failed`
+          : gt`Updating`,
         description:
-          serverUpdateState.status === "failed"
-            ? serverUpdateState.message
-            : serverUpdateStageLabel(serverUpdateState.stage, messages),
+          serverUpdateState.status === "failed" ? (
+            serverUpdateState.message
+          ) : (
+            <span className="inline-flex flex-col">
+              <span>{serverUpdateStageLabel(serverUpdateState.stage, messages)}</span>
+              <span>
+                {versionMismatchServerName !== null
+                  ? gt`${{ environment: versionMismatchServerName }} server to ${{ version: serverUpdateState.targetVersion }}`
+                  : gt`Server to ${{ version: serverUpdateState.targetVersion }}`}
+              </span>
+            </span>
+          ),
         actions: !updateFailed ? (
           disconnectAction
         ) : !versionMismatch ||
@@ -322,7 +297,7 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
             desktopAppUpdate={versionMismatchDesktopAppUpdate}
             targetVersion={versionMismatch.clientVersion}
             label={gt({ context: "verb, retries the server update" })`Retry`}
-            variant="ghost"
+            variant="ghost-muted"
           />
         ),
         ...(updateFailed
@@ -339,4 +314,28 @@ export function useSystemComposerBanners(input: SystemComposerBannersInput) {
     if (autoBalanceUpdateBanner) items.push(autoBalanceUpdateBanner);
     return items;
   })() as ComposerBannerStackItem[];
+}
+
+/** The reconnect countdown updates its text from the shared clock. */
+function RetryCountdown({ retryAt }: { readonly retryAt: number }) {
+  const gt = useGT();
+  const attachText = (element: HTMLSpanElement | null) => {
+    if (!element) return;
+    const update = () => {
+      const now = Date.now();
+      const seconds = Math.ceil((retryAt - now) / 1000);
+      element.textContent = seconds > 0 ? gt`Trying again in ${{ seconds }}s` : gt`Trying again`;
+      return now < retryAt;
+    };
+    if (!update()) return;
+    const stop = secondTick.subscribe(() => {
+      if (!update()) stop();
+    });
+    return stop;
+  };
+  return (
+    <span ref={attachText} className="tabular-nums">
+      {gt`Trying again`}
+    </span>
+  );
 }

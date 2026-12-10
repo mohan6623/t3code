@@ -18,6 +18,7 @@ import { T, useGT } from "gt-react";
 
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
+import { StatusDot } from "~/components/ui/status-dot";
 import { Tooltip, TooltipTrigger } from "~/components/ui/tooltip";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { cn } from "~/lib/utils";
@@ -53,9 +54,6 @@ interface Props {
 }
 
 const NOOP = () => {};
-// Fork: each button group sits on one shared background; a hovered button gets its own inside it.
-const BUTTON_GROUP_CLASS =
-  "flex shrink-0 items-center gap-0.5 rounded-lg bg-foreground/5 p-0.5 [&_[data-slot=button]:hover]:bg-foreground/8";
 
 export function PreviewChromeRow({
   url,
@@ -100,10 +98,10 @@ export function PreviewChromeRow({
     <div className="relative">
       <form
         onSubmit={submit}
-        className="flex h-10 min-h-10 shrink-0 items-center gap-1 border-b border-border/60 bg-background px-2 in-data-[preview-panel-mode=inline]:mb-3 in-data-[preview-panel-mode=inline]:h-7 in-data-[preview-panel-mode=inline]:min-h-7 in-data-[preview-panel-mode=inline]:border-b-transparent"
-        data-surface-subheader
+        className="flex min-h-12.5 shrink-0 items-center gap-1.5 px-3 py-2.5"
+        data-preview-chrome
       >
-        <div className={BUTTON_GROUP_CLASS} role="group" aria-label={gt`Navigation`}>
+        <div className="flex items-center gap-0.5" role="group" aria-label={gt`Navigation`}>
           <SharedTooltipTrigger
             render={
               <Button
@@ -161,7 +159,7 @@ export function PreviewChromeRow({
 
         {leadingActions}
 
-        <InputGroup variant="ghost" className="group/address h-7 flex-1">
+        <InputGroup variant="default" className="group/address h-7.5 flex-1">
           <Tooltip>
             <TooltipTrigger
               render={
@@ -194,7 +192,7 @@ export function PreviewChromeRow({
                   aria-label={gt`Search or enter URL`}
                   data-workspace-focus-default
                   spellCheck={false}
-                  disabled={inputDisabled}
+                  readOnly={inputDisabled}
                   data-preview-url-input
                   size="sm"
                 />
@@ -228,80 +226,89 @@ export function PreviewChromeRow({
           ) : null}
         </InputGroup>
 
-        {onPickElement || onCapture || onPictureInPicture || trailingActions ? (
-          <div className={BUTTON_GROUP_CLASS} role="group" aria-label={gt`Page tools`}>
-            {onPickElement ? (
-              <SharedTooltipTrigger
-                render={
-                  <Button
-                    variant={pickActive ? "secondary" : "ghost"}
-                    size="icon-xs"
-                    onClick={onPickElement}
-                    disabled={pickDisabled}
-                    aria-label={pickActive ? gt`Cancel annotation` : gt`Annotate preview`}
-                    aria-pressed={pickActive ? "true" : "false"}
-                    type="button"
-                  />
-                }
-                label={
-                  pickDisabled && pickDisabledReason
-                    ? pickDisabledReason
-                    : pickActive
-                      ? gt`Cancel annotation (Esc)`
-                      : gt`Annotate elements, regions, and drawings`
-                }
-              >
-                <MousePointerClick className={cn(pickActive && "text-primary")} />
-              </SharedTooltipTrigger>
-            ) : null}
-            {onCapture ? (
-              <SharedTooltipTrigger
-                render={
-                  <Button
-                    variant={recording ? "secondary" : "ghost"}
-                    size="icon-xs"
-                    onClick={(event) => onCapture(event.shiftKey)}
-                    aria-label={recording ? gt`Stop recording` : gt`Capture screenshot`}
-                    type="button"
-                    className="relative"
-                    disabled={captureDisabled}
-                  />
-                }
-                label={recording ? gt`Stop recording` : gt`Screenshot · Shift-click to record`}
-              >
-                <Camera className={cn(recording && "text-destructive")} />
-                {recording ? (
-                  <span className="absolute right-0.5 top-0.5 size-1.5 motion-safe:animate-status-pulse rounded-full bg-destructive" />
-                ) : null}
-              </SharedTooltipTrigger>
-            ) : null}
-            {onPictureInPicture ? (
-              <SharedTooltipTrigger
-                render={
-                  <Button
-                    variant={pictureInPicture ? "secondary" : "ghost"}
-                    size="icon-xs"
-                    onPointerEnter={
-                      pictureInPictureDisabled ? undefined : preloadThreadPreviewMiniPlayer
-                    }
-                    onFocus={pictureInPictureDisabled ? undefined : preloadThreadPreviewMiniPlayer}
-                    onClick={onPictureInPicture}
-                    aria-label={
-                      pictureInPicture ? gt`Close floating preview` : gt`Float preview over chat`
-                    }
-                    aria-pressed={pictureInPicture ? "true" : "false"}
-                    type="button"
-                    disabled={pictureInPictureDisabled}
-                  />
-                }
-                label={pictureInPicture ? gt`Close floating preview` : gt`Float preview over chat`}
-              >
-                <PictureInPicture2 className={cn(pictureInPicture && "text-primary")} />
-              </SharedTooltipTrigger>
-            ) : null}
-            {trailingActions}
-          </div>
+        {onPickElement ? (
+          <SharedTooltipTrigger
+            render={
+              <Button
+                variant={pickActive ? "secondary" : "ghost"}
+                size="icon-xs"
+                onClick={onPickElement}
+                disabled={pickDisabled}
+                aria-label={pickActive ? gt`Cancel annotation` : gt`Annotate preview`}
+                aria-pressed={pickActive ? "true" : "false"}
+                type="button"
+              />
+            }
+            label={
+              pickDisabled && pickDisabledReason
+                ? pickDisabledReason
+                : pickActive
+                  ? gt`Cancel annotation (Esc)`
+                  : gt`Annotate elements, regions, and drawings`
+            }
+          >
+            <MousePointerClick className={cn(pickActive && "text-primary")} />
+          </SharedTooltipTrigger>
         ) : null}
+        {onCapture ? (
+          <SharedTooltipTrigger
+            render={
+              <Button
+                variant={recording ? "secondary" : "ghost"}
+                size="icon-xs"
+                onClick={(event) => onCapture(event.shiftKey)}
+                aria-label={recording ? gt`Stop recording` : gt`Capture screenshot`}
+                type="button"
+                className="relative"
+                disabled={captureDisabled}
+              />
+            }
+            label={
+              recording ? (
+                gt`Stop recording`
+              ) : (
+                <span className="flex flex-col gap-0.5">
+                  <span>{gt({ context: "button, captures the page" })`Screenshot`}</span>
+                  <span>
+                    <T>Shift-click to record</T>
+                  </span>
+                </span>
+              )
+            }
+          >
+            <Camera className={cn(recording && "text-destructive")} />
+            {recording ? (
+              <span className="absolute right-0.5 top-0.5 flex">
+                <StatusDot tone="danger" pulse />
+              </span>
+            ) : null}
+          </SharedTooltipTrigger>
+        ) : null}
+        {onPictureInPicture ? (
+          <SharedTooltipTrigger
+            render={
+              <Button
+                variant={pictureInPicture ? "secondary" : "ghost"}
+                size="icon-xs"
+                onPointerEnter={
+                  pictureInPictureDisabled ? undefined : preloadThreadPreviewMiniPlayer
+                }
+                onFocus={pictureInPictureDisabled ? undefined : preloadThreadPreviewMiniPlayer}
+                onClick={onPictureInPicture}
+                aria-label={
+                  pictureInPicture ? gt`Close floating preview` : gt`Float preview over chat`
+                }
+                aria-pressed={pictureInPicture ? "true" : "false"}
+                type="button"
+                disabled={pictureInPictureDisabled}
+              />
+            }
+            label={pictureInPicture ? gt`Close floating preview` : gt`Float preview over chat`}
+          >
+            <PictureInPicture2 className={cn(pictureInPicture && "text-primary")} />
+          </SharedTooltipTrigger>
+        ) : null}
+        {trailingActions}
       </form>
       <div
         aria-hidden

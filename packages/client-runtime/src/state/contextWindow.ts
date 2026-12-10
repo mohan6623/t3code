@@ -161,6 +161,7 @@ function compactionSnapshot(
     durationMs: null,
     compactsAutomatically: true,
     autoCompactThreshold: null,
+    breakdown: null,
     cost: null,
     updatedAt,
   };
@@ -218,6 +219,7 @@ export function deriveLatestContextWindowSnapshot(
       durationMs: null,
       compactsAutomatically: true,
       autoCompactThreshold: liveUsage.autoCompactThreshold ?? null,
+      breakdown: liveUsage.breakdown ?? null,
       cost: null,
       updatedAt: liveUsage.updatedAt,
     };
@@ -250,6 +252,7 @@ export function deriveLatestContextWindowSnapshot(
       compactsAutomatically: providerUsage.compactsAutomatically ?? null,
       cost: providerUsage.cost ?? null,
       autoCompactThreshold: providerUsage.autoCompactThreshold ?? null,
+      breakdown: providerUsage.breakdown ?? null,
       updatedAt: DateTime.formatIso(providerUsageUpdatedAt),
     };
   }

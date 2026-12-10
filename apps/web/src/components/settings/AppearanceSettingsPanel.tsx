@@ -1,3 +1,6 @@
+import { isElectron } from "../../env";
+import { isMacPlatform } from "../../lib/utils";
+import { RestoreDeviceDefaultsButton } from "./SettingsPanels";
 import type { CSSProperties } from "react";
 import { useState } from "react";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
@@ -6,13 +9,11 @@ import {
   DEFAULT_UNIFIED_SETTINGS,
   type ChatWidth,
   type HtmlPreviewWidth,
+  type EffortDisplay,
   type EnvironmentIdentificationMode,
-  type FileExplorerSide,
   MAX_APPEARANCE_CONTRAST,
-  MAX_GLASS_OPACITY,
   MAX_PANEL_ANIMATION_DURATION_MS,
   MIN_APPEARANCE_CONTRAST,
-  MIN_GLASS_OPACITY,
   MIN_PANEL_ANIMATION_DURATION_MS,
 } from "@t3tools/contracts/settings";
 import {
@@ -32,12 +33,14 @@ import {
   SettingsPageContainer,
   SettingsRow,
   SettingsSection,
+  SettingsSearchTarget,
 } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
-import { AdvancedSettings } from "./AdvancedSettings";
+import { AppIconRow } from "./AppIconSettings";
 import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
 import { TypographySection } from "./TypographySettings";
 import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
+import { SurfaceStylePicker } from "./SurfaceStylePreview";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
 
 const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, string> = {
@@ -82,16 +85,15 @@ const CHAT_WIDTH_LABELS: Record<ChatWidth, string | Msg> = {
   full: msg({ context: "chat width" })`Full`,
 };
 
-// Fork: where the file explorer and opened files dock.
-const FILE_EXPLORER_SIDE_LABELS: Record<FileExplorerSide, string | Msg> = {
-  right: msg({ context: "file explorer side" })`Right`,
-  left: msg({ context: "file explorer side" })`Left`,
-};
-
 const HTML_PREVIEW_WIDTH_LABELS: Record<HtmlPreviewWidth, string | Msg> = {
   chat: msg({ context: "HTML preview width" })`Match chat`,
   wide: CHAT_WIDTH_LABELS.wide,
   full: CHAT_WIDTH_LABELS.full,
+};
+
+const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string | Msg> = {
+  label: msg({ context: "show effort as a word" })`Word`,
+  bars: msg({ context: "show effort as bars" })`Bars`,
 };
 
 export function AppearanceSettingsPanel() {
@@ -100,11 +102,12 @@ export function AppearanceSettingsPanel() {
     appearanceMode,
     refreshTheme,
     resolvedTheme,
-    setAppearanceMode,
     setTheme,
     setThemeHalf,
     theme,
     themeHalves,
+    appearanceChoice,
+    setAppearanceChoice,
   } = useTheme();
   const gt = useGT();
   const m = useMessages();
@@ -136,12 +139,6 @@ export function AppearanceSettingsPanel() {
     : environmentStageVariant
       ? gt`Choose how Dev and Nightly environments are identified.`
       : gt`Show Dev or Nightly artwork in the sidebar header.`;
-  const glassOpacityRatio =
-    (settings.glassOpacity - MIN_GLASS_OPACITY) / (MAX_GLASS_OPACITY - MIN_GLASS_OPACITY);
-  const glassOpacitySliderStyle = {
-    "--settings-slider-progress": `${glassOpacityRatio * 100}%`,
-    "--settings-slider-fill-offset": `${0.5 - glassOpacityRatio}rem`,
-  } as CSSProperties;
   const appearanceContrastRatio =
     (settings.appearanceContrast - MIN_APPEARANCE_CONTRAST) /
     (MAX_APPEARANCE_CONTRAST - MIN_APPEARANCE_CONTRAST);
@@ -167,14 +164,36 @@ export function AppearanceSettingsPanel() {
             initialAppearance={resolvedTheme}
             refreshTheme={refreshTheme}
             isImportOpen={isImportThemeOpen}
-            setAppearanceMode={setAppearanceMode}
             setTheme={setTheme}
             setThemeHalf={setThemeHalf}
             theme={theme}
             themeHalves={themeHalves}
+            appearanceChoice={appearanceChoice}
+            setAppearanceChoice={setAppearanceChoice}
+            restoreAction={<RestoreDeviceDefaultsButton />}
             onImportOpenChange={setIsImportThemeOpen}
           />
         </div>
+      </SettingsSection>
+
+      <SettingsSection
+        id="appearance-style"
+        title={gt({ context: "settings section, surface style" })`Style`}
+        variant="plain"
+        hideTitle
+      >
+        <SettingsSearchTarget className="space-y-2.5" id={searchableSetting("surface-style").id}>
+          <div className="flex min-h-7 items-center">
+            <h3 className="text-title text-dim-foreground">
+              {searchableSetting("surface-style").title}
+            </h3>
+          </div>
+          <SurfaceStylePicker
+            value={settings.surfaceStyle}
+            defaultValue={DEFAULT_UNIFIED_SETTINGS.surfaceStyle}
+            onChange={(surfaceStyle) => updateSettings({ surfaceStyle })}
+          />
+        </SettingsSearchTarget>
       </SettingsSection>
 
       <SettingsSection id="appearance-interface" title={gt`Interface`}>
@@ -194,13 +213,7 @@ export function AppearanceSettingsPanel() {
             ) : null
           }
           control={
-            <div className="flex w-full items-center gap-3 sm:w-52">
-              <output
-                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                htmlFor="appearance-contrast"
-              >
-                {settings.appearanceContrast}%
-              </output>
+            <div className="flex w-full items-center gap-2.5 sm:w-52">
               <input
                 aria-label={gt`Contrast`}
                 className="settings-slider min-w-0 flex-1"
@@ -222,55 +235,33 @@ export function AppearanceSettingsPanel() {
                 type="range"
                 value={settings.appearanceContrast}
               />
+              <output
+                className="min-w-12 text-right text-caption tabular-nums text-muted-foreground"
+                htmlFor="appearance-contrast"
+              >
+                {settings.appearanceContrast === DEFAULT_UNIFIED_SETTINGS.appearanceContrast
+                  ? gt({ context: "default contrast level" })`Normal`
+                  : `${settings.appearanceContrast}%`}
+              </output>
             </div>
           }
         />
 
-        <SettingsRow
-          {...searchableSetting("setting-glass-opacity")}
-          description={gt`Higher values make menus, dialogs, and the composer more solid.`}
-          resetAction={
-            settings.glassOpacity !== DEFAULT_UNIFIED_SETTINGS.glassOpacity ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset glass opacity to default`}
-                onClick={() =>
-                  updateSettings({ glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity })
+        {isElectron && isMacPlatform(navigator.platform) ? (
+          <SettingsRow
+            {...searchableSetting("hide-window-controls")}
+            description={gt`They come back when you expand the sidebar.`}
+            control={
+              <Switch
+                checked={settings.hideWindowControlsWhenSidebarCollapsed}
+                onCheckedChange={(checked) =>
+                  updateSettings({ hideWindowControlsWhenSidebarCollapsed: Boolean(checked) })
                 }
+                aria-label={gt`Hide window controls when the sidebar is collapsed`}
               />
-            ) : null
-          }
-          control={
-            <div className="flex w-full items-center gap-3 sm:w-52">
-              <output
-                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                htmlFor="glass-opacity"
-              >
-                {settings.glassOpacity}%
-              </output>
-              <input
-                aria-label={gt`Glass opacity`}
-                className="settings-slider min-w-0 flex-1"
-                id="glass-opacity"
-                max={MAX_GLASS_OPACITY}
-                min={MIN_GLASS_OPACITY}
-                onChange={(event) => {
-                  const glassOpacity = Number(event.currentTarget.value);
-                  if (
-                    Number.isInteger(glassOpacity) &&
-                    glassOpacity >= MIN_GLASS_OPACITY &&
-                    glassOpacity <= MAX_GLASS_OPACITY
-                  ) {
-                    updateSettings({ glassOpacity });
-                  }
-                }}
-                step={5}
-                style={glassOpacitySliderStyle}
-                type="range"
-                value={settings.glassOpacity}
-              />
-            </div>
-          }
-        />
+            }
+          />
+        ) : null}
 
         <SettingsRow
           {...searchableSetting("chat-width")}
@@ -292,7 +283,12 @@ export function AppearanceSettingsPanel() {
                     updateSettings({ chatWidth: value });
                 }}
               >
-                <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Chat width`}>
+                <SelectTrigger
+                  variant="well"
+                  size="compact"
+                  className="w-full min-w-0"
+                  aria-label={gt`Chat width`}
+                >
                   <SelectValue>{m(CHAT_WIDTH_LABELS[settings.chatWidth])}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
@@ -327,7 +323,8 @@ export function AppearanceSettingsPanel() {
                 }}
               >
                 <SelectTrigger
-                  size="sm"
+                  variant="well"
+                  size="compact"
                   className="w-full min-w-0"
                   aria-label={gt`HTML preview width`}
                 >
@@ -347,14 +344,14 @@ export function AppearanceSettingsPanel() {
         <ThreadDetailsItemsRow />
         <SidebarRowLayoutRow />
         <SettingsRow
-          {...searchableSetting("file-explorer-side")}
-          description={gt`Choose which side of the chat shows the file explorer and the files you open. The other panels stay on the right.`}
+          {...searchableSetting("effort-display")}
+          description={gt`Show reasoning effort in the composer as its name, such as High, or as bars.`}
           resetAction={
-            settings.fileExplorerSide !== DEFAULT_UNIFIED_SETTINGS.fileExplorerSide ? (
+            settings.effortDisplay !== DEFAULT_UNIFIED_SETTINGS.effortDisplay ? (
               <SettingResetButton
-                ariaLabel={gt`Reset file explorer side to default`}
+                ariaLabel={gt`Reset effort display to default`}
                 onClick={() =>
-                  updateSettings({ fileExplorerSide: DEFAULT_UNIFIED_SETTINGS.fileExplorerSide })
+                  updateSettings({ effortDisplay: DEFAULT_UNIFIED_SETTINGS.effortDisplay })
                 }
               />
             ) : null
@@ -362,24 +359,23 @@ export function AppearanceSettingsPanel() {
           control={
             <div className="w-full sm:w-40">
               <Select
-                value={settings.fileExplorerSide}
+                value={settings.effortDisplay}
                 onValueChange={(value) => {
-                  if (value === "right" || value === "left")
-                    updateSettings({ fileExplorerSide: value });
+                  if (value === "bars" || value === "label")
+                    updateSettings({ effortDisplay: value });
                 }}
               >
                 <SelectTrigger
-                  size="sm"
+                  variant="well"
+                  size="compact"
                   className="w-full min-w-0"
-                  aria-label={gt`File explorer side`}
+                  aria-label={gt`Effort display`}
                 >
-                  <SelectValue>
-                    {m(FILE_EXPLORER_SIDE_LABELS[settings.fileExplorerSide])}
-                  </SelectValue>
+                  <SelectValue>{m(EFFORT_DISPLAY_LABELS[settings.effortDisplay])}</SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="right">{gt`Right (default)`}</SelectItem>
-                  <SelectItem value="left">{m(FILE_EXPLORER_SIDE_LABELS.left)}</SelectItem>
+                  <SelectItem value="label">{gt`Word (default)`}</SelectItem>
+                  <SelectItem value="bars">{m(EFFORT_DISPLAY_LABELS.bars)}</SelectItem>
                 </SelectPopup>
               </Select>
             </div>
@@ -410,136 +406,105 @@ export function AppearanceSettingsPanel() {
             />
           }
         />
-        <AdvancedSettings
-          targetIds={[
-            searchableSetting("panel-animations").id,
-            searchableSetting("environment-identification").id,
-            // Environment identification's search result lands on this section.
-            "appearance-interface",
-            searchableSetting("composer-context").id,
-          ]}
-        >
-          <SettingsRow
-            {...searchableSetting("panel-animations")}
-            description={gt`Set how fast panels open and close.`}
-            control={
-              <div className="grid w-full grid-cols-[5rem_minmax(0,1fr)] items-center gap-3 sm:w-auto sm:grid-cols-[7rem_13rem] sm:gap-4">
-                <PanelAnimationsPreview durationMs={settings.panelAnimationDurationMs} />
-                <div className="flex w-full items-center gap-3">
-                  <output
-                    className="min-w-16 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
-                    htmlFor="panel-animation-duration"
-                  >
-                    {settings.panelAnimationDurationMs} ms
-                  </output>
-                  <input
-                    aria-label={gt`Panel animation duration`}
-                    className="settings-slider min-w-0 flex-1"
-                    id="panel-animation-duration"
-                    max={MAX_PANEL_ANIMATION_DURATION_MS}
-                    min={MIN_PANEL_ANIMATION_DURATION_MS}
-                    onChange={(event) => {
-                      const panelAnimationDurationMs = Number(event.currentTarget.value);
-                      if (
-                        Number.isInteger(panelAnimationDurationMs) &&
-                        panelAnimationDurationMs >= MIN_PANEL_ANIMATION_DURATION_MS &&
-                        panelAnimationDurationMs <= MAX_PANEL_ANIMATION_DURATION_MS
-                      ) {
-                        updateSettings({ panelAnimationDurationMs });
-                      }
-                    }}
-                    step={25}
-                    style={panelAnimationDurationSliderStyle}
-                    type="range"
-                    value={settings.panelAnimationDurationMs}
-                  />
-                </div>
-              </div>
-            }
-            resetAction={
-              settings.panelAnimationDurationMs !==
-              DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset panel animations to default`}
-                  onClick={() =>
-                    updateSettings({
-                      panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
-                    })
-                  }
-                />
-              ) : null
-            }
-          />
-          <SettingsRow
-            {...searchableSetting("environment-identification")}
-            description={environmentIdentificationDescription}
-            resetAction={
-              settings.environmentIdentificationMode !== DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset environment identification to default`}
-                  onClick={() =>
-                    updateSettings({
-                      environmentIdentificationMode: DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Select
-                value={settings.environmentIdentificationMode}
-                onValueChange={(value) => {
-                  const option = environmentIdentificationOptionList.find(
-                    ([optionValue]) => optionValue === value,
-                  );
-                  if (option) updateSettings({ environmentIdentificationMode: option[0] });
+        <AppIconRow />
+        <SettingsRow
+          {...searchableSetting("environment-identification")}
+          description={environmentIdentificationDescription}
+          resetAction={
+            settings.environmentIdentificationMode !== DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset environment identification to default`}
+                onClick={() => {
+                  updateSettings({
+                    environmentIdentificationMode: DEFAULT_ENVIRONMENT_IDENTIFICATION_MODE,
+                  });
                 }}
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="w-full sm:w-40"
-                  aria-label={gt`Environment identification`}
-                >
-                  <SelectValue>{environmentIdentificationLabel}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  {environmentIdentificationOptionList.map(([value, label]) => (
-                    <SelectItem hideIndicator key={value} value={value}>
-                      {m(label)}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            }
-          />
-          <SettingsRow
-            {...searchableSetting("composer-context")}
-            description={gt`Keep branch and worktree controls below the composer after a thread starts.`}
-            resetAction={
-              settings.persistComposerContextStrip !==
-              DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset composer context to default`}
-                  onClick={() =>
-                    updateSettings({
-                      persistComposerContextStrip:
-                        DEFAULT_UNIFIED_SETTINGS.persistComposerContextStrip,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Switch
-                checked={settings.persistComposerContextStrip}
-                onCheckedChange={(checked) =>
-                  updateSettings({ persistComposerContextStrip: Boolean(checked) })
-                }
-                aria-label={gt`Keep composer context visible in active threads`}
               />
-            }
-          />
-        </AdvancedSettings>
+            ) : null
+          }
+          control={
+            <Select
+              value={settings.environmentIdentificationMode}
+              onValueChange={(value) => {
+                const option = environmentIdentificationOptionList.find(
+                  ([optionValue]) => optionValue === value,
+                );
+                if (option) {
+                  updateSettings({ environmentIdentificationMode: option[0] });
+                }
+              }}
+            >
+              <SelectTrigger
+                size="sm"
+                className="w-full sm:w-40"
+                aria-label={gt`Environment identification`}
+              >
+                <SelectValue>{environmentIdentificationLabel}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {environmentIdentificationOptionList.map(([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {m(label)}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
+      </SettingsSection>
+
+      <SettingsSection id="appearance-motion" title={gt`Motion`}>
+        <SettingsRow
+          {...searchableSetting("panel-animations")}
+          description={gt`Set how fast panels open and close.`}
+          control={
+            <div className="grid w-full grid-cols-1 items-center gap-3 sm:w-auto sm:grid-cols-[7rem_13rem] sm:gap-4">
+              <PanelAnimationsPreview durationMs={settings.panelAnimationDurationMs} />
+              <div className="flex w-full items-center gap-3">
+                <output
+                  className="min-w-16 rounded-control surface-card px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                  htmlFor="panel-animation-duration"
+                >
+                  {settings.panelAnimationDurationMs} ms
+                </output>
+                <input
+                  aria-label={gt`Panel animation duration`}
+                  className="settings-slider min-w-0 flex-1"
+                  id="panel-animation-duration"
+                  max={MAX_PANEL_ANIMATION_DURATION_MS}
+                  min={MIN_PANEL_ANIMATION_DURATION_MS}
+                  onChange={(event) => {
+                    const panelAnimationDurationMs = Number(event.currentTarget.value);
+                    if (
+                      Number.isInteger(panelAnimationDurationMs) &&
+                      panelAnimationDurationMs >= MIN_PANEL_ANIMATION_DURATION_MS &&
+                      panelAnimationDurationMs <= MAX_PANEL_ANIMATION_DURATION_MS
+                    ) {
+                      updateSettings({ panelAnimationDurationMs });
+                    }
+                  }}
+                  step={25}
+                  style={panelAnimationDurationSliderStyle}
+                  type="range"
+                  value={settings.panelAnimationDurationMs}
+                />
+              </div>
+            </div>
+          }
+          resetAction={
+            settings.panelAnimationDurationMs !==
+            DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset panel animations to default`}
+                onClick={() =>
+                  updateSettings({
+                    panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
+                  })
+                }
+              />
+            ) : null
+          }
+        />
       </SettingsSection>
 
       <TypographySection />

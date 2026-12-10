@@ -13,6 +13,9 @@ import {
   ClientSettingsSchema,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
+  DEFAULT_LAYOUT_SETTINGS,
+  DEFAULT_LAYOUT_TEMPLATE,
+  ProjectSettingsOverrides,
   requiredScopesForProjectMutation,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
@@ -23,8 +26,8 @@ import {
 } from "./settings.ts";
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
+const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
 const decodeProviderInstanceEnvironment = Schema.decodeSync(ProviderInstanceEnvironment);
@@ -37,6 +40,7 @@ const decodeStringOnlyEnvironment = Schema.decodeUnknownSync(
 const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
+const decodeProjectSettingsOverrides = Schema.decodeUnknownSync(ProjectSettingsOverrides);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
 describe("storage cleanup settings", () => {
@@ -173,15 +177,16 @@ describe("resolveIdleCompaction", () => {
   });
 });
 
-// Fork: the file explorer side preference.
-describe("ClientSettings file explorer side", () => {
-  it("keeps the explorer on the right unless the user chose left", () => {
-    expect(decodeClientSettings({}).fileExplorerSide).toBe("right");
-    expect(decodeClientSettings({ fileExplorerSide: "left" }).fileExplorerSide).toBe("left");
-    expect(decodeClientSettingsPatch({ fileExplorerSide: "left" })).toEqual({
-      fileExplorerSide: "left",
-    });
-    expect(() => decodeClientSettingsPatch({ fileExplorerSide: "top" })).toThrow();
+describe("ClientSettings surface style", () => {
+  it("falls back to the gradient rim for a saved style that no longer exists", () => {
+    expect(decodeClientSettings({ surfaceStyle: "brutal" }).surfaceStyle).toBe("gradient-rim");
+    expect(decodeClientSettings({ surfaceStyle: "brushed-metal" }).surfaceStyle).toBe(
+      "gradient-rim",
+    );
+  });
+
+  it("rejects unsupported styles in a patch", () => {
+    expect(() => decodeClientSettingsPatch({ surfaceStyle: "brutal" })).toThrow();
   });
 });
 
@@ -332,6 +337,55 @@ describe("server model preferences", () => {
     expect(encodeServerSettings(decodeServerSettings(input))).toMatchObject(input);
     expect(decodeServerSettingsPatch(input)).toEqual(input);
   });
+});
+
+describe("client layout settings", () => {
+  it("preserves absence so old clients can migrate their primary environment's layout", () => {
+    expect(decodeClientSettings({}).layout).toBeUndefined();
+    expect(encodeClientSettings(decodeClientSettings({}))).not.toHaveProperty("layout");
+  });
+
+  it("defaults the remaining fields and round-trips a saved layout", () => {
+    const settings = decodeClientSettings({
+      layout: { terminalPlacement: "new-column" },
+      pinnedProjectKeys: ["project"],
+    });
+    expect(settings).not.toHaveProperty("pinnedProjectKeys");
+    expect(settings.layout).toEqual({
+      ...DEFAULT_LAYOUT_SETTINGS,
+      terminalPlacement: "new-column",
+    });
+    expect(decodeClientSettings(encodeClientSettings(settings))).toEqual(settings);
+    expect(
+      decodeClientSettingsPatch({
+        layout: { template: DEFAULT_LAYOUT_TEMPLATE },
+        pinnedProjectKeys: ["project"],
+      }),
+    ).toEqual({
+      layout: { template: DEFAULT_LAYOUT_TEMPLATE },
+    });
+  });
+
+  it.each([{ terminalPlacement: "new-tab" }, { template: "retired-shape" }])(
+    "strips server layout while retaining unknown project override keys: %j",
+    (layout) => {
+      const input = {
+        layout,
+        projectSettingsOverrides: { project: { layout, defaultAutoPull: true } },
+      };
+      const settings = decodeServerSettings(input);
+      expect(settings).not.toHaveProperty("layout");
+      expect(settings.projectSettingsOverrides).toEqual({
+        project: { layout, defaultAutoPull: true },
+      });
+      expect(decodeServerSettingsPatch(input)).toEqual({
+        projectSettingsOverrides: { project: { layout, defaultAutoPull: true } },
+      });
+      expect(decodeProjectSettingsOverrides({ layout, defaultAutoPull: true })).toEqual({
+        defaultAutoPull: true,
+      });
+    },
+  );
 });
 
 it.each(["chatgpt", "openai"])(

@@ -27,9 +27,14 @@ import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { providerClients } from "../settings/providerDriverMeta";
+import { Badge } from "../ui/badge";
+import { Button, ContentButton, InlineButton } from "../ui/button";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Switch } from "../ui/switch";
+import { Text } from "../ui/text";
 import { ResetCredits, barColor } from "../usage/UsageLimits";
+import { ComposerControl } from "./ComposerControl";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import {
   BADGE_STYLES,
@@ -156,16 +161,14 @@ function WindowRow({
   const reset = resetsIn(window, now);
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className="truncate font-medium text-foreground">
-          {formatUsageWindowLabel(provider, window)}
-        </span>
-        <span className="shrink-0 font-medium text-foreground tabular-nums">
+      <div className="flex items-baseline justify-between gap-2 text-meta">
+        <span className="truncate text-foreground">{formatUsageWindowLabel(provider, window)}</span>
+        <span className="shrink-0 text-foreground tabular-nums">
           {gt`${{ percent: clampPercent(window.usedPercent) }}% used`}
         </span>
       </div>
       <Bar percent={window.usedPercent} color={color} className="h-1.5" />
-      <div className="flex items-baseline justify-between gap-2 text-2xs text-muted-foreground tabular-nums">
+      <div className="flex items-baseline justify-between gap-2 text-caption text-muted-foreground tabular-nums">
         <span>{gt`${{ percent: remainingPercent(window) }}% left`}</span>
         {reset ? <span>{gt`Resets in ${{ duration: reset }}`}</span> : null}
       </div>
@@ -190,32 +193,27 @@ function BankedResets({
   if (!credits || credits.availableCount === 0) return null;
   return (
     <div className="border-t pt-2">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-2 text-start text-xs"
-      >
-        <span className="font-medium text-foreground">
-          <T>Banked resets</T>
-        </span>
-        <span className="rounded-full bg-muted px-1.5 text-muted-foreground tabular-nums">
-          {credits.availableCount}
-        </span>
-        <ChevronDownIcon
-          className={cn("ms-auto size-3.5 text-muted-foreground", open && "rotate-180")}
-        />
-      </button>
-      {open ? (
-        <div className="pt-2">
-          <ResetCredits
-            environmentId={environmentId}
-            input={{ instanceId: provider.instanceId }}
-            credits={credits}
-            now={now}
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <CollapsibleTrigger className="flex w-full items-center gap-2 text-start text-meta">
+          <span className="text-foreground">
+            <T>Banked resets</T>
+          </span>
+          <Badge>{credits.availableCount}</Badge>
+          <ChevronDownIcon
+            className={cn("ms-auto size-3.5 text-muted-foreground", open && "rotate-180")}
           />
-        </div>
-      ) : null}
+        </CollapsibleTrigger>
+        <CollapsiblePanel animate={false}>
+          <div className="pt-2">
+            <ResetCredits
+              environmentId={environmentId}
+              input={{ instanceId: provider.instanceId }}
+              credits={credits}
+              now={now}
+            />
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
     </div>
   );
 }
@@ -247,60 +245,59 @@ function AccountCard({
   const windows = panelWindows(provider, limits);
   const summaryWindows = badgeWindows(relevantWindows(provider, limits));
   return (
-    <div className={cn("rounded-lg border bg-muted/30", inUse && "border-foreground/15")}>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => onOpenChange(!open)}
-        className="flex w-full min-w-0 items-center gap-2 p-2.5 text-start text-xs"
-      >
-        <ProviderIcon provider={provider} />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate font-medium text-foreground">{providerName(provider)}</span>
-            {inUse ? (
-              <span className="shrink-0 rounded-full bg-muted px-1.5 text-2xs text-muted-foreground">
-                <T context="account the thread uses">In use</T>
+    <div className={cn("rounded-item border surface-card", inUse && "border-foreground/15")}>
+      <Collapsible open={open} onOpenChange={onOpenChange}>
+        <CollapsibleTrigger className="flex w-full min-w-0 items-center gap-2 p-2.5 text-start text-meta">
+          <ProviderIcon provider={provider} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate text-foreground">{providerName(provider)}</span>
+              {inUse ? (
+                <Badge>
+                  <T context="account the thread uses">In use</T>
+                </Badge>
+              ) : null}
+            </span>
+            {/* Folded other subscriptions show just their name; the plan line joins once opened. */}
+            {(inUse || open) && provider.auth.label ? (
+              <span className="truncate text-caption text-muted-foreground">
+                {provider.auth.label}
               </span>
             ) : null}
           </span>
-          {/* Folded other subscriptions show just their name; the plan line joins once opened. */}
-          {(inUse || open) && provider.auth.label ? (
-            <span className="truncate text-2xs text-muted-foreground">{provider.auth.label}</span>
-          ) : null}
-        </span>
-        {open ? null : (
-          <UsageSummary
-            style={summaryStyle}
-            windows={summaryWindows}
-            color={color}
-            inUse={inUse}
-            now={now}
-          />
-        )}
-        <ChevronDownIcon
-          className={cn("size-3.5 shrink-0 text-muted-foreground", open && "rotate-180")}
-        />
-      </button>
-      {open ? (
-        <div className="flex flex-col gap-3 border-t px-2.5 pt-2.5 pb-3">
-          {windows.map((window) => (
-            <WindowRow
-              key={window.id}
-              provider={provider}
-              window={window}
+          {open ? null : (
+            <UsageSummary
+              style={summaryStyle}
+              windows={summaryWindows}
               color={color}
+              inUse={inUse}
               now={now}
             />
-          ))}
-          <BankedResets
-            provider={provider}
-            limits={limits}
-            environmentId={environmentId}
-            now={now}
+          )}
+          <ChevronDownIcon
+            className={cn("size-3.5 shrink-0 text-muted-foreground", open && "rotate-180")}
           />
-        </div>
-      ) : null}
+        </CollapsibleTrigger>
+        <CollapsiblePanel animate={false}>
+          <div className="flex flex-col gap-3 border-t px-2.5 pt-2.5 pb-3">
+            {windows.map((window) => (
+              <WindowRow
+                key={window.id}
+                provider={provider}
+                window={window}
+                color={color}
+                now={now}
+              />
+            ))}
+            <BankedResets
+              provider={provider}
+              limits={limits}
+              environmentId={environmentId}
+              now={now}
+            />
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
     </div>
   );
 }
@@ -314,19 +311,22 @@ function ProblemCard({ provider, inUse }: { provider: ServerProvider; inUse: boo
     provider.message ?? (provider.usageLimits ? limitsNotice(provider.usageLimits, m) : null);
   return (
     <div
-      className={cn("rounded-lg border bg-muted/30 p-2.5 text-xs", inUse && "border-foreground/15")}
+      className={cn(
+        "rounded-item border surface-card p-2.5 text-meta",
+        inUse && "border-foreground/15",
+      )}
     >
       <div className="flex min-w-0 items-center gap-2">
         <ProviderIcon provider={provider} />
-        <span className="truncate font-medium text-foreground">{providerName(provider)}</span>
+        <span className="truncate text-foreground">{providerName(provider)}</span>
         {inUse ? (
-          <span className="shrink-0 rounded-full bg-muted px-1.5 text-2xs text-muted-foreground">
+          <Badge>
             <T context="account the thread uses">In use</T>
-          </span>
+          </Badge>
         ) : null}
         <span
           className={cn(
-            "ms-auto flex shrink-0 items-center gap-1 text-2xs",
+            "ms-auto flex shrink-0 items-center gap-1 text-caption",
             problem ? "text-warning" : "text-muted-foreground",
           )}
         >
@@ -334,15 +334,13 @@ function ProblemCard({ provider, inUse }: { provider: ServerProvider; inUse: boo
           {problem ?? gt`No limits`}
         </span>
       </div>
-      {detail ? <p className="mt-1.5 text-2xs text-muted-foreground">{detail}</p> : null}
+      {detail ? <p className="mt-1.5 text-caption text-muted-foreground">{detail}</p> : null}
       {problem === "Signed out" ? (
-        <button
-          type="button"
-          onClick={() => void navigate({ to: "/settings/providers" })}
-          className="mt-1.5 text-2xs font-medium text-foreground underline-offset-2 hover:underline"
-        >
-          <T>Sign in again</T>
-        </button>
+        <p className="mt-1.5 text-caption">
+          <InlineButton onClick={() => void navigate({ to: "/settings/providers" })}>
+            <T>Sign in again</T>
+          </InlineButton>
+        </p>
       ) : null}
     </div>
   );
@@ -427,12 +425,6 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
   // limit, or a single bar for plans with only one of them.
   const rows = badgeWindows(windows);
   const rowResets = rows.map((window) => resetsIn(window, now));
-  const summary = rows
-    .map((window, index) => {
-      const reset = rowResets[index];
-      return `${clampPercent(window.usedPercent)}%${reset ? ` ${reset}` : ""}`;
-    })
-    .join(" · ");
   const checkedAgo = formatDuration(now - Date.parse(limits?.checkedAt ?? provider.checkedAt), m);
 
   const refresh = () => {
@@ -458,12 +450,12 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
     >
       <PopoverTrigger
         render={
-          <button
-            type="button"
+          <ComposerControl
+            size="xs"
             aria-label={gt`${{ provider: providerName(provider) }} usage limits`}
             className={cn(
-              "flex min-w-0 shrink items-center gap-1.5 overflow-hidden rounded-md px-1.5 text-xs text-muted-foreground/80 tabular-nums hover:bg-muted/50 hover:text-foreground",
-              splitRows ? "min-h-6" : "py-0.5",
+              "min-w-0 shrink gap-1.5 overflow-hidden px-1.5 text-muted-foreground/80 tabular-nums",
+              splitRows && "h-6",
             )}
           />
         }
@@ -513,12 +505,12 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
                 <Bar key={window.id} percent={window.usedPercent} color={color} />
               ))}
             </span>
-            {/* The figures fold away when the dock runs short of room (see DOCK_FOLD_ORDER). */}
+            {/* The figures fold away when the strip runs short of room. */}
             <span
               data-strip-fold="figures"
               className={cn(
                 "flex max-w-60 min-w-0 shrink-0 overflow-hidden transition-opacity duration-180 ease-drawer group-data-[fold-figures]/composer-context:max-w-0 group-data-[fold-figures]/composer-context:opacity-0 motion-reduce:transition-none",
-                splitRows && "text-2xs leading-3",
+                splitRows && "text-caption leading-3",
               )}
             >
               {splitRows ? (
@@ -537,13 +529,20 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
                   ) : null}
                 </span>
               ) : (
-                <span className="shrink-0 whitespace-nowrap">{summary}</span>
+                <span className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+                  {rows.map((window, index) => (
+                    <span key={window.id} className="flex items-center gap-1">
+                      <span>{clampPercent(window.usedPercent)}%</span>
+                      {rowResets[index] ? <span>{rowResets[index]}</span> : null}
+                    </span>
+                  ))}
+                </span>
               )}
             </span>
           </>
         )}
         {cacheMinutes !== null ? (
-          // Fork: the timer is the first part of the badge to hide (see DOCK_FOLD_ORDER).
+          // Fork: the timer is the first part of the badge to hide.
           <span
             data-strip-fold="timer"
             className="flex max-w-12 shrink-0 overflow-hidden transition-opacity duration-180 ease-drawer group-data-[fold-timer]/composer-context:max-w-0 group-data-[fold-timer]/composer-context:opacity-0 motion-reduce:transition-none"
@@ -572,81 +571,76 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2 px-0.5 pb-1">
             {pickingStyle ? (
-              <button
-                type="button"
+              <Button
+                size="icon-xs"
+                variant="ghost-muted"
                 aria-label={gt`Back to usage limits`}
                 onClick={() => setPickingStyle(false)}
-                className="-ms-1 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="-ms-1"
               >
                 <ChevronLeftIcon className="size-3.5" />
-              </button>
+              </Button>
             ) : null}
-            <span className="flex-1 text-sm font-semibold text-foreground">
-              {pickingStyle ? gt`Card style` : gt`Usage limits`}
+            <span className="flex-1">
+              <Text variant="label" emphasis>
+                {pickingStyle ? gt`Card style` : gt`Usage limits`}
+              </Text>
             </span>
             {pickingStyle ? null : (
               <>
-                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                <span className="shrink-0 text-meta text-muted-foreground tabular-nums">
                   {gt`${{ duration: checkedAgo }} ago`}
                 </span>
-                <button
-                  type="button"
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
                   aria-label={gt`Choose how folded cards look`}
                   onClick={() => setPickingStyle(true)}
-                  className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
                   <PaletteIcon className="size-3.5" />
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
                   aria-label={gt`Refresh usage limits`}
                   disabled={refreshing}
                   onClick={refresh}
-                  className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
                 >
                   <RefreshIcon size="sm" refreshing={refreshing} />
-                </button>
+                </Button>
               </>
             )}
           </div>
           {pickingStyle ? (
             // Each choice previews this account's own limits, as a folded card would show them.
-            <div
-              role="radiogroup"
-              aria-label={gt`Folded card style`}
-              className="flex flex-col gap-1.5"
-            >
+            <div role="group" aria-label={gt`Folded card style`} className="flex flex-col gap-1.5">
               {USAGE_SUMMARY_STYLES.map((option) => {
                 const selected = option.id === summaryStyle;
                 return (
-                  <button
+                  <ContentButton
                     key={option.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
+                    variant="selection-card"
+                    aria-pressed={selected}
                     onClick={() => setSummaryStyle(option.id)}
-                    className={cn(
-                      "flex min-h-11 w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-start text-xs",
-                      selected
-                        ? "border-foreground/25 bg-muted/60"
-                        : "bg-muted/30 hover:bg-muted/50",
-                    )}
+                    className="w-full"
                   >
-                    <CheckIcon
-                      className={cn(
-                        "size-3.5 shrink-0",
-                        selected ? "text-foreground" : "invisible",
-                      )}
-                    />
-                    <span className="flex-1 font-medium text-foreground">{m(option.label)}</span>
-                    <UsageSummary
-                      style={option.id}
-                      windows={rows}
-                      color={color}
-                      inUse={false}
-                      now={now}
-                    />
-                  </button>
+                    <span className="flex min-h-11 items-center gap-2 px-2.5 py-2 text-meta">
+                      <CheckIcon
+                        className={cn(
+                          "size-3.5 shrink-0",
+                          selected ? "text-foreground" : "invisible",
+                        )}
+                      />
+                      <span className="flex-1 text-foreground">{m(option.label)}</span>
+                      <UsageSummary
+                        style={option.id}
+                        windows={rows}
+                        color={color}
+                        inUse={false}
+                        now={now}
+                      />
+                    </span>
+                  </ContentButton>
                 );
               })}
             </div>
@@ -668,7 +662,7 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
               )}
               {others.length > 0 ? (
                 <>
-                  <span className="px-0.5 pt-1 text-xs font-medium text-muted-foreground">
+                  <span className="px-0.5 pt-1 text-meta text-muted-foreground">
                     <T>Other subscriptions</T>
                   </span>
                   {others.map((other) => {
@@ -688,7 +682,7 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
                   })}
                 </>
               ) : null}
-              <label className="flex cursor-pointer items-center justify-between gap-2 px-0.5 pt-1 text-xs text-muted-foreground">
+              <label className="flex cursor-pointer items-center justify-between gap-2 px-0.5 pt-1 text-meta text-muted-foreground">
                 <T>Show each limit on its own row</T>
                 <Switch size="sm" checked={splitRows} onCheckedChange={setSplitRows} />
               </label>

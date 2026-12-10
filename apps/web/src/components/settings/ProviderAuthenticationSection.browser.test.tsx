@@ -115,7 +115,7 @@ const terminalOutput =
   "Opening browser to sign in…\r\nIf the browser didn't open, visit: " +
   `\u001b]8;;${signInUrl}\u0007${signInUrl}\u001b]8;;\u0007\r\nPaste code here if prompted > `;
 
-async function renderSection(provider: ServerProvider, hasSavedClaudeToken?: boolean) {
+async function renderSection(provider: ServerProvider) {
   const screen = await render(
     <ProviderAuthenticationSection
       environmentId={environmentId}
@@ -123,7 +123,6 @@ async function renderSection(provider: ServerProvider, hasSavedClaudeToken?: boo
       instanceId={instanceId}
       provider={provider}
       readOnly={false}
-      hasSavedClaudeToken={hasSavedClaudeToken}
     />,
   );
   const button = (label: string) =>
@@ -164,66 +163,6 @@ function reset() {
   setup.readClipboard.mockReset().mockResolvedValue("");
   setup.writeClipboard.mockReset().mockResolvedValue(undefined);
 }
-
-describe("Claude account", () => {
-  it("offers a subscription sign-in to a signed-out instance", async () => {
-    reset();
-    await using screen = await renderSection(claudeProvider({ status: "unauthenticated" }));
-    expect(screen.text()).toContain("Signed out.");
-    expect(screen.button("Sign out")).toBeNull();
-    await screen.click("Sign in with Claude subscription");
-    expect(setup.startAuth).toHaveBeenCalledWith({ environmentId, input: { instanceId } });
-  });
-
-  it("offers a subscription sign-in instead of sign-out to a token instance", async () => {
-    reset();
-    await using screen = await renderSection(
-      claudeProvider({ status: "authenticated", type: "oauthToken", label: "Claude token" }),
-    );
-    expect(screen.text()).toContain("Using a token. MCP connectors and usage are off.");
-    expect(screen.button("Sign in with Claude subscription")).not.toBeNull();
-    expect(screen.button("Sign out")).toBeNull();
-    expect(screen.button("Change account")).toBeNull();
-  });
-
-  it("keeps change account and sign out for a subscription login", async () => {
-    reset();
-    await using screen = await renderSection(
-      claudeProvider({ status: "authenticated", type: "max", label: "Claude Max Subscription" }),
-    );
-    expect(screen.text()).toContain("Signed in with your Claude subscription (Max).");
-    expect(screen.button("Change account")).not.toBeNull();
-    expect(screen.button("Sign out")).not.toBeNull();
-  });
-
-  it("says when the sign-in removed the saved token", async () => {
-    reset();
-    const screen = await renderSection(
-      claudeProvider({ status: "authenticated", type: "oauthToken", label: "Claude token" }),
-      true,
-    );
-    await screen.click("Sign in with Claude subscription");
-    expect(screen.text()).not.toContain("Removed the saved token");
-    await screen.rerender(
-      <ProviderAuthenticationSection
-        environmentId={environmentId}
-        environmentLabel="Cursor VM"
-        instanceId={instanceId}
-        provider={claudeProvider({
-          status: "authenticated",
-          type: "max",
-          label: "Claude Max Subscription",
-        })}
-        readOnly={false}
-        hasSavedClaudeToken={false}
-      />,
-    );
-    expect(screen.text()).toContain(
-      "Removed the saved token (CLAUDE_CODE_OAUTH_TOKEN) from this provider.",
-    );
-    await screen.unmount();
-  });
-});
 
 describe("Claude sign-in terminal", () => {
   const waiting = () =>

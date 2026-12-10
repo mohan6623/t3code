@@ -3,19 +3,17 @@ import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { useClosedViewStore } from "./closedViewStore";
-import { reopenClosedView } from "./reopenClosedView";
 import {
-  filesDockOwnerRef,
-  filesDockRef,
   hostRightPanel,
   isPreviewFileSurface,
   migratePersistedRightPanelState,
-  moveFileSurfacesToSide,
   pullRequestSurface,
   pullRequestSurfaceId,
   withPullRequestUrlHost,
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
+  selectThreadPanelOpen,
+  selectThreadPanelVisibility,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "./rightPanelStore";
@@ -27,7 +25,6 @@ beforeEach(() => {
   useClosedViewStore.setState({ entries: [] });
   useRightPanelStore.setState({
     byThreadKey: {},
-    fileSurfaceSide: "right",
     threadPanelVisibilityByThreadKey: {},
     terminalObservationsByThreadKey: {},
     userActionRevisionByThreadKey: {},
@@ -287,6 +284,59 @@ describe("rightPanelStore", () => {
     expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe("diff");
   });
 
+  it("opens subagents proactively once per key, preserves dismissal across reload, and allows proactive diff after settle", async () => {
+    const store = useRightPanelStore.getState();
+    const activePanel = () =>
+      selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA);
+    const rev = () => store.getUserActionRevision(refA);
+    const initialRevision = rev();
+
+    expect(store.openProactive(refA, { kind: "subagents", key: "c1" }, initialRevision)).toBe(true);
+    expect(activePanel()).toBe("subagents");
+    expect(store.openProactive(refA, completedDiff, initialRevision)).toBe(true);
+    expect(activePanel()).toBe("diff");
+    store.open(refA, "subagents");
+    expect(
+      store.openProactive(refA, { kind: "diff", turnId: RunId.make("turn-2") }, initialRevision),
+    ).toBe(false);
+    expect(activePanel()).toBe("subagents");
+
+    store.closeSurface(refA, "diff");
+    store.closeSurface(refA, "subagents");
+    await reloadRightPanelStore();
+    expect(store.openProactive(refA, { kind: "subagents", key: "c1" }, rev())).toBe(false);
+    expect(activePanel()).toBeNull();
+    expect(store.openProactive(refA, { kind: "subagents", key: "c1,c2" }, rev())).toBe(true);
+    expect(activePanel()).toBe("subagents");
+
+    store.close(refA);
+    expect(store.openProactive(refA, { kind: "subagents", key: "c1,c2" }, rev())).toBe(false);
+    expect(store.openProactive(refA, { kind: "subagents", key: "c1,c2,c3" }, rev())).toBe(true);
+    expect(activePanel()).toBe("subagents");
+
+    store.closeSurface(refA, "subagents");
+    expect(store.openProactive(refA, { kind: "subagents", key: "c1,c2" }, rev())).toBe(false);
+    expect(activePanel()).toBeNull();
+  });
+
+  it("closes an open thread details popover when opening a thread tab while the panel is open", () => {
+    const store = useRightPanelStore.getState();
+    const popoverOpen = () =>
+      selectThreadPanelOpen(
+        useRightPanelStore.getState().threadPanelVisibilityByThreadKey,
+        refA,
+        "popover",
+      );
+    store.open(refA, "subagents");
+    store.setThreadPanelOpen(refA, "popover", true);
+    expect(popoverOpen()).toBe(true);
+    store.openThread(refA, ThreadId.make("child-1"));
+    expect(popoverOpen()).toBe(false);
+    expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)?.id).toBe(
+      "thread:child-1",
+    );
+  });
+
   it("keeps saved linked threads it can show and drops surfaces it cannot", () => {
     const linked = {
       id: "linked-thread:stale-id",
@@ -414,6 +464,30 @@ describe("rightPanelStore", () => {
         { id: "thread:side", kind: "thread", threadId: "side" },
         { id: "thread:sub", kind: "thread", threadId: "sub" },
       ],
+    });
+  });
+
+  it("opens fresh inline details while leaving the popover closed", () => {
+    expect(selectThreadPanelVisibility({}, refA)).toEqual({
+      inlineOpen: true,
+      popoverOpen: false,
+    });
+  });
+
+  it("keeps both explicit inline choices across reloads", async () => {
+    const store = useRightPanelStore.getState();
+    store.toggleThreadPanel(refA, "inline");
+    store.setThreadPanelOpen(refB, "inline", false);
+    store.toggleThreadPanel(refB, "inline");
+    await reloadRightPanelStore();
+    const visibility = useRightPanelStore.getState().threadPanelVisibilityByThreadKey;
+    expect(selectThreadPanelVisibility(visibility, refA)).toEqual({
+      inlineOpen: false,
+      popoverOpen: false,
+    });
+    expect(selectThreadPanelVisibility(visibility, refB)).toEqual({
+      inlineOpen: true,
+      popoverOpen: false,
     });
   });
 
@@ -896,136 +970,5 @@ describe("rightPanelStore", () => {
       "diff",
       "file:src/next.ts",
     ]);
-  });
-});
-
-// Fork: the "File explorer side" setting docks the explorer and opened files left of the chat.
-describe("files dock", () => {
-  const ids = (ref: typeof refA) =>
-    selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref).surfaces.map(
-      (surface) => surface.id,
-    );
-  const dockA = filesDockRef(refA);
-
-  it("derives a stable dock ref that maps back to its thread", () => {
-    expect(filesDockRef(dockA)).toEqual(dockA);
-    expect(filesDockOwnerRef(dockA)).toEqual(refA);
-    expect(filesDockOwnerRef(refA)).toEqual(refA);
-  });
-
-  it("keeps every file open in the right panel by default", () => {
-    const store = useRightPanelStore.getState();
-    store.openFile(refA, "src/app.ts");
-    store.open(refA, "files");
-    store.openAttachment(refA, {
-      type: "file",
-      id: "attachment-1",
-      name: "notes.txt",
-      mimeType: "text/plain",
-      sizeBytes: 4,
-    } as never);
-    // An attachment replaces the standalone explorer, as before.
-    expect(ids(refA)).toEqual(["file:src/app.ts", "attachment:attachment-1"]);
-    expect(useRightPanelStore.getState().byThreadKey).not.toHaveProperty(
-      "env-1:thread-A#files-dock",
-    );
-  });
-
-  it("opens files, the explorer and folder moves in the dock on the left, other panels stay right", () => {
-    const store = useRightPanelStore.getState();
-    store.setFileSurfaceSide("left");
-    store.open(refA, "diff");
-    store.openFile(refA, "src/app.ts", 12);
-    store.open(refA, "files");
-    store.navigateFolder(refA, "files", "src", "src");
-    expect(ids(refA)).toEqual(["diff"]);
-    expect(ids(dockA)).toEqual(["file:src/app.ts", "file:src"]);
-    const dock = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, dockA);
-    expect(dock.isOpen).toBe(true);
-    expect(dock.activeSurfaceId).toBe("file:src");
-    store.toggle(refA, "files");
-    expect(ids(dockA)).toContain("files");
-  });
-
-  it("moves open file tabs to the chosen side and keeps a showing file showing", () => {
-    const store = useRightPanelStore.getState();
-    store.open(refA, "diff");
-    store.openFile(refA, "README.md");
-    store.openFile(refA, "src/app.ts");
-    store.openFile(refB, "docs/b.md");
-    store.activateSurface(refB, "file:docs/b.md");
-
-    store.setFileSurfaceSide("left");
-    let byThreadKey = useRightPanelStore.getState().byThreadKey;
-    expect(ids(refA)).toEqual(["diff"]);
-    expect(selectThreadRightPanelState(byThreadKey, refA)).toMatchObject({
-      isOpen: true,
-      activeSurfaceId: "diff",
-    });
-    expect(selectThreadRightPanelState(byThreadKey, dockA)).toMatchObject({
-      isOpen: true,
-      activeSurfaceId: "file:src/app.ts",
-    });
-    expect(ids(dockA)).toEqual(["file:README.md", "file:src/app.ts"]);
-    // Thread B had only a file: its right panel empties and closes.
-    expect(byThreadKey).not.toHaveProperty("env-1:thread-B");
-    expect(ids(filesDockRef(refB))).toEqual(["file:docs/b.md"]);
-
-    store.setFileSurfaceSide("right");
-    byThreadKey = useRightPanelStore.getState().byThreadKey;
-    expect(ids(refA)).toEqual(["diff", "file:README.md", "file:src/app.ts"]);
-    expect(selectThreadRightPanelState(byThreadKey, refA).activeSurfaceId).toBe("file:src/app.ts");
-    expect(Object.keys(byThreadKey).some((key) => key.endsWith("#files-dock"))).toBe(false);
-  });
-
-  it("leaves a hidden file tab closed when it moves", () => {
-    const moved = moveFileSurfacesToSide(
-      {
-        "env-1:thread-A": {
-          isOpen: true,
-          activeSurfaceId: "diff",
-          surfaces: [
-            { id: "diff", kind: "diff" },
-            {
-              id: "file:a.ts",
-              kind: "file",
-              relativePath: "a.ts",
-              revealLine: null,
-              revealRequestId: 1,
-            },
-          ],
-        },
-      },
-      "left",
-    );
-    expect(moved["env-1:thread-A#files-dock"]).toMatchObject({
-      isOpen: false,
-      activeSurfaceId: "file:a.ts",
-    });
-    expect(moved["env-1:thread-A"]?.surfaces.map((surface) => surface.id)).toEqual(["diff"]);
-  });
-
-  it("reopens a tab closed in the dock through its thread", async () => {
-    const store = useRightPanelStore.getState();
-    store.setFileSurfaceSide("left");
-    store.openFile(refA, "src/app.ts");
-    store.closeSurface(dockA, "file:src/app.ts");
-    const entry = useClosedViewStore.getState().entries[0]!;
-    expect(entry.kind === "panel-tab" && entry.threadRef).toEqual(refA);
-    await reopenClosedView(entry, {
-      workspaceAvailable: true,
-      openPreview: () => {
-        throw new Error("A file tab must not create a browser session");
-      },
-    });
-    expect(ids(dockA)).toEqual(["file:src/app.ts"]);
-  });
-
-  it("drops the dock with its thread", () => {
-    const store = useRightPanelStore.getState();
-    store.setFileSurfaceSide("left");
-    store.openFile(refA, "src/app.ts");
-    store.removeThread(refA);
-    expect(useRightPanelStore.getState().byThreadKey).toEqual({});
   });
 });

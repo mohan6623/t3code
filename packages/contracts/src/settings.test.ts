@@ -9,11 +9,13 @@ import {
   ProviderInstanceId,
 } from "./providerInstance.ts";
 import {
+  AntigravitySettings,
   ClientSettingsPatch,
   ClientSettingsSchema,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
   requiredScopesForProjectMutation,
+  resolveAntigravityAutoCompactWindow,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
@@ -38,6 +40,7 @@ const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
+const decodeAntigravitySettings = Schema.decodeSync(AntigravitySettings);
 
 describe("storage cleanup settings", () => {
   it("keeps cleanup disabled for existing installations", () => {
@@ -331,6 +334,52 @@ describe("server model preferences", () => {
     const input = { favorites: [], providerModelPreferences: {} };
     expect(encodeServerSettings(decodeServerSettings(input))).toMatchObject(input);
     expect(decodeServerSettingsPatch(input)).toEqual(input);
+  });
+});
+
+describe("resolveAntigravityAutoCompactWindow", () => {
+  const antigravityId = ProviderInstanceId.make("antigravity");
+
+  it("defaults to 400,000, respects custom values, and disables when cleared", () => {
+    expect(decodeAntigravitySettings({}).autoCompactWindow).toBe("400000");
+    expect(
+      resolveAntigravityAutoCompactWindow(
+        {
+          providerInstances: {
+            [antigravityId]: { driver: ProviderDriverKind.make("antigravity"), enabled: true },
+          },
+        },
+        antigravityId,
+      ),
+    ).toBe(400_000);
+    expect(
+      resolveAntigravityAutoCompactWindow(
+        {
+          providerInstances: {
+            [antigravityId]: {
+              driver: ProviderDriverKind.make("antigravity"),
+              enabled: true,
+              config: { autoCompactWindow: "550000" },
+            },
+          },
+        },
+        antigravityId,
+      ),
+    ).toBe(550_000);
+    expect(
+      resolveAntigravityAutoCompactWindow(
+        {
+          providerInstances: {
+            [antigravityId]: {
+              driver: ProviderDriverKind.make("antigravity"),
+              enabled: true,
+              config: { autoCompactWindow: "" },
+            },
+          },
+        },
+        antigravityId,
+      ),
+    ).toBeNull();
   });
 });
 

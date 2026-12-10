@@ -69,6 +69,27 @@ describe("ProviderSettingsForm helpers", () => {
       nextProviderConfigWithFieldValue({ launchArgs: "--x" }, autoCompactWindow!, "300000"),
     ).toEqual({ launchArgs: "--x", autoCompactWindow: "300000" });
   });
+
+  it("exposes Antigravity autoCompactWindow defaulting to 400000 and persisting empty clears", () => {
+    const antigravity = providerClients.get(ProviderDriverKind.make("antigravity"));
+    expect(antigravity).toBeDefined();
+    const autoCompactWindow = deriveProviderSettingsFields(antigravity!).find(
+      (field) => field.key === "autoCompactWindow",
+    );
+    expect(autoCompactWindow).toBeDefined();
+    expect(autoCompactWindow?.defaultStringValue).toBe("400000");
+    expect(autoCompactWindow?.clearWhenEmpty).toBe("persist");
+
+    for (const invalid of ["400k", "50000"]) {
+      expect(nextProviderConfigWithFieldValue({}, autoCompactWindow!, invalid)).toBeUndefined();
+    }
+    expect(nextProviderConfigWithFieldValue({}, autoCompactWindow!, "500000")).toEqual({
+      autoCompactWindow: "500000",
+    });
+    expect(
+      nextProviderConfigWithFieldValue({ autoCompactWindow: "400000" }, autoCompactWindow!, ""),
+    ).toEqual({ autoCompactWindow: "" });
+  });
 });
 
 describe("reconcileRowsDraft", () => {

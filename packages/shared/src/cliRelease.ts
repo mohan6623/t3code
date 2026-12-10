@@ -6,7 +6,8 @@ import { compareSemverVersions } from "./semver.ts";
 // Fork: upstream is "pingdotgg/t3code". Fork builds carry their own version
 // numbers, which upstream has no release for, so the archives come from the
 // fork's releases (attached by .github/workflows/fork-desktop.yml).
-const CLI_RELEASE_REPOSITORY = "mohan6623/t3code";
+// Fork: the redesign channel publishes to its own releases repo.
+const CLI_RELEASE_REPOSITORY = "mohan6623/t3code-redesign";
 export const CLI_RELEASES_PAGE_URL = `https://github.com/${CLI_RELEASE_REPOSITORY}/releases`;
 export const CLI_RELEASE_CHECKSUMS_FILE = "SHA256SUMS";
 export const CLI_RELEASE_BASE_URL_ENV = "T3CODE_RELEASE_BASE_URL";

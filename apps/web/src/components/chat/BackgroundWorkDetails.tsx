@@ -5,6 +5,7 @@ import {
   type ScopedThreadRef,
   type ThreadId,
 } from "@t3tools/contracts";
+import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { PendingBackgroundWorkItem } from "@t3tools/client-runtime/state/thread-execution";
@@ -144,7 +145,11 @@ export function BackgroundWorkDetails(props: {
   readonly items: ReadonlyArray<PendingBackgroundWorkItem>;
   readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
   readonly turnItems: ThreadStructure["turnItems"];
-  readonly onOpenThread: (threadId: ThreadId) => void;
+  readonly onOpenThread: (
+    threadId: ThreadId,
+    environmentId?: EnvironmentId,
+    intent?: SideThreadOpenIntent,
+  ) => void;
 }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
@@ -186,9 +191,9 @@ export function BackgroundWorkDetails(props: {
             item={selected}
             items={props.items}
             onBack={onlyItem ? undefined : () => setSelectedTaskId(null)}
-            onOpenThread={(threadId) => {
+            onOpenThread={(threadId, environmentId, intent) => {
               close();
-              props.onOpenThread(threadId);
+              props.onOpenThread(threadId, environmentId, intent);
             }}
             parentRef={scopeThreadRef(props.environmentId, props.threadId)}
             remoteChild={remoteChild}
@@ -267,13 +272,18 @@ function BackgroundWorkItemDetails(props: {
   readonly item: PendingBackgroundWorkItem;
   readonly items: ReadonlyArray<PendingBackgroundWorkItem>;
   readonly onBack: (() => void) | undefined;
-  readonly onOpenThread: (threadId: ThreadId) => void;
+  readonly onOpenThread: (
+    threadId: ThreadId,
+    environmentId?: EnvironmentId,
+    intent?: SideThreadOpenIntent,
+  ) => void;
   readonly parentRef: ScopedThreadRef;
   readonly remoteChild: OrchestrationV2RemoteTaskChild | undefined;
   readonly onRemoteOpened: () => void;
 }) {
   const { item } = props;
   const gt = useGT();
+  const trigger = useSideThreadTrigger();
   const m = useMessages();
   const streamsOutput = useCommandOutputStreaming(props.environmentId);
   const Icon = KIND_ICON[item.kind];
@@ -369,7 +379,11 @@ function BackgroundWorkItemDetails(props: {
         </div>
       ) : null}
       {childThreadId !== undefined ? (
-        <Button size="xs" variant="outline" onClick={() => props.onOpenThread(childThreadId)}>
+        <Button
+          size="xs"
+          variant="outline"
+          {...trigger((intent) => props.onOpenThread(childThreadId, undefined, intent))}
+        >
           <T>Open subagent</T>
         </Button>
       ) : props.remoteChild ? (

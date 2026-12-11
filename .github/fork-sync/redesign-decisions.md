@@ -69,6 +69,18 @@ Fork-only code is marked with a `Fork:` comment. Keep upstream's UI labels.
   builds publish to that repository, so SSH hosts and self-updates download their CLI from there.
   Never take custom/usage-badge's value here.
 
+## Both apps share one T3 home
+
+The redesign app installs beside the main app and opens the same data, one app at a time,
+so either app must continue where the other left off.
+
+- Keep `keepUnknownSettings` in the server settings writer (`apps/server/src/serverSettings.ts`)
+  and the desktop client settings writer (`apps/desktop/src/settings/DesktopClientSettings.ts`).
+  Without it, a save deletes the settings only the other app knows.
+- Never add a database migration that custom/usage-badge does not have. The sync only takes the
+  upstream redesign stack once custom/usage-badge has the upstream code it sits on; if maria's
+  stack itself adds a migration, stop and say so instead of merging it.
+
 ## Build rules the merge must pass
 
 - The redesign's lint rules (`t3code/no-raw-type-classes`, `no-raw-surface`, `no-styled-raw-controls`,

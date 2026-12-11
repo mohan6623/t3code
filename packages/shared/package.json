@@ -176,6 +176,10 @@
       "types": "./src/KeyedLock.ts",
       "import": "./src/KeyedLock.ts"
     },
+    "./keepUnknownSettings": {
+      "types": "./src/keepUnknownSettings.ts",
+      "import": "./src/keepUnknownSettings.ts"
+    },
     "./schemaJson": {
       "types": "./src/schemaJson.ts",
       "import": "./src/schemaJson.ts"

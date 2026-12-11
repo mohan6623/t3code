@@ -55,6 +55,7 @@ import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import * as ServerConfig from "./config.ts";
 import { type DeepPartial, deepMerge } from "@t3tools/shared/Struct";
+import { keepUnknownSettings } from "@t3tools/shared/keepUnknownSettings";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
 import {
   applyServerSettingsPatch,
@@ -98,7 +99,17 @@ const encodeServerSettingsJson = Schema.encodeUnknownEffect(
     Schema.Struct({ ...ServerSettings.fields, layout: ForwardCompatibleOptional(LayoutSettings) }),
   ),
 );
+const SettingsFileJson = fromJsonStringPretty(Schema.Record(Schema.String, Schema.Unknown));
+const decodeSettingsFileJson = Schema.decodeEffect(SettingsFileJson);
+const encodeSettingsFileJson = Schema.encodeEffect(SettingsFileJson);
 const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
+// Fork: legacy keys count as known, so a save still drops them after their one-time migration.
+const KNOWN_SERVER_SETTINGS_FILE_KEYS: ReadonlySet<string> = new Set([
+  ...Object.keys(ServerSettings.fields),
+  "providers",
+  "bitbucket",
+  "github",
+]);
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -1014,20 +1025,26 @@ const make = Effect.gen(function* () {
       // Preserve the read-only layout on disk so each client can migrate independently.
       const legacyLayout = yield* Ref.get(legacyLayoutRef);
       const stripped = stripDefaultServerSettings(settings, managed.defaults) ?? {};
+      const stored = yield* readStoredSettings;
       const sparseSettings =
         managed.keepStored === undefined
           ? stripped
-          : managed.keepStored(stripped, settings, yield* readStoredSettings, (key) =>
-              ATOMIC_SETTINGS_KEYS.has(key),
-            );
+          : managed.keepStored(stripped, settings, stored, (key) => ATOMIC_SETTINGS_KEYS.has(key));
       const sparseSettingsJson = yield* encodeServerSettingsJson({
         ...(typeof sparseSettings === "object" && sparseSettings !== null ? sparseSettings : {}),
         ...(legacyLayout === undefined ? {} : { layout: legacyLayout }),
       });
+      const savedSettingsJson = yield* encodeSettingsFileJson(
+        keepUnknownSettings(
+          yield* decodeSettingsFileJson(sparseSettingsJson),
+          stored,
+          KNOWN_SERVER_SETTINGS_FILE_KEYS,
+        ),
+      );
 
       return yield* writeFileStringAtomically({
         filePath: settingsPath,
-        contents: `${sparseSettingsJson}\n`,
+        contents: `${savedSettingsJson}\n`,
       }).pipe(
         Effect.provideService(FileSystem.FileSystem, fs),
         Effect.provideService(Path.Path, pathService),

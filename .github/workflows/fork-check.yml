@@ -21,7 +21,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      NODE_OPTIONS: --max-old-space-size=12000
       KNIP_DISABLE_RAW_TRANSFER: "1"
     steps:
       - uses: actions/checkout@v6
@@ -45,8 +44,9 @@ jobs:
             exit 1
           fi
 
+      # The typechecker is memory hungry; several at once get killed without a message.
       - name: Typecheck
-        run: vpr typecheck
+        run: vp run -r --concurrency-limit 1 typecheck || { vp run --last-details; exit 1; }
 
       # The fork carries lint debt in files the pre-commit hook never saw whole,
       # so only the files this branch changes are linted, as the hook does.

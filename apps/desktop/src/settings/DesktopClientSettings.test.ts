@@ -160,6 +160,28 @@ describe("DesktopClientSettings", () => {
       ),
   );
 
+  it.effect("keeps settings another build wrote when it saves", () =>
+    withClientSettings(
+      Effect.gen(function* () {
+        const environment = yield* DesktopEnvironment.DesktopEnvironment;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const settings = yield* DesktopClientSettings.DesktopClientSettings;
+        yield* fileSystem.makeDirectory(environment.stateDir, { recursive: true });
+        yield* fileSystem.writeFileString(
+          environment.clientSettingsPath,
+          `{ "timestampFormat": "12-hour", "surfaceStyle": "glass" }\n`,
+        );
+
+        yield* settings.set(clientSettings);
+
+        const saved = JSON.parse(yield* fileSystem.readFileString(environment.clientSettingsPath));
+        assert.equal(saved.surfaceStyle, "glass");
+        assert.equal(saved.timestampFormat, clientSettings.timestampFormat);
+        assert.deepEqual(yield* settings.get, Option.some(clientSettings));
+      }),
+    ),
+  );
+
   it.effect("loads legacy wrapped client settings documents", () =>
     withClientSettings(
       Effect.gen(function* () {

@@ -205,7 +205,7 @@ jobs:
             echo "::error::Conflict markers remain."
             exit 1
           fi
-          vpr typecheck
+          vp run -r --concurrency-limit 1 typecheck || { vp run --last-details; exit 1; }
 
       - name: Push
         if: steps.sources.outputs.list != ''

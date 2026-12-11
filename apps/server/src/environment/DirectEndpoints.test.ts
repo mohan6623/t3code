@@ -30,7 +30,7 @@ vi.mock("node:os", async (importOriginal) => {
 import * as ServerConfig from "../config.ts";
 import * as DirectEndpoints from "./DirectEndpoints.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
-import { resolveBoundEndpoints } from "./DirectEndpoints.ts";
+import { parseExtraEndpoints, resolveBoundEndpoints } from "./DirectEndpoints.ts";
 
 const INTERFACES: ReturnType<typeof NodeOS.networkInterfaces> = {
   lo0: [
@@ -405,5 +405,57 @@ describe("DirectEndpoints Tailscale Serve", () => {
         yield* Deferred.succeed(finishOlderResolveBridge, undefined);
         expect(yield* Fiber.join(olderResolve)).toEqual(expectedThird);
       }),
+  );
+
+  it("parses HTTPS extra endpoints, skips HTTP/loopback, and preserves tailnet vs public", () => {
+    expect(
+      parseExtraEndpoints(`
+        # Cloudflare named tunnel + external Tailscale Serve
+        https://cursor-vm-2.tail231355.ts.net/foo?bar=1
+        https://cursor-vm-2-t3.mohanaprasath.dev, https://cursor-vm-2-t3.mohanaprasath.dev/
+        http://cursor-vm-2-t3.mohanaprasath.dev
+        https://localhost:3773
+        https://127.0.0.1:3773
+        not-a-url
+      `),
+    ).toEqual([
+      { kind: "tailnet", httpBaseUrl: "https://cursor-vm-2.tail231355.ts.net/" },
+      { kind: "lan", httpBaseUrl: "https://cursor-vm-2-t3.mohanaprasath.dev/" },
+    ]);
+  });
+
+  effectIt.effect(
+    "merges HTTPS backup routes from baseDir/extra-endpoints.txt without duplicating Serve",
+    () =>
+      Effect.gen(function* () {
+        const config = yield* ServerConfig.ServerConfig;
+        const fs = yield* FileSystem.FileSystem;
+        yield* fs.writeFileString(
+          `${config.baseDir}/extra-endpoints.txt`,
+          ["https://bb-1.tail1234.ts.net/", "https://bb-1-t3.mohanaprasath.dev"].join("\n"),
+        );
+        const service = yield* DirectEndpoints.DirectEndpoints;
+        expect(yield* service.resolve()).toEqual([
+          { kind: "tailnet", httpBaseUrl: "https://bb-1.tail1234.ts.net/" },
+          { kind: "lan", httpBaseUrl: "https://bb-1-t3.mohanaprasath.dev/" },
+        ]);
+      }).pipe(
+        Effect.provide(
+          DirectEndpoints.layer.pipe(
+            Layer.provideMerge(layerServeConfig("127.0.0.1")),
+            Layer.provideMerge(NodeFileSystem.layer),
+            Layer.provide(
+              Layer.mergeAll(
+                Layer.succeed(HostProcess.Platform, "linux"),
+                layerTailscaleUp,
+                Layer.succeed(
+                  HttpClient.HttpClient,
+                  HttpClient.make((request) => Effect.succeed(serveProbeResponse(request, 200))),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
   );
 });

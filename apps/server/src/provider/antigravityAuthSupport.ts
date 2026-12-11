@@ -202,6 +202,7 @@ function antigravityEnvironment(
   profile: AntigravityProfile,
   baseEnv: NodeJS.ProcessEnv,
   auth: AntigravityAuthConfig,
+  autoCompactWindow?: string,
 ) {
   const environment: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(baseEnv)) {
@@ -218,6 +219,9 @@ function antigravityEnvironment(
   return {
     ...environment,
     ...credential,
+    ...(autoCompactWindow && autoCompactWindow.trim().length > 0
+      ? { AGY_CLI_AUTO_COMPACT_OVERRIDE: autoCompactWindow.trim() }
+      : {}),
     ...(profile.caBundlePath !== undefined &&
     baseEnv.SSL_CERT_FILE === undefined &&
     baseEnv.SSL_CERT_DIR === undefined
@@ -583,6 +587,7 @@ export function buildAntigravityAcpSpawnInput(input: {
   readonly baseEnv?: NodeJS.ProcessEnv;
   readonly auth?: AntigravityAuthConfig;
   readonly logFile?: string | undefined;
+  readonly autoCompactWindow?: string | undefined;
 }): AcpSessionRuntime.AcpSpawnInput {
   return {
     command: input.installation.executablePath,
@@ -600,6 +605,7 @@ export function buildAntigravityAcpSpawnInput(input: {
       input.profile,
       input.baseEnv ?? process.env,
       input.auth ?? ANTIGRAVITY_PERSONAL_AUTH,
+      input.autoCompactWindow,
     ),
     extendEnv: false,
   };

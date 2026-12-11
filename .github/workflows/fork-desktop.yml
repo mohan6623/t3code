@@ -24,6 +24,11 @@ on:
       - custom/usage-badge
       # The redesign channel: same build, published to its own release repository.
       - custom/redesign
+    # Fork CI files alone ship no app change, so they build nothing.
+    paths-ignore:
+      - ".github/fork-sync/**"
+      - ".github/workflows/fork-check.yml"
+      - ".github/workflows/fork-redesign-sync.yml"
   # Runs from another branch build without publishing.
   workflow_dispatch:
 

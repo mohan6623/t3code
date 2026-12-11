@@ -101,6 +101,40 @@ export function resolveBoundEndpoints(input: {
     }));
 }
 
+const EXTRA_ENDPOINTS_FILE = "extra-endpoints.txt";
+
+/**
+ * Parse operator-configured HTTPS backup routes (e.g. Cloudflare Named Tunnels
+ * or externally managed Tailscale Serve URLs) so clients learn them on connect.
+ * Only HTTPS origins outside loopback are accepted so credentials stay encrypted.
+ */
+export function parseExtraEndpoints(raw: string): ReadonlyArray<ServerDirectEndpoint> {
+  const seen = new Set<string>();
+  const endpoints: Array<ServerDirectEndpoint> = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const body = line.split("#", 1)[0] ?? "";
+    for (const token of body.split(/[\s,]+/)) {
+      const trimmed = token.trim();
+      if (trimmed.length === 0) continue;
+      let url: URL;
+      try {
+        url = new URL(trimmed);
+      } catch {
+        continue;
+      }
+      if (url.protocol !== "https:" || isLoopbackHost(url.hostname)) continue;
+      const httpBaseUrl = `${url.origin}/`;
+      if (seen.has(httpBaseUrl)) continue;
+      seen.add(httpBaseUrl);
+      endpoints.push({
+        kind: isTailnetHost(url.hostname) ? "tailnet" : "lan",
+        httpBaseUrl,
+      });
+    }
+  }
+  return endpoints;
+}
+
 const SYSFS_NET = "/sys/class/net";
 
 /**
@@ -176,6 +210,9 @@ export const make = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const httpClient = yield* HttpClient.HttpClient;
   const platform = yield* HostProcess.Platform;
+  const hostEnvironment = Option.getOrUndefined(
+    yield* Effect.serviceOption(HostProcess.Environment),
+  );
   const fileSystem = yield* FileSystem.FileSystem;
   const environmentId = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
   // Only the service default listens on every interface without being asked,
@@ -216,9 +253,26 @@ export const make = Effect.gen(function* () {
       latestBoundCapture !== null && captureSeq < latestBoundCapture.seq
         ? latestBoundCapture.endpoints
         : (latestBoundCapture = { seq: captureSeq, endpoints: bound }).endpoints;
-    return Option.isSome(servedUrl)
-      ? [...endpoints, { kind: "tailnet" as const, httpBaseUrl: servedUrl.value }]
-      : endpoints;
+    const extraRaw = yield* fileSystem
+      .readFileString(`${config.baseDir}/${EXTRA_ENDPOINTS_FILE}`)
+      .pipe(Effect.orElseSucceed(() => ""));
+    const extraEndpoints = parseExtraEndpoints(
+      `${hostEnvironment?.T3CODE_EXTRA_ENDPOINTS ?? ""}\n${extraRaw}`,
+    );
+    const combined: Array<ServerDirectEndpoint> = [
+      ...endpoints,
+      ...(Option.isSome(servedUrl)
+        ? [{ kind: "tailnet" as const, httpBaseUrl: servedUrl.value }]
+        : []),
+    ];
+    const seen = new Set(combined.map((endpoint) => endpoint.httpBaseUrl.replace(/\/+$/, "")));
+    for (const endpoint of extraEndpoints) {
+      const normalized = endpoint.httpBaseUrl.replace(/\/+$/, "");
+      if (seen.has(normalized)) continue;
+      seen.add(normalized);
+      combined.push(endpoint);
+    }
+    return combined;
   });
 
   const resolve = Effect.gen(function* () {

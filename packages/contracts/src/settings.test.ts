@@ -9,6 +9,7 @@ import {
   ProviderInstanceId,
 } from "./providerInstance.ts";
 import {
+  AntigravitySettings,
   ClientSettingsPatch,
   ClientSettingsSchema,
   ClaudeSettings,
@@ -17,6 +18,7 @@ import {
   DEFAULT_LAYOUT_TEMPLATE,
   ProjectSettingsOverrides,
   requiredScopesForProjectMutation,
+  resolveAntigravityAutoCompactWindow,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
   resolveProviderInstanceEnabled,
@@ -42,6 +44,7 @@ const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeProjectSettingsOverrides = Schema.decodeUnknownSync(ProjectSettingsOverrides);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
+const decodeAntigravitySettings = Schema.decodeSync(AntigravitySettings);
 
 describe("storage cleanup settings", () => {
   it("keeps cleanup disabled for existing installations", () => {
@@ -386,6 +389,52 @@ describe("client layout settings", () => {
       });
     },
   );
+});
+
+describe("resolveAntigravityAutoCompactWindow", () => {
+  const antigravityId = ProviderInstanceId.make("antigravity");
+
+  it("defaults to 400,000, respects custom values, and disables when cleared", () => {
+    expect(decodeAntigravitySettings({}).autoCompactWindow).toBe("400000");
+    expect(
+      resolveAntigravityAutoCompactWindow(
+        {
+          providerInstances: {
+            [antigravityId]: { driver: ProviderDriverKind.make("antigravity"), enabled: true },
+          },
+        },
+        antigravityId,
+      ),
+    ).toBe(400_000);
+    expect(
+      resolveAntigravityAutoCompactWindow(
+        {
+          providerInstances: {
+            [antigravityId]: {
+              driver: ProviderDriverKind.make("antigravity"),
+              enabled: true,
+              config: { autoCompactWindow: "550000" },
+            },
+          },
+        },
+        antigravityId,
+      ),
+    ).toBe(550_000);
+    expect(
+      resolveAntigravityAutoCompactWindow(
+        {
+          providerInstances: {
+            [antigravityId]: {
+              driver: ProviderDriverKind.make("antigravity"),
+              enabled: true,
+              config: { autoCompactWindow: "" },
+            },
+          },
+        },
+        antigravityId,
+      ),
+    ).toBeNull();
+  });
 });
 
 it.each(["chatgpt", "openai"])(

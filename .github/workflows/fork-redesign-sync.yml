@@ -155,7 +155,13 @@ jobs:
             [[ "$source" == "origin/$BASE_BRANCH" ]] && label="$BASE_BRANCH"
             message="Merge $label into $REDESIGN_BRANCH"
             : > "$summary"
-            git merge --no-ff --no-commit "$source"
+            # A conflicted merge exits 1; only a merge that never started is fatal.
+            if ! git merge --no-ff --no-commit "$source"; then
+              git rev-parse -q --verify MERGE_HEAD >/dev/null || {
+                echo "::error::git could not start the merge of $label."
+                exit 1
+              }
+            fi
             unresolved="$(git diff --name-only --diff-filter=U)"
             if [[ "$installed" != true ]]; then
               install || [[ -n "$unresolved" ]] || exit 1

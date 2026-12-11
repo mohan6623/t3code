@@ -53,6 +53,7 @@ import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
 import { isAgentMcpServerOff } from "@t3tools/shared/agentTools";
 import * as ServerConfig from "./config.ts";
 import { type DeepPartial, deepMerge } from "@t3tools/shared/Struct";
+import { keepUnknownSettings } from "@t3tools/shared/keepUnknownSettings";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
 import {
   applyServerSettingsPatch,
@@ -92,7 +93,17 @@ export {
 
 const encodeServerSettings = Schema.encodeEffect(ServerSettings);
 const encodeServerSettingsJson = Schema.encodeUnknownEffect(fromJsonStringPretty(ServerSettings));
+const SettingsFileJson = fromJsonStringPretty(Schema.Record(Schema.String, Schema.Unknown));
+const decodeSettingsFileJson = Schema.decodeEffect(SettingsFileJson);
+const encodeSettingsFileJson = Schema.encodeEffect(SettingsFileJson);
 const decodeServerSettings = Schema.decodeUnknownEffect(ServerSettings);
+// Fork: legacy keys count as known, so a save still drops them after their one-time migration.
+const KNOWN_SERVER_SETTINGS_FILE_KEYS: ReadonlySet<string> = new Set([
+  ...Object.keys(ServerSettings.fields),
+  "providers",
+  "bitbucket",
+  "github",
+]);
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -1002,17 +1013,23 @@ const make = Effect.gen(function* () {
   const writeSettingsAtomically = Effect.fnUntraced(
     function* (settings: ServerSettings) {
       const stripped = stripDefaultServerSettings(settings, managed.defaults) ?? {};
+      const stored = yield* readStoredSettings;
       const sparseSettingsJson = yield* encodeServerSettingsJson(
         managed.keepStored === undefined
           ? stripped
-          : managed.keepStored(stripped, settings, yield* readStoredSettings, (key) =>
-              ATOMIC_SETTINGS_KEYS.has(key),
-            ),
+          : managed.keepStored(stripped, settings, stored, (key) => ATOMIC_SETTINGS_KEYS.has(key)),
+      );
+      const savedSettingsJson = yield* encodeSettingsFileJson(
+        keepUnknownSettings(
+          yield* decodeSettingsFileJson(sparseSettingsJson),
+          stored,
+          KNOWN_SERVER_SETTINGS_FILE_KEYS,
+        ),
       );
 
       return yield* writeFileStringAtomically({
         filePath: settingsPath,
-        contents: `${sparseSettingsJson}\n`,
+        contents: `${savedSettingsJson}\n`,
       }).pipe(
         Effect.provideService(FileSystem.FileSystem, fs),
         Effect.provideService(Path.Path, pathService),

@@ -1,6 +1,7 @@
 name: Fork Upstream Sync
 
-# Once a day, merges the newest official nightly into the fork branch.
+# Once a day, merges the newest official nightly into the fork branch (or the newer
+# upstream main the redesign channel is built on, see below).
 # - A clean merge that passes the pre-commit hook and typechecks is pushed
 #   straight to the branch, which triggers "Fork Desktop" to build and publish
 #   the update.
@@ -38,6 +39,8 @@ concurrency:
 env:
   FORK_BRANCH: custom/usage-badge
   UPSTREAM_URL: https://github.com/pingdotgg/t3code.git
+  # Keep in step with fork-redesign-sync.yml; drop both once the redesign is merged upstream.
+  UPSTREAM_REDESIGN_REF: maria/redesign/6-workspace-panes
 
 jobs:
   sync:
@@ -83,6 +86,21 @@ jobs:
           git remote add upstream "$UPSTREAM_URL"
           tag="$(git ls-remote --tags --refs upstream 'v*-nightly.*' | awk '{print $2}' | sed 's#refs/tags/##' | sort -V | tail -1)"
           git fetch --no-tags upstream "refs/tags/$tag:refs/tags/$tag"
+          # Both apps share one T3 home, so the redesign channel must not carry upstream
+          # code (database upgrades, settings) this branch lacks. When the upstream
+          # redesign stack sits on newer upstream main than the nightly, merge up to its
+          # base instead; "Fork Redesign Sync" only takes the stack once that is here.
+          if git ls-remote --exit-code upstream "refs/heads/$UPSTREAM_REDESIGN_REF" >/dev/null; then
+            git fetch --no-tags upstream \
+              "refs/heads/$UPSTREAM_REDESIGN_REF:refs/remotes/upstream/redesign" \
+              "refs/heads/main:refs/remotes/upstream/main"
+            base="$(git merge-base upstream/redesign upstream/main)"
+            if ! git merge-base --is-ancestor "$base" "$tag"; then
+              tag="upstream-main-$(git rev-parse --short=10 "$base")"
+              git tag -f "$tag" "$base"
+              echo "The redesign stack needs upstream main $base, newer than the nightly; merging that."
+            fi
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if git merge-base --is-ancestor "$tag" HEAD; then
             echo "Already contains $tag."

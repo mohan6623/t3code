@@ -80,8 +80,19 @@ jobs:
           git merge-base --is-ancestor "origin/$BASE_BRANCH" HEAD || sources+=("origin/$BASE_BRANCH")
           git remote add upstream "$UPSTREAM_URL"
           if git ls-remote --exit-code upstream "refs/heads/$UPSTREAM_REDESIGN_REF" >/dev/null; then
-            git fetch --no-tags upstream "refs/heads/$UPSTREAM_REDESIGN_REF:refs/remotes/upstream/redesign"
-            git merge-base --is-ancestor upstream/redesign HEAD || sources+=("upstream/redesign")
+            git fetch --no-tags upstream \
+              "refs/heads/$UPSTREAM_REDESIGN_REF:refs/remotes/upstream/redesign" \
+              "refs/heads/main:refs/remotes/upstream/main"
+            if ! git merge-base --is-ancestor upstream/redesign HEAD; then
+              # Both apps share one T3 home: take the stack only once the base branch
+              # has the upstream code it is built on, so both keep the same database.
+              base="$(git merge-base upstream/redesign upstream/main)"
+              if git merge-base --is-ancestor "$base" "origin/$BASE_BRANCH"; then
+                sources+=("upstream/redesign")
+              else
+                echo "::notice::Holding the newest redesign stack until $BASE_BRANCH has upstream main ${base:0:10}; Fork Upstream Sync merges it."
+              fi
+            fi
           fi
           echo "list=${sources[*]}" >> "$GITHUB_OUTPUT"
           echo "Merging: ${sources[*]:-nothing}"

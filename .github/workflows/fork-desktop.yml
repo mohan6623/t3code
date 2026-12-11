@@ -54,6 +54,10 @@ env:
   # repository, so the two channels never offer each other's builds.
   RELEASE_REPOSITORY: ${{ github.ref == 'refs/heads/custom/redesign' && 'mohan6623/t3code-redesign' || github.repository }}
   T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.ref == 'refs/heads/custom/redesign' && 'mohan6623/t3code-redesign' || github.repository }}
+  # The redesign app installs beside the main one: its own id and name, the same T3 home
+  # and Electron data folder (both fixed by name), so either app continues the other's work.
+  T3CODE_DESKTOP_APP_ID: ${{ github.ref == 'refs/heads/custom/redesign' && 'com.t3tools.t3code.redesign' || '' }}
+  T3CODE_DESKTOP_PRODUCT_NAME: ${{ github.ref == 'refs/heads/custom/redesign' && 'T3 Code Redesign' || '' }}
 
 jobs:
   # Nightly-shaped versions keep the "(Nightly)" product name. The date and

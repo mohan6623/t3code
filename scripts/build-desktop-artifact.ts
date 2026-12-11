@@ -63,7 +63,10 @@ import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 const LINUX_ICON_SIZES = [16, 22, 24, 32, 48, 64, 128, 256, 512] as const;
-const DESKTOP_APP_ID = "com.t3tools.t3code";
+const DEFAULT_DESKTOP_APP_ID = "com.t3tools.t3code";
+// Fork: the redesign channel installs beside the main app, so its build sets its own id and name.
+const DESKTOP_APP_ID = process.env.T3CODE_DESKTOP_APP_ID?.trim() || DEFAULT_DESKTOP_APP_ID;
+const DESKTOP_PRODUCT_NAME_OVERRIDE = process.env.T3CODE_DESKTOP_PRODUCT_NAME?.trim() || undefined;
 const APPLE_TEAM_ID_PATTERN = /^[A-Z0-9]{10}$/u;
 
 const BuildPlatform = Schema.Literals(["mac", "linux", "win"]);
@@ -967,6 +970,7 @@ interface StagePackageJson {
   readonly version: string;
   readonly buildVersion: string;
   readonly t3codeCommitHash: string;
+  readonly t3codeAppUserModelId?: string;
   readonly t3codeWebAuthn?: MacWebAuthnEntitlements;
   readonly private: true;
   readonly packageManager: string;
@@ -2810,6 +2814,7 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
 }
 
 export function resolveDesktopProductName(version: string): string {
+  if (DESKTOP_PRODUCT_NAME_OVERRIDE !== undefined) return DESKTOP_PRODUCT_NAME_OVERRIDE;
   return resolveDesktopUpdateChannel(version) === "nightly"
     ? "T3 Code (Nightly)"
     : (desktopPackageJson.productName ?? "T3 Code");
@@ -4117,6 +4122,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     version: appVersion,
     buildVersion: appVersion,
     t3codeCommitHash: commitHash,
+    // Read by apps/desktop/src/app/DesktopAppIdentity.ts for the Windows taskbar and notifications.
+    ...(DESKTOP_APP_ID === DEFAULT_DESKTOP_APP_ID ? {} : { t3codeAppUserModelId: DESKTOP_APP_ID }),
     // Read by apps/desktop/src/preview/Passkeys.ts; must match the signed entitlements.
     ...(macWebAuthn ? { t3codeWebAuthn: macWebAuthn } : {}),
     private: true,

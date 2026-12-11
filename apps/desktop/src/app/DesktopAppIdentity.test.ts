@@ -35,6 +35,7 @@ interface ElectronAppCalls {
   readonly setAboutPanelOptions: Array<Electron.AboutPanelOptionsOptions>;
   readonly setDockIcon: string[];
   readonly setName: string[];
+  readonly setAppUserModelId?: string[];
 }
 
 const layerElectronApp = (calls: ElectronAppCalls) =>
@@ -57,7 +58,10 @@ const layerElectronApp = (calls: ElectronAppCalls) =>
       Effect.sync(() => {
         calls.setAboutPanelOptions.push(options);
       }),
-    setAppUserModelId: () => Effect.void,
+    setAppUserModelId: (id) =>
+      Effect.sync(() => {
+        calls.setAppUserModelId?.push(id);
+      }),
     getAppMetrics: Effect.succeed([]),
     setAsDefaultProtocolClient: () => Effect.succeed(true),
     setDesktopName: () => Effect.void,
@@ -148,6 +152,34 @@ const withIdentity = <A, E, R>(
 };
 
 describe("DesktopAppIdentity", () => {
+  it.effect.each([
+    { label: "the main app's id", packageJson: undefined, expected: "com.t3tools.t3code" },
+    {
+      label: "the id a side-by-side build embeds",
+      packageJson: '{"t3codeAppUserModelId":"com.t3tools.t3code.redesign"}',
+      expected: "com.t3tools.t3code.redesign",
+    },
+  ])("registers $label with Windows", ({ packageJson, expected }) => {
+    const calls: ElectronAppCalls = {
+      setAboutPanelOptions: [],
+      setDockIcon: [],
+      setName: [],
+      setAppUserModelId: [],
+    };
+    return withIdentity(
+      Effect.gen(function* () {
+        const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
+        yield* identity.configure;
+        assert.deepEqual(calls.setAppUserModelId, [expected]);
+      }),
+      {
+        calls,
+        environment: { platform: "win32" },
+        ...(packageJson === undefined ? {} : { packageJson }),
+      },
+    );
+  });
+
   it.effect("isolates the V2 profile even when the legacy V1 profile exists", () =>
     withIdentity(
       Effect.gen(function* () {

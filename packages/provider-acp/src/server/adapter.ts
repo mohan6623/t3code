@@ -796,10 +796,10 @@ export interface AcpAdapterV2Flavor {
    */
   readonly toolOutlivesPrompt?: (toolCall: AcpToolCallState) => boolean;
   /**
-   * Finalize a settled turn held only by running commands once the session is silent for
-   * `timeout`, so a command that never reports back cannot leave the thread in Working forever.
-   * An open prompt stops waiting on a command the agent moved past after the same silence.
-   * Other holds (questions, schedules, subagents) keep the turn open as before.
+   * Finalize a settled turn held only by running commands that outlive the prompt once the session
+   * is silent for `timeout`, so a command that never reports back cannot hold it in Working forever.
+   * An open prompt stops waiting on any command the agent moved past, a daemon too, after that
+   * silence. Other holds (questions, schedules, subagents) keep the turn open as before.
    */
   readonly postSettleCommandHold?: {
     readonly timeout: Duration.Input;
@@ -2119,6 +2119,8 @@ interface ActiveAcpTurn {
   readonly toolStartedAt: Map<string, DateTime.Utc>;
   readonly subagents: Map<string, ActiveAcpSubagent>;
   readonly subagentsBySessionId: Map<string, ActiveAcpSubagent>;
+  /** Subagents this turn launched; an earlier one waking up is not the agent moving on. */
+  readonly launchedSubagentIds: Set<string>;
   readonly pendingSubagentNotifications: Map<string, Array<EffectAcpSchema.SessionNotification>>;
   readonly toolCallIdsByBackgroundTaskId: Map<string, string>;
   /** Command ACKs register null; terminal results wait here for prompt settlement. */
@@ -3722,8 +3724,11 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           for (const [toolCallId, owner] of owners) {
             const tool = owner.tools.get(toolCallId);
             const status = tool === undefined ? undefined : toolStatus(tool.status);
-            if (tool !== undefined && (status === "pending" || status === "running"))
+            if (tool !== undefined && (status === "pending" || status === "running")) {
               yield* emitTool(owner, tool, terminalStatus);
+              // A completed turn re-detaches its released commands unless the row reads ended.
+              owner.tools.set(toolCallId, { ...tool, status: "failed" });
+            }
           }
         });
         const clearTerminatedBackgroundWork = Effect.fnUntraced(function* () {
@@ -6575,6 +6580,13 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 ? { ...subagentUpdate, status: "interrupted" }
                 : subagentUpdate,
             );
+            // Only the agent's own launch call counts; reconciliation also adopts earlier children.
+            if (
+              existingSubagent === undefined &&
+              context.subagents.has(subagentUpdate.nativeTaskId)
+            ) {
+              context.launchedSubagentIds.add(subagentUpdate.nativeTaskId);
+            }
             if (followsAgentWorkState) yield* syncNativeChildren(context);
             if (subagentUpdate.suppressNormalTool !== false) {
               yield* rearmDeferredFinalize(context);
@@ -11160,7 +11172,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             if (!context.promptSettled || context.finalized) return;
             const timeoutMillis = Duration.toMillis(hold.timeout);
             const isRunningCommand = (tool: AcpToolCallState) =>
-              toolStatus(tool.status) === "running" && hold.isCommand(tool);
+              toolStatus(tool.status) === "running" &&
+              hold.isCommand(tool) &&
+              flavor.toolOutlivesPrompt?.(tool) !== false;
             let quietSince = yield* Clock.currentTimeMillis;
             // Armed even without a command yet: a pending reply can still start one.
             yield* Effect.gen(function* () {
@@ -11195,11 +11209,14 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             `${context.nativeTurnId}:assistant:`,
             `${context.nativeTurnId}:reasoning:`,
           ];
+          // A subagent launch keys its row by the native task id, not a tool prefix.
           return context.itemOrdinals
             .entries()
             .some(
               ([nativeItemId, later]) =>
-                later > ordinal && laterPrefixes.some((prefix) => nativeItemId.startsWith(prefix)),
+                later > ordinal &&
+                (context.launchedSubagentIds.has(nativeItemId) ||
+                  laterPrefixes.some((prefix) => nativeItemId.startsWith(prefix))),
             );
         };
 
@@ -12120,6 +12137,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               toolStartedAt: new Map(),
               subagents: new Map(),
               subagentsBySessionId: new Map(),
+              launchedSubagentIds: new Set(),
               pendingSubagentNotifications: new Map(),
               toolCallIdsByBackgroundTaskId: new Map(),
               backgroundCommands: new Map(),

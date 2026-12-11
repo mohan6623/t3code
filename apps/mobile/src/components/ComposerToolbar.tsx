@@ -18,6 +18,7 @@ import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { cn } from "../lib/cn";
+import { AppActivityIndicator } from "./ui/AppActivityIndicator";
 import { AppText as Text } from "./ui/AppText";
 import { SymbolView } from "./ui/AppSymbol";
 import { SurfaceFrame } from "./ui/SurfaceFrame";
@@ -329,6 +330,8 @@ export function ComposerSendPillSlot({
   readonly disabled?: boolean;
   readonly kind: "mic" | "action" | "stop";
   readonly icon?: ComponentProps<typeof SymbolView>["name"];
+  /** Shows a spinner in place of the icon; the slot stays focusable but presses do nothing. */
+  readonly loading?: boolean;
   readonly onPress: () => void;
   readonly onLongPress?: PressableProps["onLongPress"];
   readonly onTouchStart?: PressableProps["onTouchStart"];
@@ -352,8 +355,8 @@ export function ComposerSendPillSlot({
       ref={ref}
       accessibilityLabel={props.accessibilityLabel}
       accessibilityRole="button"
-      accessibilityState={{ disabled: props.disabled }}
-      disabled={props.disabled}
+      accessibilityState={{ busy: props.loading, disabled: props.disabled && !props.loading }}
+      disabled={props.disabled && !props.loading}
       hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
       onPress={props.disabled ? undefined : props.onPress}
       onLongPress={props.onLongPress}
@@ -367,7 +370,9 @@ export function ComposerSendPillSlot({
         backgroundColor: pressed && !props.disabled ? pill.activeSlotBackground : "transparent",
       })}
     >
-      {props.kind === "stop" ? (
+      {props.loading ? (
+        <AppActivityIndicator size="small" colorClassName="accent-icon-muted" />
+      ) : props.kind === "stop" ? (
         <View
           style={{
             width: stopSquareSize,

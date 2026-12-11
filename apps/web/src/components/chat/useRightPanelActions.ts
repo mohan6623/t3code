@@ -37,6 +37,7 @@ import { type ThreadPanelPresentation } from "../../rightPanelLayout";
 import {
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
+  selectSelectedRightPanelSurface,
   selectThreadPanelOpen,
   selectThreadRightPanelState,
   type RightPanelSurface,
@@ -50,6 +51,7 @@ import { subscribePreviewAction } from "../preview/previewActionBus";
 import {
   dockFloatingPreviewInPanel,
   floatPanelSurfaceOnClose,
+  panelBrowserTabId,
   panelSurfaceMiniPlayerSource,
 } from "../preview/agentOpenedPreviews";
 import { getClientSettings } from "../../hooks/useSettings";
@@ -136,7 +138,12 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     if (!activeThreadRef) return false;
     const { byThreadKey } = useRightPanelStore.getState();
     const { surfaces } = selectThreadRightPanelState(byThreadKey, activeThreadRef);
-    if (!diffAvailable && !surfaces.some((surface) => surface.kind === "diff")) return false;
+    // Without a Git diff, only a retained tool-call diff still has something to show.
+    const retainsToolCallDiff =
+      surfaces.some((surface) => surface.kind === "diff") &&
+      useDiffPanelStore.getState().byThreadKey[scopedThreadKey(activeThreadRef)]?.kind ===
+        "tool-call";
+    if (!diffAvailable && !diffOpen && !retainsToolCallDiff) return false;
     toggleThreadSurfaceTab(activeThreadRef, "diff", () => {
       const isDiffOpen =
         diffOpen ||
@@ -251,9 +258,16 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       return;
     }
     if (!canOperatePreview) return;
-    const activeTabId = activePreviewState.activeTabId;
-    if (activeTabId) {
-      useRightPanelStore.getState().openBrowser(activeThreadRef, activeTabId);
+    const panelSurface = selectSelectedRightPanelSurface(
+      useRightPanelStore.getState().byThreadKey,
+      activeThreadRef,
+    );
+    const tabId = panelBrowserTabId(
+      activePreviewState,
+      panelSurface?.kind === "preview" ? panelSurface.resourceId : null,
+    );
+    if (tabId) {
+      useRightPanelStore.getState().openBrowser(activeThreadRef, tabId);
       dockFloatingPreviewInPanel(activeThreadRef);
     } else {
       createBrowserSurface();

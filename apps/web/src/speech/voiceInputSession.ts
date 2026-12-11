@@ -71,10 +71,14 @@ export type VoiceInputSessionSnapshot = {
   readonly target: VoiceInputTarget | null;
   /** Wall-clock start of the current recording, so every view shows the same elapsed time. */
   readonly recordingStartedAt: number | null;
+  /** The draft already held text when this recording began, so its meter must not cover it. */
+  readonly draftHadText: boolean;
 };
 
 export type VoiceInputSessionActivity = {
   readonly level: number;
+  /** Counts levels received, so a meter redraws its scrolling history even when the level repeats. */
+  readonly levels: number;
   readonly preview: SpeechStreamText | null;
 };
 
@@ -86,7 +90,7 @@ type SessionKey = {
   readonly cloudModel: CloudSpeechModelId | undefined;
 };
 
-const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, preview: null };
+const SILENT_ACTIVITY: VoiceInputSessionActivity = { level: 0, levels: 0, preview: null };
 
 function cleanupContext({ text, selection }: DraftInput): DraftInput {
   const limit = 1_024;
@@ -117,6 +121,7 @@ export class VoiceInputSession {
     state: IDLE_VOICE_STATE,
     target: null,
     recordingStartedAt: null,
+    draftHadText: false,
   };
   private activity = SILENT_ACTIVITY;
   private readonly listeners = new Set<() => void>();
@@ -174,7 +179,9 @@ export class VoiceInputSession {
         };
       },
       getMicrophoneId: chooseRecordingMicrophone,
-      onLevel: (level: number) => this.publishActivity({ ...this.activity, level }),
+      onLevel: (level: number) => {
+        this.publishActivity({ ...this.activity, level, levels: this.activity.levels + 1 });
+      },
       onError: (message: string, code?: VoiceInputErrorCode) => {
         if (!this.disposed) void this.controller.interruptRecording(message, null, code);
       },
@@ -304,7 +311,8 @@ export class VoiceInputSession {
     this.target = target;
     this.onSpeechStatus = onSpeechStatus;
     this.publishActivity(SILENT_ACTIVITY);
-    this.publish({ ...this.snapshot, target });
+    const draftHadText = (target.readDraft()?.text.trim().length ?? 0) > 0;
+    this.publish({ ...this.snapshot, target, draftHadText });
     return this.controller.start();
   }
 
@@ -366,7 +374,11 @@ export class VoiceInputSession {
   }
 
   private publishActivity(activity: VoiceInputSessionActivity): void {
-    if (activity.level === this.activity.level && activity.preview === this.activity.preview)
+    if (
+      activity.level === this.activity.level &&
+      activity.levels === this.activity.levels &&
+      activity.preview === this.activity.preview
+    )
       return;
     this.activity = activity;
     for (const listener of this.activityListeners) listener();
@@ -460,6 +472,7 @@ const IDLE_SNAPSHOT: VoiceInputSessionSnapshot = {
   state: IDLE_VOICE_STATE,
   target: null,
   recordingStartedAt: null,
+  draftHadText: false,
 };
 const noSubscription = () => () => {};
 

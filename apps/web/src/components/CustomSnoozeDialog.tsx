@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
 import { finishCustomSnooze } from "./customSnoozeDialogStore";
@@ -119,6 +119,10 @@ export function CustomSnoozeDialog() {
   const [duration, setDuration] = useState<DurationParts>({ days: 0, hours: 2, minutes: 0 });
   const [error, setError] = useState<string | null>(null);
   const now = useMinuteClock();
+  // Base UI reports no number for text it can't parse, so remember what each field was typed since its last one.
+  const unparsedInputs = useRef(
+    new Map<keyof DurationParts, { input: HTMLInputElement; typed: Set<string> }>(),
+  );
   const totalMinutes = durationMinutes(duration);
   const input: CustomSnoozeInput =
     mode === "date"
@@ -137,7 +141,12 @@ export function CustomSnoozeDialog() {
           className="flex min-h-0 flex-col"
           onSubmit={(event) => {
             event.preventDefault();
-            const snoozedUntil = resolveCustomSnooze(input, new Date());
+            const unparsed =
+              mode === "duration" &&
+              [...unparsedInputs.current.values()].some(({ input, typed }) =>
+                typed.has(input.value),
+              );
+            const snoozedUntil = unparsed ? null : resolveCustomSnooze(input, new Date());
             if (!snoozedUntil) {
               setError(
                 mode === "date"
@@ -251,6 +260,7 @@ export function CustomSnoozeDialog() {
                             {...(locale === undefined ? {} : { locale })}
                             value={duration[field.key]}
                             onValueChange={(value) => {
+                              unparsedInputs.current.delete(field.key);
                               setDuration((current) => ({
                                 ...current,
                                 [field.key]: Math.max(0, Math.floor(value ?? 0)),
@@ -260,7 +270,17 @@ export function CustomSnoozeDialog() {
                           >
                             <NumberFieldGroup>
                               <NumberFieldDecrement aria-label={messages(field.decrementLabel)} />
-                              <NumberFieldInput aria-label={messages(field.label)} />
+                              <NumberFieldInput
+                                aria-label={messages(field.label)}
+                                onChange={(event) => {
+                                  const input = event.currentTarget;
+                                  const typed = unparsedInputs.current.get(field.key)?.typed;
+                                  unparsedInputs.current.set(field.key, {
+                                    input,
+                                    typed: (typed ?? new Set<string>()).add(input.value),
+                                  });
+                                }}
+                              />
                               <NumberFieldIncrement aria-label={messages(field.incrementLabel)} />
                             </NumberFieldGroup>
                             <label

@@ -5389,7 +5389,6 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
             if (isHydrationOnly || update.suppressNormalTool === false) {
               return;
             }
-            context.launchedSubagentIds.add(update.nativeTaskId);
           }
           const now = yield* DateTime.now;
           const nativeTaskId = existing?.task.nativeTaskRef?.nativeId ?? update.nativeTaskId;
@@ -6575,6 +6574,13 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 ? { ...subagentUpdate, status: "interrupted" }
                 : subagentUpdate,
             );
+            // Only the agent's own launch call counts; reconciliation also adopts earlier children.
+            if (
+              existingSubagent === undefined &&
+              context.subagents.has(subagentUpdate.nativeTaskId)
+            ) {
+              context.launchedSubagentIds.add(subagentUpdate.nativeTaskId);
+            }
             if (followsAgentWorkState) yield* syncNativeChildren(context);
             if (subagentUpdate.suppressNormalTool !== false) {
               yield* rearmDeferredFinalize(context);

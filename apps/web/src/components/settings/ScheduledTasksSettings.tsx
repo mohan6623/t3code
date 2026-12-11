@@ -93,6 +93,7 @@ import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { StatusDot } from "../ui/status-dot";
 import { AuthOrchestrationOperateScope, clampManagedRuntimeMode } from "@t3tools/contracts";
 import { resolvePastedPath } from "@t3tools/shared/path";
+import { markdownProseDirection } from "~/textDirection";
 import { useManagedPolicy } from "~/state/managedPolicy";
 import { ManagedNotice } from "../ManagedPolicy";
 import { readEnvironmentScope } from "~/state/session";
@@ -849,7 +850,7 @@ function ScheduledTaskTemplates({
         <SettingsEmptyTile
           icon={<AlarmClockIcon />}
           title={gt`On schedule`}
-          description={gt`The task starts at its time, even if the window is closed.`}
+          description={gt`The task starts at its time as long as the environment is running.`}
         />
         <SettingsEmptyTile
           icon={<GitBranchIcon />}
@@ -859,7 +860,7 @@ function ScheduledTaskTemplates({
         <SettingsEmptyTile
           icon={<MessageSquareIcon />}
           title={gt`As a thread`}
-          description={gt`It lands in the sidebar marked Scheduled, like any other run.`}
+          description={gt`It lands in the sidebar as a thread, like any other run.`}
         />
       </SettingsEmptyTiles>
     </>
@@ -1879,6 +1880,7 @@ function ScheduledTaskEditorForm({
               id="scheduled-task-prompt"
               className="max-h-40 overflow-y-auto"
               placeholder={gt`What should the agent do each time this runs?`}
+              dir={markdownProseDirection(draft.prompt)}
               value={draft.prompt}
               onChange={(event) =>
                 setDraft((current) => ({ ...current, prompt: event.target.value }))

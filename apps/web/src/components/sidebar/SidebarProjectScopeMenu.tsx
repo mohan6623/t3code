@@ -256,9 +256,7 @@ export function SidebarProjectScopeMenu({
               <span
                 key={project.projectKey}
                 className={
-                  index === 0
-                    ? "flex"
-                    : "-ml-1 flex rounded-badge bg-(--sidebar) ring-2 ring-sidebar"
+                  index === 0 ? "flex" : "-ml-1 flex rounded-kbd bg-(--sidebar) ring-2 ring-sidebar"
                 }
               >
                 <ProjectFavicon

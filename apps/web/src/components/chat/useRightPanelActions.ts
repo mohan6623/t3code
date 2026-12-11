@@ -38,6 +38,7 @@ import {
   selectActiveRightPanel,
   selectActiveRightPanelSurface,
   selectThreadPanelOpen,
+  selectThreadRightPanelState,
   type RightPanelSurface,
   useRightPanelStore,
   withPullRequestUrlHost,
@@ -132,7 +133,10 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   );
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
   const onToggleDiff = () => {
-    if (!activeThreadRef) return;
+    if (!activeThreadRef) return false;
+    const { byThreadKey } = useRightPanelStore.getState();
+    const { surfaces } = selectThreadRightPanelState(byThreadKey, activeThreadRef);
+    if (!diffAvailable && !surfaces.some((surface) => surface.kind === "diff")) return false;
     toggleThreadSurfaceTab(activeThreadRef, "diff", () => {
       const isDiffOpen =
         diffOpen ||

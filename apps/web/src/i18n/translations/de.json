@@ -4033,7 +4033,6 @@
   "8596c2ed86e11334": "Ungültige Antwort des Sprachstreams.",
   "f821e2d5a7b9f13b": "Die Sprachverbindung wurde getrennt. Bitte nimm erneut auf.",
   "08a665e9d68c0120": "Verbindung zur Live-Transkription fehlgeschlagen.",
-  "83d4b58f3b272668": "Sprachaufnahmen sind auf fünf Minuten begrenzt.",
   "e5dd1bc7e06d05c5": "Mikrofonaudio konnte nicht gesendet werden.",
   "2aa7bc5b038bc9b2": "Die Live-Transkription konnte nicht abgeschlossen werden.",
   "35bce3e0c031e2f9": "Komprimieren des Kontexts fehlgeschlagen",
@@ -10142,14 +10141,6 @@
   "d9b8c5ec4a64bf9a": ["Terminal anzeigen (", ["shortcut"], ")"],
   "e4ed2d349bddd9a5": "Terminal anzeigen",
   "b0e84e35de44a0c3": "Terminal",
-  "618698958b0620de": [
-    "Von einem Agenten auf ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " über eine verknüpfte Umgebung gestartet."
-  ],
   "01b498bc46bc79d1": ["Vorschau von ", ["name"]],
   "8efcc803cb1c777c": "Bildvorschau",
   "83d23a73a0803165": "Audio nicht verfügbar",
@@ -19277,16 +19268,6 @@
     },
     ". Beim Ausschalten werden alle Gastlinks beendet."
   ],
-  "bff0033ea41eb38e": [
-    "Lass Agenten hier auf deinen anderen Rechnern arbeiten und deren Agenten hier. Schalte es für jeden Rechner ein und verknüpfe sie dann unter",
-    " ",
-    {
-      "t": "Link",
-      "i": 1,
-      "c": "Verbindungen"
-    },
-    ". Solange es aus ist, startet nichts Neues über eine Verknüpfung; laufende Aufgaben werden beendet."
-  ],
   "ce6a3933a976ac7e": [
     "Lass den Gerätebereich Simulatoren und Emulatoren aus deinem eigenen",
     " ",
@@ -20720,11 +20701,9 @@
   "6c58d7f5133ae3a8": "Mit einem Beispiel beginnen",
   "b4a448c0c71dc178": "So funktioniert eine Ausführung",
   "007a765ab70443ef": "Nach Zeitplan",
-  "ff3685896aa14cdf": "Die Aufgabe startet zu ihrer Zeit, auch wenn das Fenster geschlossen ist.",
   "f7f0a9d69c94e53c": "In ihrem Arbeitsbereich",
   "97a623ff8f124677": "Ein Projekt-Checkout oder ein neuer Worktree, mit dem gewählten Modell.",
   "c5883735186dbe90": "Als Thread",
-  "ca2e110048ce5fa7": "Sie landet in der Seitenleiste, als „Geplant“ markiert, wie jede andere Ausführung.",
   "5c31830a0107114a": ["„", ["title"], "“ löschen?"],
   "916cac37cfe13e64": "Das kann nicht rückgängig gemacht werden.",
   "b0526919863fa87e": "Geplante Aufgabe konnte nicht aktualisiert werden",
@@ -23117,7 +23096,6 @@
   "c5fe746ec731243f": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe ansagen vorlesen nachrichten aktivität schritte",
   "6a6e92b79568d715": "barrierefreiheit a11y screenreader nvda jaws voiceover orca sprachausgabe fenstertitel tab-titel alt tab taskleiste thread status reihenfolge arbeitet genehmigung",
   "88a0f175a2ee5030": "beta teilen gast einladen link teammitglied zuschauen t3 connect tunnel",
-  "5100b41c18d510a4": "beta anderen rechner verknüpfen vps peer agenten dort arbeiten delegieren",
   "250a9fc4b7e8bbda": "beta workflow dauerhafte läufe automatisierung schritte zeitplan webhook ordner",
   "ad9c3407cab83d7a": "workflow verlauf aufbewahrung löschen alte übersprungene läufe webhook history retention skipped runs",
   "7e4e0b984dd8e00d": "beta tab autovervollständigung nächste nachricht vorhersagen claude codex ghost text",
@@ -24913,5 +24891,150 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "6f761b53152a16a0": "Die Aufgabe startet zu ihrer Zeit, solange die Umgebung läuft.",
+  "f280632a884eba1f": "Sie landet als Thread in der Seitenleiste, wie jede andere Ausführung.",
+  "3a642798c6a63f6d": "Abgelegte Thread-Erwähnungen gehören zu einer anderen Umgebung",
+  "766a05f89d701f65": "Stelle diesen Prompt in einer Umgebung wieder her, die diese Threads lesen kann.",
+  "80b5e637e4e2b99b": "Kommentare müssen an einer Zeile innerhalb des Diffs verankert sein.",
+  "2a2a42b92a143046": "Dieser Geräte-Host existiert nicht mehr.",
+  "ab87d14b862648c5": "Dieser Textgenerator existiert nicht mehr.",
+  "cfbdf75fdb0c8102": "Eigenes Frontend",
+  "3fe91fa543770231": "Konfigurieren…",
+  "a348c948219c6dbf": "Mitgeliefertes Frontend wiederherstellen",
+  "8c69f419ff059fe7": "Befehl abgeschlossen",
+  "40965ed980963a80": "Befehl fehlgeschlagen",
+  "865655b5f255f53b": "Befehl gestoppt",
+  "230fe4d92067407b": "Befehl meldet Neues",
+  "30516258a60a34f6": "Subagent abgeschlossen",
+  "f852c4e299412e40": "Subagent fehlgeschlagen",
+  "72a8acfb89c2dfbd": "Subagent gestoppt",
+  "fa0b43fc395bdce8": "Subagent meldet Neues",
+  "5edd8733aed992d3": "Delegierte Aufgabe abgeschlossen",
+  "9db8ec1ad87ac3da": "Delegierte Aufgabe fehlgeschlagen",
+  "f7a877edf1ebd0f3": "Delegierte Aufgabe gestoppt",
+  "2f3fe4973eeb2a34": "Delegierte Aufgabe hat eine Frage",
+  "e0300aabc59c2d52": "Monitor abgeschlossen",
+  "611e3d1918946fc3": "Monitor fehlgeschlagen",
+  "966c69237056c9b3": "Monitor gestoppt",
+  "83a85939b721506b": "Monitor meldet Neues",
+  "3beca2f01c02fa33": "Hintergrundaufgabe abgeschlossen",
+  "a75c86832c0b4e14": "Hintergrundaufgabe gestoppt",
+  "7b3b3f1955015af3": "Hintergrundaufgabe meldet Neues",
+  "359ba545c57e988e": ["Exitcode ", ["code"]],
+  "5a7748634bb1d668": "Pull Request",
+  "9632291b725b9bb8": "Checks fehlgeschlagen",
+  "0fea61175bfe6347": "Checks bestanden",
+  "2cabb35678b1b97f": "Checks weiterhin fehlgeschlagen",
+  "e5c3f7d8cca5129b": "Checks brauchen Genehmigung",
+  "3e2785452a6cfc85": "neue Kommentare",
+  "b78c958d499e42bf": "keine Checks gemeldet",
+  "6be0fca214a2e67e": "Merge-Konflikt",
+  "56d1fee8cb62d9fd": "Rebase nötig",
+  "dd43001afe792426": "aus der Merge-Queue entfernt",
+  "0c469b341a6b807d": "gemergt",
+  "9fcc6d453293b931": "geschlossen",
+  "2bcd5a0cacc88d32": "Beobachtung beendet",
+  "320bdfe7ab6eb6a4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " mit Konflikten"],
+        "other": [["count"], " mit Konflikten"]
+      }
+    ]
+  ],
+  "e0e4f527a986ad43": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aus der Merge-Queue"],
+        "other": [["count"], " aus der Merge-Queue"]
+      }
+    ]
+  ],
+  "c15dcae87a535c0f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " braucht einen Rebase"],
+        "other": [["count"], " brauchen einen Rebase"]
+      }
+    ]
+  ],
+  "14863056b2bc1732": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " braucht Genehmigung"],
+        "other": [["count"], " brauchen Genehmigung"]
+      }
+    ]
+  ],
+  "de81f5c7984b002a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " mit neuen Kommentaren"],
+        "other": [["count"], " mit neuen Kommentaren"]
+      }
+    ]
+  ],
+  "12a90d7e22d49e1a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " bestanden"],
+        "other": [["count"], " bestanden"]
+      }
+    ]
+  ],
+  "9b78833eaed47d70": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ohne Checks"],
+        "other": [["count"], " ohne Checks"]
+      }
+    ]
+  ],
+  "f0fbd934893168da": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " gemergt"],
+        "other": [["count"], " gemergt"]
+      }
+    ]
+  ],
+  "fb5c5d93d3f2ea08": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " geschlossen"],
+        "other": [["count"], " geschlossen"]
+      }
+    ]
+  ],
+  "861600bdb797a6a6": ["#", ["number"], " gemergt"],
+  "d68f6e461a86d8bc": ["#", ["number"], " geschlossen"],
+  "e0bba333d73131a1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Pull Request"],
+        "other": [["count"], " Pull Requests"]
+      }
+    ]
+  ]
 }

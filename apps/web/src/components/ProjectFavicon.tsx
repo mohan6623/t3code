@@ -104,7 +104,15 @@ function groupMembers(project: ProjectFaviconProject) {
 export function ProjectFavicon(input: ProjectFaviconProps) {
   const members = groupMembers(input.project);
   if (members) {
-    if (input.defer) return <DeferredAutomaticProjectFavicon {...input} />;
+    if (input.defer) {
+      return (
+        <DeferredAutomaticProjectFavicon
+          {...input}
+          fallbackProjects={input.fallbackProjects ?? members}
+          renderActivated={() => <ProjectGroupFavicon {...input} members={members} index={0} />}
+        />
+      );
+    }
     return <ProjectGroupFavicon {...input} members={members} index={0} />;
   }
   return <CheckoutFavicon {...input} />;
@@ -113,7 +121,14 @@ export function ProjectFavicon(input: ProjectFaviconProps) {
 function CheckoutFavicon(input: ProjectFaviconProps) {
   const explicit = renderExplicitProjectIcon(input.project, input.className);
   if (explicit !== null) return explicit;
-  if (input.defer) return <DeferredAutomaticProjectFavicon {...input} />;
+  if (input.defer) {
+    return (
+      <DeferredAutomaticProjectFavicon
+        {...input}
+        renderActivated={() => <AutomaticProjectFavicon {...input} />}
+      />
+    );
+  }
   return <AutomaticProjectFavicon {...input} />;
 }
 
@@ -125,9 +140,9 @@ type ProjectGroupFaviconProps = ProjectFaviconProps & {
 function ProjectGroupFavicon(input: ProjectGroupFaviconProps) {
   const { members, index, ...props } = input;
   const member = members[index];
-  if (!member) return <CheckoutFavicon {...props} />;
+  if (!member) return <CheckoutFavicon {...props} defer={false} />;
   if (member.projectIcon || member.faviconPath) {
-    return <CheckoutFavicon {...props} project={member} />;
+    return <CheckoutFavicon {...props} project={member} defer={false} />;
   }
   return <ProjectGroupAutomaticFavicon {...input} member={member} />;
 }
@@ -175,10 +190,12 @@ function previewProjectIcon(input: ProjectFaviconProps): ReactNode {
   );
 }
 
-function DeferredAutomaticProjectFavicon(input: ProjectFaviconProps) {
+function DeferredAutomaticProjectFavicon(
+  input: ProjectFaviconProps & { readonly renderActivated: () => ReactNode },
+) {
   const [activated, setActivated] = useState(() => typeof IntersectionObserver === "undefined");
   if (activated) {
-    return <ProjectFavicon {...input} defer={false} />;
+    return input.renderActivated();
   }
   return (
     <span

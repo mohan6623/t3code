@@ -2429,8 +2429,6 @@
   "7649181bd2173f19": "Automatycznie",
   "1c3550ca6f3e631a": "Agenci zgłaszają też samodzielnie problemy T3 Code, na które trafiają.",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
-  "1c1929d5704758d3": "Powiązane środowiska",
-  "c7bf5f50c9f01bd4": "Pozwól agentom na maszynie pracować na Twoich innych maszynach, a ich agentom na niej. Włącz to dla każdej maszyny. Gdy wyłączone, nic nowego nie startuje przez łącze; działające zadania się kończą.",
   "eaa192350a5a77de": "Szybki checkout worktree",
   "852caba091be79ab": "Na Macu klonuj nowe worktree z checkoutu zapisanego w pamięci podręcznej w folderze domowym T3 zamiast zapisywać każdy plik. Używa normalnego checkoutu Gita, gdy się nie da. Wyłączenie usuwa pamięć podręczną.",
   "6bcab932555ed08c": "Raporty trafiają do zespołu T3. Raport, o który poprosisz, jest najpierw pokazywany Tobie w karcie, wraz ze zarysami ostatnich tur. Włącz tam Dołącz rozmowę, aby dodać wiadomości tur, których dotyczy raport.",
@@ -8958,7 +8956,6 @@
   "8596c2ed86e11334": "Nieprawidłowa odpowiedź strumienia mowy.",
   "f821e2d5a7b9f13b": "Połączenie głosowe zostało zamknięte. Nagraj ponownie.",
   "08a665e9d68c0120": "Nie udało się połączyć z transkrypcją na żywo.",
-  "83d4b58f3b272668": "Nagrania głosowe są ograniczone do pięciu minut.",
   "e5dd1bc7e06d05c5": "Nie udało się wysłać audio z mikrofonu.",
   "2aa7bc5b038bc9b2": "Nie udało się zakończyć transkrypcji na żywo.",
   "35bce3e0c031e2f9": "Kompaktowanie kontekstu nie powiodło się",
@@ -15248,5 +15245,184 @@
       "v": "v"
     },
     "% wykorzystano do tej pory"
-  ]
+  ],
+  "7a101aceb8045610": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " działają"],
+        "many": [["count"], " działa"],
+        "one": [["count"], " działa"],
+        "other": [["count"], " działa"]
+      }
+    ]
+  ],
+  "8c69f419ff059fe7": "Polecenie zakończone",
+  "40965ed980963a80": "Polecenie nie powiodło się",
+  "865655b5f255f53b": "Polecenie zatrzymane",
+  "230fe4d92067407b": "Polecenie zgłosiło zmiany",
+  "30516258a60a34f6": "Subagent zakończył pracę",
+  "f852c4e299412e40": "Subagent nie powiódł się",
+  "72a8acfb89c2dfbd": "Subagent zatrzymany",
+  "fa0b43fc395bdce8": "Subagent zgłosił zmiany",
+  "5edd8733aed992d3": "Zadanie oddelegowane zakończone",
+  "9db8ec1ad87ac3da": "Zadanie oddelegowane nie powiodło się",
+  "f7a877edf1ebd0f3": "Zadanie oddelegowane zatrzymane",
+  "2f3fe4973eeb2a34": "Zadanie oddelegowane ma pytanie",
+  "e0300aabc59c2d52": "Monitor zakończony",
+  "611e3d1918946fc3": "Monitor nie powiódł się",
+  "966c69237056c9b3": "Monitor zatrzymany",
+  "83a85939b721506b": "Monitor zgłosił zmiany",
+  "3beca2f01c02fa33": "Zadanie w tle zakończone",
+  "ae723392915714b5": "Zadanie w tle nie powiodło się",
+  "a75c86832c0b4e14": "Zadanie w tle zatrzymane",
+  "7b3b3f1955015af3": "Zadanie w tle zgłosiło zmiany",
+  "9632291b725b9bb8": "sprawdzenia nie powiodły się",
+  "0fea61175bfe6347": "sprawdzenia zakończone powodzeniem",
+  "2cabb35678b1b97f": "sprawdzenia nadal nie przechodzą",
+  "e5c3f7d8cca5129b": "sprawdzenia wymagają zatwierdzenia",
+  "3e2785452a6cfc85": "nowe komentarze",
+  "b78c958d499e42bf": "brak zgłoszonych sprawdzeń",
+  "6be0fca214a2e67e": "konflikt scalania",
+  "56d1fee8cb62d9fd": "wymaga rebase",
+  "dd43001afe792426": "usunięto z kolejki merge",
+  "0c469b341a6b807d": "scalony",
+  "9fcc6d453293b931": "zamknięty",
+  "2bcd5a0cacc88d32": "zakończono obserwowanie",
+  "b7699bf8ae4569c3": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " nieudane"],
+        "many": [["count"], " nieudanych"],
+        "one": [["count"], " nieudane"],
+        "other": [["count"], " nieudanych"]
+      }
+    ]
+  ],
+  "320bdfe7ab6eb6a4": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " z konfliktami"],
+        "many": [["count"], " z konfliktami"],
+        "one": [["count"], " z konfliktami"],
+        "other": [["count"], " z konfliktami"]
+      }
+    ]
+  ],
+  "e0e4f527a986ad43": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " poza kolejką merge"],
+        "many": [["count"], " poza kolejką merge"],
+        "one": [["count"], " poza kolejką merge"],
+        "other": [["count"], " poza kolejką merge"]
+      }
+    ]
+  ],
+  "c15dcae87a535c0f": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wymagają rebase"],
+        "many": [["count"], " wymaga rebase"],
+        "one": [["count"], " wymaga rebase"],
+        "other": [["count"], " wymaga rebase"]
+      }
+    ]
+  ],
+  "14863056b2bc1732": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " wymagają zatwierdzenia"],
+        "many": [["count"], " wymaga zatwierdzenia"],
+        "one": [["count"], " wymaga zatwierdzenia"],
+        "other": [["count"], " wymaga zatwierdzenia"]
+      }
+    ]
+  ],
+  "de81f5c7984b002a": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " z nowymi komentarzami"],
+        "many": [["count"], " z nowymi komentarzami"],
+        "one": [["count"], " z nowymi komentarzami"],
+        "other": [["count"], " z nowymi komentarzami"]
+      }
+    ]
+  ],
+  "12a90d7e22d49e1a": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " udane"],
+        "many": [["count"], " udanych"],
+        "one": [["count"], " udane"],
+        "other": [["count"], " udanych"]
+      }
+    ]
+  ],
+  "9b78833eaed47d70": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " bez sprawdzeń"],
+        "many": [["count"], " bez sprawdzeń"],
+        "one": [["count"], " bez sprawdzeń"],
+        "other": [["count"], " bez sprawdzeń"]
+      }
+    ]
+  ],
+  "f0fbd934893168da": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " scalone"],
+        "many": [["count"], " scalonych"],
+        "one": [["count"], " scalony"],
+        "other": [["count"], " scalonych"]
+      }
+    ]
+  ],
+  "fb5c5d93d3f2ea08": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " zamknięte"],
+        "many": [["count"], " zamkniętych"],
+        "one": [["count"], " zamknięty"],
+        "other": [["count"], " zamkniętych"]
+      }
+    ]
+  ],
+  "861600bdb797a6a6": ["#", ["number"], " scalony"],
+  "d68f6e461a86d8bc": ["#", ["number"], " zamknięty"],
+  "e0bba333d73131a1": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " pull requesty"],
+        "many": [["count"], " pull requestów"],
+        "one": [["count"], " pull request"],
+        "other": [["count"], " pull requestów"]
+      }
+    ]
+  ],
+  "359ba545c57e988e": ["kod wyjścia ", ["code"]]
 }

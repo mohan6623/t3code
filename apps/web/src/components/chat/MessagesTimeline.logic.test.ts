@@ -3235,6 +3235,65 @@ describe("linked timeline resources", () => {
     },
   );
 
+  it("counts delegate_task children while their delegation rows trail the run", () => {
+    const child = (id: string): TimelineEntry => ({
+      id,
+      kind: "event",
+      createdAt: "2026-09-08T10:00:02Z",
+      projectedItem: {
+        item: {
+          id,
+          type: "subagent",
+          runId,
+          status: "running",
+          origin: "app_owned",
+          subagentId: id,
+          prompt: id,
+          childThreadId: null,
+        },
+      } as OrchestrationV2ProjectedTurnItem,
+    });
+    const delegation = (id: string, taskId: string): TimelineEntry => ({
+      id,
+      kind: "work",
+      createdAt: "2026-09-08T10:00:03Z",
+      entry: {
+        id,
+        runId,
+        createdAt: "2026-09-08T10:00:03Z",
+        label: "Delegated a child task",
+        tone: "tool",
+        itemType: "dynamic_tool",
+        toolLifecycleStatus: "completed",
+        projectedItem: {
+          item: {
+            id,
+            runId,
+            type: "dynamic_tool",
+            status: "completed",
+            toolName: "t3-code.delegate_task",
+            input: { task: taskId },
+            output: { taskId },
+          },
+        } as OrchestrationV2ProjectedTurnItem,
+      },
+    });
+    const rows = deriveMessagesTimelineRows({
+      ...common,
+      isWorking: true,
+      runningRunId: runId,
+      timelineEntries: [
+        child("a"),
+        child("b"),
+        delegation("delegate-a", "a"),
+        delegation("delegate-b", "b"),
+      ],
+    });
+    expect(rows.find((row) => row.kind === "thinking")).toMatchObject({
+      label: "Waiting on subagents",
+    });
+  });
+
   it("keeps created-chat summaries after the final answer and folds only their timeline rows", () => {
     const timelineEntries = [
       {
@@ -5250,6 +5309,31 @@ describe("wake-ups that fold", () => {
     expect(
       applyBackgroundActivityGroups(original, { ...input, holdAnswers: true }, collapsed),
     ).toEqual(collapsed);
+  });
+
+  it("holds a settled wake inside its turn's fold, unless the turn failed", () => {
+    const { fixture, input, original } = build("none");
+    const wakeId = input.timelineEntries.find(
+      (entry) =>
+        entry.kind === "work" &&
+        entry.entry.itemType === "notification" &&
+        entry.entry.runId === fixture.runId,
+    )!.id;
+    const fold = original.find((row) => row.kind === "turn-fold" && row.runId === fixture.runId);
+    expect(fold).toMatchObject({ wake: { entryId: wakeId } });
+    expect(original.map((row) => row.id)).not.toContain(wakeId);
+
+    const opened = { ...input, expandedRunIds: new Set([fixture.runId]) };
+    const openRows = applyWorkingWindow(deriveMessagesTimelineRows(opened), opened);
+    const foldIndex = openRows.findIndex((row) => row.id === fold!.id);
+    expect(openRows[foldIndex + 1]?.id).toBe(wakeId);
+
+    const failed = { ...input, latestRun: { ...input.latestRun, status: "failed" as const } };
+    const failedRows = applyWorkingWindow(deriveMessagesTimelineRows(failed), failed);
+    expect(failedRows.map((row) => row.id)).toContain(wakeId);
+    expect(
+      failedRows.find((row) => row.kind === "turn-fold" && row.runId === fixture.runId),
+    ).not.toHaveProperty("wake");
   });
 
   it("draws one wake-up, or one with a reply to read, as a reply in full", () => {

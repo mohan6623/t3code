@@ -93,6 +93,8 @@ export const ProjectCloneStartInput = Schema.Struct({
   protocol: Schema.optional(SourceControlCloneProtocol),
   /** Fork: older servers ignore this and clone only the root repository. */
   nestedRepositories: Schema.optional(Schema.Array(ProjectCloneNestedRepositoryInput)),
+  /** `/`-separated folder below the repository root that the project opens at once cloned. */
+  subdirectory: Schema.optional(TrimmedNonEmptyString),
 });
 export type ProjectCloneStartInput = typeof ProjectCloneStartInput.Type;
 

@@ -196,6 +196,7 @@ export async function addProjectToMachine(
         remoteUrl: input.remoteUrl,
         destinationPath: input.destinationPath,
         ...(nestedRepositories.length > 0 ? { nestedRepositories } : {}),
+        ...(input.subdirectory ? { subdirectory: input.subdirectory } : {}),
       },
     },
     { label: "Add project to machine", reportFailure: false },

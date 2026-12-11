@@ -77,6 +77,7 @@ const PREVIEW_FORWARDED_COMMANDS = [
   "rightPanel.toggleComposer",
   "rightPanel.new",
   "rightPanel.close",
+  "thread.copyReference",
   "preview.focusUrl",
   "preview.zoomIn",
   "preview.zoomOut",

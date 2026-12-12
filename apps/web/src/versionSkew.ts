@@ -101,17 +101,43 @@ export function supportsDesktopAppUpdate(
   return serverConfig?.environment.capabilities.desktopAppUpdate === true;
 }
 
+// Fork: a fork's versions are only in its own GitHub releases, never on npm.
+function forkReleaseBaseUrl(repository: string | undefined): string | null {
+  const name = repository?.trim() ?? "";
+  return /^[\w.-]+\/[\w.-]+$/.test(name) && name !== "pingdotgg/t3code"
+    ? `https://github.com/${name}/releases/download`
+    : null;
+}
+
+/** Whether the manual command replaces the installed `t3` rather than relaunching the server once. */
+export function manualServerUpdateInstalls(
+  installation?: ServerInstallation,
+  repository: string | undefined = import.meta.env.T3CODE_DESKTOP_UPDATE_REPOSITORY,
+): boolean {
+  return (
+    installation?.kind === "npm-global" ||
+    installation?.kind === "t3-launcher" ||
+    forkReleaseBaseUrl(repository) !== null
+  );
+}
+
 export function manualServerUpdateCommand(
   targetVersion: string,
   installation?: ServerInstallation,
+  repository: string | undefined = import.meta.env.T3CODE_DESKTOP_UPDATE_REPOSITORY,
 ): string {
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
-  if (installation?.kind === "npm-global") {
-    return `npm install --global --prefix ${quote(installation.prefix)} t3@${targetVersion}`;
-  }
+  const forkBaseUrl = forkReleaseBaseUrl(repository);
   if (installation?.kind === "t3-launcher") {
     // An inherited T3CODE_HOME would otherwise send the update to a home the launcher is not in.
-    return `${quote(installation.launcher)} update --base-dir ${quote(installation.baseDir)} ${targetVersion}`;
+    const update = `${quote(installation.launcher)} update --base-dir ${quote(installation.baseDir)} ${targetVersion}`;
+    return forkBaseUrl === null ? update : `T3CODE_RELEASE_BASE_URL=${forkBaseUrl} ${update}`;
+  }
+  if (forkBaseUrl !== null) {
+    return `curl -fsSL https://t3.codes/install.sh | T3CODE_VERSION=${targetVersion} T3CODE_RELEASE_BASE_URL=${forkBaseUrl} sh`;
+  }
+  if (installation?.kind === "npm-global") {
+    return `npm install --global --prefix ${quote(installation.prefix)} t3@${targetVersion}`;
   }
   const runner =
     installation?.kind === "pnpm-dlx" ? "pnpm dlx" : installation?.kind === "bunx" ? "bunx" : "npx";

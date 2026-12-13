@@ -14,7 +14,7 @@ function Harness({ paragraphs }: { readonly paragraphs: readonly string[] }) {
     <div data-chat-composer-surface="true" className="relative w-96 text-sm">
       <div>
         <div ref={setRow}>
-          <div data-testid="composer-editor" className="leading-6">
+          <div data-testid="composer-editor" className="max-h-24 overflow-y-auto leading-6">
             {paragraphs.map((text) => (
               <p key={text}>{text}</p>
             ))}
@@ -36,12 +36,17 @@ async function layoutFor(paragraphs: readonly string[]) {
 }
 
 it("keeps a short last line beside the actions, even under a full-width line", async () => {
-  const wrapped = `${"word ".repeat(40)}end`;
+  const wrapped = `${"word ".repeat(20)}end`;
   expect(await layoutFor([wrapped, "short"])).toBe("inline");
 });
 
 it("moves the last line down when it would run under the actions", async () => {
   expect(await layoutFor(["w".repeat(60)])).toBe("row");
+});
+
+it("keeps the actions below a prompt that scrolls, since any line can reach them", async () => {
+  expect(await layoutFor(["one", "two", "three", "four"])).toBe("inline");
+  expect(await layoutFor(["one", "two", "three", "four", "five"])).toBe("row");
 });
 
 it("needs no extra line when the prompt ends on an empty line", async () => {

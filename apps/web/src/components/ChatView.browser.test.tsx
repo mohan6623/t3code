@@ -505,7 +505,7 @@ it("Enter on an empty prompt resumes an interrupted thread", async () => {
 });
 
 // Fork: the floating composer over a maximized panel.
-it("a wide composer gives a longer prompt the full width, except over a maximized panel", async () => {
+it("a wide composer gives the prompt the full width, over a maximized panel too", async () => {
   const style = document.createElement("style");
   style.textContent = stylesheet;
   document.head.append(style);
@@ -536,8 +536,9 @@ it("a wide composer gives a longer prompt the full width, except over a maximize
     return prompt.right > actions!.getBoundingClientRect().left;
   };
 
+  // Fork: one line too; only its last line keeps clear of the actions.
   await act(() => useComposerDraftStore.getState().setPrompt(threadRef, "One line"));
-  await vi.waitFor(() => expect(promptReachesUnderActions()).toBe(false));
+  await vi.waitFor(() => expect(promptReachesUnderActions()).toBe(true));
   await act(() => useComposerDraftStore.getState().setPrompt(threadRef, "First\n\nSecond"));
   await vi.waitFor(() => expect(promptReachesUnderActions()).toBe(true));
 
@@ -545,7 +546,7 @@ it("a wide composer gives a longer prompt the full width, except over a maximize
     useRightPanelStore.getState().open(threadRef, "files");
     useRightPanelStore.getState().setMaximized(threadRef, true);
   });
-  await vi.waitFor(() => expect(promptReachesUnderActions()).toBe(false));
+  await vi.waitFor(() => expect(promptReachesUnderActions()).toBe(true));
 });
 
 it("/side sends the draft's attachments and context, and keeps them when it does not start", async () => {

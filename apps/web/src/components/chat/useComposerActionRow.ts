@@ -4,8 +4,8 @@ import { observeResize } from "~/lib/observeResize";
 
 export interface ComposerActionRowLayout {
   /**
-   * Fork: whether the prompt's last line runs under the actions, which always sit at the
-   * bottom right. The prompt then gets one more line of room below it; until then every
+   * Fork: whether a line of the prompt can run under the actions, which always sit at the
+   * bottom right: its last line is long, or it scrolls. The prompt then gets one more line of room below it; until then every
    * line keeps the full width and the last one sits beside the actions.
    */
   readonly needsActionRow: boolean;
@@ -106,6 +106,10 @@ function measureComposerActionRow(row: HTMLElement): ComposerActionRowLayout | n
     actions.offsetWidth + footerPaddingRight + footerRight - bodyPaddingRight,
   );
   const actionsReserve = Math.ceil(actionsFromRowEnd + ACTIONS_GAP_PX);
+
+  // Any line of a prompt that scrolls can be the one at the bottom, beside the actions.
+  if (editor.scrollHeight > editor.clientHeight + 1)
+    return { needsActionRow: true, actionsReserve };
 
   // A prompt that ends on an empty line has its caret beside the actions, clear of them.
   const line = editor.lastElementChild?.textContent === "" ? null : lastTextLine(editor);

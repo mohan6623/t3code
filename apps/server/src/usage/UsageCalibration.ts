@@ -1,14 +1,7 @@
 /**
- * Fork: learns, per account and per limit, how much cost score fills 1%.
- *
- * Providers report limits only for the whole account, as whole percents. The
- * app already sees each turn's tokens and each limits update (the badge, the
- * panel, Claude's rate-limit events), so it adds up the cost of the turns run
- * between two updates and how far the limit rose. Summed over many updates the
- * rounding evens out. Nothing here asks a provider for anything.
- *
- * Work done outside the app (the website, a phone, a terminal) rises the limit
- * with no cost seen, so estimates lean high on busy shared accounts.
+ * Fork: learns, per account and per limit, how much cost score fills 1%, from the turns run
+ * between two account-wide limit updates. Work done outside the app raises limits with no cost
+ * seen, so estimates lean high on busy shared accounts.
  */
 import type {
   ProviderInstanceId,

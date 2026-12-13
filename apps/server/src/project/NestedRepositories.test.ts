@@ -27,9 +27,17 @@ const layerTest = Layer.empty.pipe(
   Layer.provideMerge(
     SourceControlRepositoryService.layer.pipe(
       Layer.provide(
-        Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-          resolveLink: () => Effect.undefined,
-        }),
+        // Cloning only asks whether a remote is a known host; none is.
+        Layer.succeed(
+          SourceControlProviderRegistry.SourceControlProviderRegistry,
+          SourceControlProviderRegistry.SourceControlProviderRegistry.of({
+            resolveLink: () => Effect.undefined,
+            get: () => Effect.die("unused SourceControlProviderRegistry.get"),
+            resolveHandle: () => Effect.die("unused SourceControlProviderRegistry.resolveHandle"),
+            resolve: () => Effect.die("unused SourceControlProviderRegistry.resolve"),
+            discover: Effect.succeed([]),
+          }),
+        ),
       ),
     ),
   ),

@@ -1,10 +1,7 @@
 /**
- * Fork: turns a turn's token counts into one "cost score", so a share of a
- * subscription limit can be estimated per subagent. Providers report limits
- * only for the whole account, so the score is weighed by public API prices
- * (US dollars per million tokens): output costs more than input, a cache read
- * far less, a cache write a little more. Only the ratios matter; each account
- * learns how much score fills 1% of each limit.
+ * Fork: a turn's token counts as one "cost score", weighed by public API prices, so a subagent's
+ * share of an account-wide limit can be estimated. Only the ratios matter; each account learns
+ * how much score fills 1% of each limit.
  */
 
 interface TokenPrices {

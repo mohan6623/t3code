@@ -8,44 +8,23 @@ import { hostUsage, type HostUsage, type MachineEntry } from "./ResourcesPopover
 
 export interface FleetReading {
   readonly environmentId: EnvironmentId;
-  /** Only the live source carries a snapshot; the popover's tiles need its capacities. */
   readonly snapshot: HostResourcesSnapshot | null;
   readonly usage: HostUsage | null;
 }
 
-// One 200 ms CPU sample at a busy moment would keep the button red for a minute; the
-// recorder's minute means only flag sustained load.
-const RECENT_HISTORY = { windowMs: 2 * 60_000, points: 1 } as const;
-
-const readingsFamily = (source: "live" | "recent") =>
-  // Keyed by content: callers derive the id list every render.
-  Atom.family((environmentIdsKey: string) =>
-    Atom.make((get): ReadonlyArray<FleetReading> =>
-      (environmentIdsKey === "" ? [] : (environmentIdsKey.split("\n") as EnvironmentId[])).map(
-        (environmentId) => {
-          if (source === "live") {
-            const result = get(serverEnvironment.liveHostResources({ environmentId, input: {} }));
-            const snapshot = result._tag === "Success" ? result.value : null;
-            return { environmentId, snapshot, usage: snapshot ? hostUsage(snapshot) : null };
-          }
-          const result = get(
-            serverEnvironment.hostResourceHistory({ environmentId, input: RECENT_HISTORY }),
-          );
-          const point = result._tag === "Success" ? result.value.points.at(-1) : undefined;
-          const usage =
-            point && (point.cpu !== null || point.memory !== null || point.disk !== null)
-              ? { cpu: point.cpu, memory: point.memory, disk: point.disk }
-              : null;
-          return { environmentId, snapshot: null, usage };
-        },
-      ),
+/** Live snapshots of every connected machine; mount only while the popover is open. */
+// Keyed by content: callers derive the id list every render.
+export const liveFleetReadingsAtom = Atom.family((environmentIdsKey: string) =>
+  Atom.make((get): ReadonlyArray<FleetReading> =>
+    (environmentIdsKey === "" ? [] : (environmentIdsKey.split("\n") as EnvironmentId[])).map(
+      (environmentId) => {
+        const result = get(serverEnvironment.liveHostResources({ environmentId, input: {} }));
+        const snapshot = result._tag === "Success" ? result.value : null;
+        return { environmentId, snapshot, usage: snapshot ? hostUsage(snapshot) : null };
+      },
     ),
-  );
-
-/** Polls every 5 s; mount only while the popover is open. */
-export const liveFleetReadingsAtom = readingsFamily("live");
-/** The busier of the last two minutes, refreshed once a minute, for the header button. */
-export const recentFleetReadingsAtom = readingsFamily("recent");
+  ),
+);
 
 const SHOWN_PHASES = new Set(["connected", "connecting", "reconnecting", "offline", "error"]);
 

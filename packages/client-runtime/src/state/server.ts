@@ -2156,7 +2156,7 @@ export function createServerEnvironmentAtoms<R, E>(
       execute: (input: EnvironmentRpcInput<typeof WS_METHODS.serverGetHostResources>) =>
         request(WS_METHODS.serverGetHostResources, input).pipe(Effect.timeout("5 seconds")),
     }),
-    // Fork: also the Resources button's once-a-minute reading, so it stays on while closed.
+    // Fork: the Resources popover's 30 min / 6 h / 24 h graphs.
     hostResourceHistory: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:host-resource-history",
       tag: WS_METHODS.serverGetHostResourceHistory,

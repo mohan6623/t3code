@@ -35,7 +35,6 @@ import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import {
-  recentFleetReadingsAtom,
   fleetEnvironmentIdsKey,
   fleetMachines,
   liveFleetReadingsAtom,
@@ -45,6 +44,7 @@ import {
   RESOURCE_RANGES,
   WARN_AT,
   busiestMetric,
+  hostUsage,
   formatBytes,
   hottestMetric,
   investigatePrompt,
@@ -929,7 +929,7 @@ function ResourcesPanel({
   );
 }
 
-/** The header button: this machine's busiest reading in words, plus how many other machines need a look. */
+/** The header button: this machine's busiest reading in words. */
 export const ResourcesButton = memo(function ResourcesButton({
   environmentId,
 }: {
@@ -938,43 +938,23 @@ export const ResourcesButton = memo(function ResourcesButton({
   const gt = useGT();
   const labels = useMetricLabels();
   const [open, setOpen] = useState(false);
-  const { environments } = useEnvironments();
-  // While open, the button reads the popover's live numbers so the two never disagree.
-  const readings = useAtomValue(
-    (open ? liveFleetReadingsAtom : recentFleetReadingsAtom)(fleetEnvironmentIdsKey(environments)),
-  );
-  const machines = fleetMachines(environments, readings);
-  const usage = machines.find((machine) => machine.environmentId === environmentId)?.usage ?? null;
+  // Fork: the same live snapshot as the popover and the thread details' machine load, so
+  // the button never shows an older number than the ones next to it.
+  const result = useAtomValue(serverEnvironment.liveHostResources({ environmentId, input: {} }));
+  const usage = result._tag === "Success" ? hostUsage(result.value) : null;
   const busiest = usage ? busiestMetric(usage) : null;
-  const others = machines.filter(
-    (machine) => machine.environmentId !== environmentId && needsAttention(machine),
-  ).length;
-  const label =
-    others > 0
-      ? gt`${plural(
-          { count: others },
-          {
-            one: part`Resources: ${{ count: others }} other machine needs attention`,
-            other: part`Resources: ${{ count: others }} other machines need attention`,
-          },
-        )}`
-      : gt`Resources`;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        render={<Button variant="ghost" size="sm" aria-label={label} className="shrink-0" />}
+        render={
+          <Button variant="ghost" size="sm" aria-label={gt`Resources`} className="shrink-0" />
+        }
       >
         <GaugeIcon aria-hidden className="size-4 text-muted-foreground" />
         {usage && busiest ? (
           <span className="tabular-nums">
             <span className="text-muted-foreground">{labels[busiest]}</span>{" "}
             <span className={LEVEL_TEXT[levelOf(usage[busiest])]}>{percent(usage[busiest])}%</span>
-          </span>
-        ) : null}
-        {others > 0 ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-1.5 text-2xs font-semibold text-destructive">
-            <span aria-hidden className="size-1.5 rounded-full bg-current" />
-            {gt`${{ count: others }} busy`}
           </span>
         ) : null}
       </PopoverTrigger>

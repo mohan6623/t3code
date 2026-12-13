@@ -1,4 +1,5 @@
 import { useGT } from "gt-react";
+import { MinusIcon, PlusIcon } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -15,10 +16,23 @@ import {
   windowControlsOverlayHeight,
 } from "../../lib/windowControlsOverlay";
 
-import { cn } from "~/lib/utils";
 import { AttachmentImage } from "../media/AttachmentImage";
+import { Button } from "../ui/button";
 
 const MAX_ZOOM = 8;
+// Fork: the viewer fills the window; these match the dialog's --media-width and --media-height.
+const VIEWER_RESERVED_HEIGHT = 88;
+const VIEWER_RESERVED_WIDTH = { narrow: 32, wide: 120 };
+
+/** Fork: one wheel step's zoom, as a pinch (a ctrlKey wheel) or Ctrl+scroll reports it. */
+export function wheelZoomFactor(
+  event: Pick<WheelEvent, "deltaY" | "deltaMode">,
+  pageHeight: number,
+) {
+  const delta =
+    event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pageHeight : 1);
+  return Math.exp(-delta * 0.01);
+}
 
 // Subtract the caption strip, matching dialog CSS's --native-titlebar-height.
 function readViewerSize() {
@@ -48,7 +62,10 @@ function subscribeViewerSize(onChange: () => void) {
 export const ZoomableImageNaturalSize = createContext({ width: 0, height: 0 });
 
 export interface ZoomableImageHandle {
-  pan: (key: string) => boolean;
+  /** Pans a zoomed image with the arrows and zooms with +, - and 0; false leaves the key alone. */
+  key: (key: string) => boolean;
+  /** Fork: a pinch anywhere in the viewer zooms around the fingers. */
+  wheel: (event: WheelEvent) => void;
 }
 
 export function ZoomableImage({
@@ -90,25 +107,62 @@ export function ZoomableImage({
   const [dragging, setDragging] = useState(false);
   // In short windows, move the image down to make room for the toolbar without shrinking it as much.
   const toolbarSpace = overlay && viewerSize.width < 768 ? 128 : 0;
-  const availableHeight = viewerSize.height - 160 - toolbarSpace;
+  const availableHeight = viewerSize.height - VIEWER_RESERVED_HEIGHT - toolbarSpace;
   const toolbarOffset = Math.min(toolbarSpace, Math.max(0, 100 - availableHeight));
-  const fittedHeight = Math.min(viewerSize.height * 0.86, availableHeight + toolbarOffset);
-  const maxHeight = Math.max(1, fittedHeight);
+  const maxHeight = Math.max(1, availableHeight + toolbarOffset);
+  const reservedWidth =
+    viewerSize.width >= 640 ? VIEWER_RESERVED_WIDTH.wide : VIEWER_RESERVED_WIDTH.narrow;
   // A vector scales without loss, and an SVG without width and height reports a tiny default size.
   const fit = Math.min(
     mimeType === "image/svg+xml" ? Infinity : 1,
-    (viewerSize.width * 0.92 - (viewerSize.width >= 640 ? 96 : 0)) / (naturalSize.width || 1),
+    (viewerSize.width - reservedWidth) / (naturalSize.width || 1),
     maxHeight / (naturalSize.height || 1),
   );
   const width = naturalSize.width * fit * zoom;
   const height = naturalSize.height * fit * zoom;
 
+  const changeZoom = (next: number, point?: { x: number; y: number }) => {
+    const viewport = viewportRef.current;
+    const clamped = Math.min(MAX_ZOOM, Math.max(1, next));
+    if (!viewport || overlay || zoom === clamped) return;
+    const bounds = viewport.getBoundingClientRect();
+    // A pinch beside the image zooms toward its nearest edge.
+    const x = point
+      ? Math.min(viewport.clientWidth, Math.max(0, point.x - bounds.left))
+      : viewport.clientWidth / 2;
+    const y = point
+      ? Math.min(viewport.clientHeight, Math.max(0, point.y - bounds.top))
+      : viewport.clientHeight / 2;
+    const anchorX = (viewport.scrollLeft + x) / zoom;
+    const anchorY = (viewport.scrollTop + y) / zoom;
+    const clientX = bounds.left + x;
+    const clientY = bounds.top + y;
+    // The new size must be laid out before the scroll position can keep the anchor in place.
+    flushSync(() => setZoom(clamped));
+    const resized = viewport.getBoundingClientRect();
+    viewport.scrollLeft = anchorX * clamped - (clientX - resized.left);
+    viewport.scrollTop = anchorY * clamped - (clientY - resized.top);
+  };
+
   useImperativeHandle(
     ref,
     () => ({
-      pan(key) {
+      key(key) {
         const viewport = viewportRef.current;
-        if (!viewport || zoom <= 1) return false;
+        if (!viewport || overlay) return false;
+        if (key === "+" || key === "=") {
+          changeZoom(zoom * 1.5);
+          return true;
+        }
+        if (key === "-") {
+          changeZoom(zoom / 1.5);
+          return true;
+        }
+        if (key === "0") {
+          changeZoom(1);
+          return true;
+        }
+        if (zoom <= 1) return false;
         // A vertical scrollbar alone must not swallow gallery navigation.
         if (
           (key === "ArrowLeft" || key === "ArrowRight") &&
@@ -133,54 +187,24 @@ export function ZoomableImage({
         }
         return true;
       },
+      wheel(event) {
+        const viewport = viewportRef.current;
+        if (!viewport || event.deltaY === 0) return;
+        changeZoom(zoom * wheelZoomFactor(event, viewport.clientHeight), {
+          x: event.clientX,
+          y: event.clientY,
+        });
+      },
     }),
-    [zoom],
+    [zoom, overlay],
   );
 
-  const changeZoom = (next: number, point?: { x: number; y: number }) => {
-    const viewport = viewportRef.current;
-    const clamped = Math.min(MAX_ZOOM, Math.max(1, next));
-    if (!viewport || overlay || zoom === clamped) return;
-    const bounds = viewport.getBoundingClientRect();
-    const x = point ? point.x - bounds.left : viewport.clientWidth / 2;
-    const y = point ? point.y - bounds.top : viewport.clientHeight / 2;
-    const anchorX = (viewport.scrollLeft + x) / zoom;
-    const anchorY = (viewport.scrollTop + y) / zoom;
-    const clientX = bounds.left + x;
-    const clientY = bounds.top + y;
-    // The new size must be laid out before the scroll position can keep the anchor in place.
-    flushSync(() => setZoom(clamped));
-    const resized = viewport.getBoundingClientRect();
-    viewport.scrollLeft = anchorX * clamped - (clientX - resized.left);
-    viewport.scrollTop = anchorY * clamped - (clientY - resized.top);
-  };
-
-  const attachViewport = (viewport: HTMLDivElement) => {
-    viewportRef.current = viewport;
-    // Trackpad pinch arrives as a ctrlKey wheel; plain wheels pan through native overflow scrolling.
-    // React's onWheel is passive and cannot stop the browser's own page zoom.
-    const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey || event.deltaY === 0) return;
-      event.preventDefault();
-      const delta =
-        event.deltaY *
-        (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1);
-      changeZoom(zoom * Math.exp(-delta * 0.01), {
-        x: event.clientX,
-        y: event.clientY,
-      });
-    };
-    viewport.addEventListener("wheel", wheel, { passive: false });
-    return () => {
-      viewport.removeEventListener("wheel", wheel);
-      viewportRef.current = null;
-    };
-  };
+  const percent = Math.round(zoom * 100);
 
   return (
-    <div className={cn("min-w-0", overlay && "relative")} style={{ marginTop: toolbarOffset }}>
+    <div className="relative min-w-0" style={{ marginTop: toolbarOffset }}>
       <div
-        ref={attachViewport}
+        ref={viewportRef}
         role="region"
         aria-label={gt`${{ name }}, zoomable image`}
         aria-description={gt`Click to zoom in or return to fit. Pinch or Ctrl+scroll to zoom, scroll or drag to pan. Use Enter to toggle zoom, plus or minus to zoom, and 0 to fit.`}
@@ -202,15 +226,6 @@ export function ZoomableImage({
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             if (!event.repeat) changeZoom(zoom > 1 ? 1 : 2);
-          } else if (event.key === "+" || event.key === "=") {
-            event.preventDefault();
-            changeZoom(zoom * 1.5);
-          } else if (event.key === "-") {
-            event.preventDefault();
-            changeZoom(zoom / 1.5);
-          } else if (event.key === "0") {
-            event.preventDefault();
-            changeZoom(1);
           }
         }}
         onPointerDown={(event) => {
@@ -277,8 +292,42 @@ export function ZoomableImage({
         />
       </div>
       <span className="sr-only" aria-live="polite">
-        {gt`${{ percent: Math.round(zoom * 100) }}% zoom`}
+        {gt`${{ percent }}% zoom`}
       </span>
+      {overlay || !naturalSize.width ? null : (
+        // Fork: visible zoom controls, so zoom is not only a gesture or a key.
+        <div className="absolute end-2 bottom-2 z-10 flex items-center gap-0.5 rounded-md bg-black/70 p-0.5">
+          <Button
+            type="button"
+            aria-label={gt`Zoom out`}
+            size="icon-xs"
+            variant="overlay"
+            disabled={zoom <= 1}
+            onClick={() => changeZoom(zoom / 1.5)}
+          >
+            <MinusIcon aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            aria-label={gt`Reset zoom`}
+            size="xs"
+            variant="overlay"
+            onClick={() => changeZoom(1)}
+          >
+            <span className="min-w-8 tabular-nums">{gt`${{ percent }}%`}</span>
+          </Button>
+          <Button
+            type="button"
+            aria-label={gt`Zoom in`}
+            size="icon-xs"
+            variant="overlay"
+            disabled={zoom >= MAX_ZOOM}
+            onClick={() => changeZoom(zoom * 1.5)}
+          >
+            <PlusIcon aria-hidden="true" />
+          </Button>
+        </div>
+      )}
       {overlay && naturalSize.width ? (
         <ZoomableImageNaturalSize value={naturalSize}>{overlay}</ZoomableImageNaturalSize>
       ) : null}

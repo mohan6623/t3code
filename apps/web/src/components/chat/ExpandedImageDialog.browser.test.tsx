@@ -177,4 +177,84 @@ describe("ExpandedImageDialog", () => {
     expect(redPixels).toBeGreaterThan(0);
     expect(bluePixels).toBe(0);
   });
+
+  // Fork: the viewer steps through the whole thread and zooms with a pinch.
+  it("steps through every image with the arrow keys and shows the position", async () => {
+    const pixel = (color: string) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 40;
+      canvas.height = 30;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("Expected a 2d canvas context");
+      context.fillStyle = color;
+      context.fillRect(0, 0, 40, 30);
+      return canvas.toDataURL("image/png");
+    };
+    const images = ["red", "green", "blue"].map((color) => ({
+      src: pixel(color),
+      name: `${color}.png`,
+    }));
+    await using screen = await render(
+      <ExpandedImageDialog preview={{ images, index: 1 }} onClose={vi.fn()} />,
+      { router: false },
+    );
+
+    await expect.element(screen.getByText("2 / 3")).toBeVisible();
+    await expect.element(screen.getByText("green.png")).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Close image preview" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(screen.getByText("3 / 3")).toBeVisible();
+    await expect.element(screen.getByText("blue.png")).toBeVisible();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(screen.getByText("1 / 3")).toBeVisible();
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect.element(screen.getByText("3 / 3")).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Previous media" }));
+    await expect.element(screen.getByText("2 / 3")).toBeVisible();
+  });
+
+  it("zooms with a pinch anywhere in the viewer and resets from its controls", async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 400;
+    canvas.height = 300;
+    const src = canvas.toDataURL("image/png");
+    await using screen = await render(
+      <ExpandedImageDialog
+        preview={{ images: [{ src, name: "wide.png" }], index: 0 }}
+        onClose={vi.fn()}
+      />,
+      { router: false },
+    );
+    const reset = screen.getByRole("button", { name: "Reset zoom" });
+    await expect.element(reset).toHaveTextContent("100%");
+
+    const region = screen.getByRole("region", { name: "wide.png, zoomable image" });
+    const box = region.element().getBoundingClientRect();
+    const frame = window.frameElement?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const pinches: boolean[] = [];
+    const listener = new AbortController();
+    using _listener = { [Symbol.dispose]: () => listener.abort() };
+    window.addEventListener("wheel", (event) => pinches.push(event.defaultPrevented), {
+      signal: listener.signal,
+    });
+    // A trackpad pinch reaches the page as a ctrlKey wheel.
+    await cdp().send("Input.dispatchMouseEvent", {
+      type: "mouseWheel",
+      x: frame.left + box.left + box.width / 2,
+      y: frame.top + box.top + box.height / 2,
+      deltaX: 0,
+      deltaY: -100,
+      modifiers: 2,
+    });
+    await vi.waitFor(() => expect(reset.element().textContent).not.toBe("100%"));
+    // The browser's own page zoom never sees it.
+    expect(pinches).toEqual([true]);
+
+    await userEvent.click(reset);
+    await expect.element(reset).toHaveTextContent("100%");
+    await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    await expect.element(reset).toHaveTextContent("150%");
+    await userEvent.keyboard("0");
+    await expect.element(reset).toHaveTextContent("100%");
+  });
 });

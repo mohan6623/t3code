@@ -81,6 +81,46 @@ describe("HtmlRenderDocument", () => {
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 
+  // Fork: a pinch over the full-screen page zooms the viewer, not the page or the app.
+  it("zooms the fullscreen viewer with a pinch over the page", async () => {
+    const html =
+      injectHtmlRenderBootstrap(
+        `<!doctype html><html><body><p style="height:900px">Report</p><script>parent.postMessage("Preview loaded", "*");</script></body></html>`,
+      ) + HTML_RENDER_ESCAPE_SCRIPT;
+    const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
+    const loaded = new Promise<void>((resolve) =>
+      window.addEventListener("message", (event) => {
+        if (event.data === "Preview loaded") resolve();
+      }),
+    );
+    await using screen = await render(
+      <HtmlRenderDialog
+        src={src}
+        htmlRender={{ attachmentId: "report", title: "Report", height: 300 }}
+        onClose={vi.fn()}
+      />,
+    );
+    await loaded;
+    const reset = screen.getByRole("button", { name: "Reset zoom" });
+    await expect.element(reset).toHaveTextContent("100%");
+
+    const box = page.getByRole("dialog").getByTitle("Report").element().getBoundingClientRect();
+    const frame = window.frameElement?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    await cdp().send("Input.dispatchMouseEvent", {
+      type: "mouseWheel",
+      x: frame.left + box.left + 40,
+      y: frame.top + box.top + 40,
+      deltaX: 0,
+      deltaY: -100,
+      modifiers: 2,
+    });
+    await vi.waitFor(() => expect(reset.element().textContent).not.toBe("100%"));
+
+    await userEvent.click(reset);
+    await expect.element(reset).toHaveTextContent("100%");
+  });
+
   it("reports the page's first height and ignores messages from other windows", async () => {
     using pageUrl = (() => {
       const page = `<script>parent.postMessage(${JSON.stringify(sizeChanged(321))}, "*");</script>`;

@@ -147,6 +147,7 @@ import {
   WorkGroupToggleTimelineRow,
 } from "./TimelineWorkGroupRows";
 import { ViewedImagesTimelineRow } from "./TimelineWorkEntryRow";
+import { threadGalleryImages, widenToThreadGallery } from "./threadImageGallery";
 import { UserMessageRow } from "./TimelineUserMessageRow";
 import {
   AssistantTimelineRow,
@@ -1407,6 +1408,20 @@ const ConversationTimeline = memo(function ConversationTimeline({
       .filter(isVisiblePendingApproval)
       .map((approval) => [approval.requestId, approval]),
   );
+  // Fork: built at click time, so streaming never pays for the thread's image list.
+  const expandThreadImage = useStableCallback((preview: ExpandedImagePreview) =>
+    onImageExpand(
+      widenToThreadGallery(
+        threadGalleryImages(timelineEntries, {
+          environmentId: citationThreadRef?.environmentId ?? activeThreadEnvironmentId,
+          threadId: citationThreadRef?.threadId,
+          workspaceRoot,
+          markdownCwd,
+        }),
+        preview,
+      ),
+    ),
+  );
   const sharedState: TimelineRowSharedState = {
     pendingApprovals: pendingApprovalsByRequestId,
     respondingRequestIds,
@@ -1429,7 +1444,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onRevertToTurnCount,
     onRunShellCommand,
     findActive,
-    onImageExpand,
+    onImageExpand: expandThreadImage,
     onFileOpen,
     onUseArtifactTemplate,
     onSendAppMessage,

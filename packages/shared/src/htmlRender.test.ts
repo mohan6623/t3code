@@ -5,6 +5,7 @@ import {
   injectHtmlRenderBootstrap,
   readHtmlRenderImageRequest,
   readHtmlRenderLinkRequest,
+  readHtmlRenderZoomWheel,
 } from "./htmlRender.ts";
 import { htmlRenderFromToolItem } from "./toolOutput.ts";
 
@@ -93,6 +94,22 @@ describe("readHtmlRenderLinkRequest", () => {
     expect(
       readHtmlRenderLinkRequest({ type: "t3-html-render-link", url: "https://example.com" }),
     ).toBeUndefined();
+  });
+});
+
+describe("readHtmlRenderZoomWheel", () => {
+  const message = (params: unknown) => ({
+    jsonrpc: "2.0",
+    method: "t3/notifications/zoom-wheel",
+    params,
+  });
+
+  it("reads a forwarded pinch and rejects malformed ones", () => {
+    const pinch = { deltaY: -4, deltaMode: 0, x: 10, y: 20, width: 800 };
+    expect(readHtmlRenderZoomWheel(message(pinch))).toEqual(pinch);
+    expect(readHtmlRenderZoomWheel(message({ ...pinch, width: 0 }))).toBeUndefined();
+    expect(readHtmlRenderZoomWheel(message({ ...pinch, deltaY: "4" }))).toBeUndefined();
+    expect(readHtmlRenderZoomWheel({ ...message(pinch), method: "other" })).toBeUndefined();
   });
 });
 

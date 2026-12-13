@@ -283,6 +283,8 @@ const SIZE_CHANGED_METHOD = "ui/notifications/size-changed";
 const SHORTCUTS_METHOD = "t3/notifications/shortcuts";
 const KEY_DOWN_METHOD = "t3/notifications/keydown";
 const OPEN_IMAGE_METHOD = "t3/notifications/open-image";
+// Fork: a pinch over the full-screen page zooms the viewer around it.
+const ZOOM_WHEEL_METHOD = "t3/notifications/zoom-wheel";
 
 export const HTML_RENDER_FULLSCREEN_PARAM = "t3-fullscreen";
 
@@ -304,8 +306,48 @@ if (window.parent !== window) {
     window.addEventListener("keydown", forward);
     setTimeout(() => window.removeEventListener("keydown", forward));
   }, true);
+  // A pinch is a ctrlKey wheel; one the page did not take zooms the viewer, not the frame.
+  window.addEventListener("wheel", (event) => {
+    if (!event.isTrusted || !event.ctrlKey || event.defaultPrevented) return;
+    event.preventDefault();
+    window.parent.postMessage({
+      jsonrpc: "2.0",
+      method: ${JSON.stringify(ZOOM_WHEEL_METHOD)},
+      params: {
+        deltaY: event.deltaY,
+        deltaMode: event.deltaMode,
+        x: event.clientX,
+        y: event.clientY,
+        width: window.innerWidth,
+      },
+    }, "*");
+  }, { passive: false });
 }
 </script>`;
+
+/** Fork: a pinch the full-screen page forwarded, in the page's own coordinates. */
+export function readHtmlRenderZoomWheel(data: unknown):
+  | {
+      readonly deltaY: number;
+      readonly deltaMode: number;
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+    }
+  | undefined {
+  if (typeof data !== "object" || data === null) return undefined;
+  const { jsonrpc, method, params } = data as Record<string, unknown>;
+  if (jsonrpc !== "2.0" || method !== ZOOM_WHEEL_METHOD) return undefined;
+  if (typeof params !== "object" || params === null) return undefined;
+  const { deltaY, deltaMode, x, y, width } = params as Record<string, unknown>;
+  const finite = (value: unknown): value is number =>
+    typeof value === "number" && Number.isFinite(value);
+  if (!finite(deltaY) || !finite(deltaMode) || !finite(x) || !finite(y) || !finite(width)) {
+    return undefined;
+  }
+  if (width <= 0) return undefined;
+  return { deltaY, deltaMode, x, y, width };
+}
 
 export function readHtmlRenderContentHeight(data: unknown): number | undefined {
   if (typeof data !== "object" || data === null) return undefined;

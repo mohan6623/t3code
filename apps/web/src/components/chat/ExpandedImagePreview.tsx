@@ -39,6 +39,12 @@ export interface ExpandedImageItem {
   originalUrl?: string;
   srcFragment?: string;
   actionsSource?: MediaActionSource;
+  /** Fork: names the image across the thread's gallery when neither its asset nor src can. */
+  galleryKey?: string;
+}
+
+export function attachmentGalleryKey(attachmentId: string): string {
+  return `attachment:${attachmentId}`;
 }
 
 export interface ExpandedImagePreview {
@@ -222,6 +228,7 @@ export function buildExpandedImagePreview(
       src: image.src,
       name: image.name,
       mimeType: image.mimeType,
+      galleryKey: attachmentGalleryKey(image.id),
       ...(onSaveImageEdit && image.file
         ? {
             edit: {

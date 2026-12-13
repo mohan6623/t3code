@@ -21,6 +21,7 @@ import {
   readHtmlRenderImageRequest,
   readHtmlRenderKeyDown,
   readHtmlRenderLinkRequest,
+  readHtmlRenderZoomWheel,
 } from "@t3tools/shared/htmlRender";
 import {
   isMacPlatform,
@@ -316,6 +317,13 @@ export function HtmlRenderDocument(props: {
   readonly threadRef?: ScopedThreadRef | undefined;
   readonly onContentHeight?: (height: number) => void;
   readonly onUnhandledEscape?: () => void;
+  /** Fork: a pinch over a full-screen page, in viewport coordinates. */
+  readonly onZoomWheel?: (wheel: {
+    readonly deltaY: number;
+    readonly deltaMode: number;
+    readonly clientX: number;
+    readonly clientY: number;
+  }) => void;
   /** Keeps the page's scrollIntoView calls from scrolling the host, for frames inline in the chat. */
   readonly containScroll?: boolean | undefined;
   /** Reports fullscreen changes so virtualized rows can stay mounted. */
@@ -424,6 +432,18 @@ export function HtmlRenderDocument(props: {
     const height = readHtmlRenderContentHeight(event.data);
     if (height !== undefined) {
       props.onContentHeight?.(height);
+      return;
+    }
+    const zoomWheel = readHtmlRenderZoomWheel(event.data);
+    if (zoomWheel !== undefined) {
+      const bounds = frame.getBoundingClientRect();
+      const scale = bounds.width / zoomWheel.width;
+      props.onZoomWheel?.({
+        deltaY: zoomWheel.deltaY,
+        deltaMode: zoomWheel.deltaMode,
+        clientX: bounds.left + zoomWheel.x * scale,
+        clientY: bounds.top + zoomWheel.y * scale,
+      });
       return;
     }
     if (frame.ownerDocument.activeElement !== frame) return;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { serializeComposerFileLink } from "./composerTrigger.ts";
 import {
   extractInlineCodeSpans,
+  extractMarkdownImages,
   extractMarkdownLinkHrefs,
   resolveMarkdownFileLinkTarget,
 } from "./markdownLinks.ts";
@@ -170,6 +171,26 @@ describe("extractInlineCodeSpans", () => {
     ["![[`./a/shared.ts`](y) `./c.ts`](i.png) `./b/shared.ts`", ["./b/shared.ts"]],
   ])("skips code spans inside link and image labels in %j", (markdown, spans) => {
     expect(extractInlineCodeSpans(markdown)).toEqual(spans);
+  });
+});
+
+describe("extractMarkdownImages", () => {
+  it("lists shown images in order, skipping code and linked badges", () => {
+    expect(
+      extractMarkdownImages(
+        [
+          "![first](a.png) text ![](<b c.png>)",
+          "```",
+          "![code](skip.png)",
+          "```",
+          "[![badge](badge.svg)](https://example.com) `![span](skip.png)` ![last](d.png)",
+        ].join("\n"),
+      ),
+    ).toEqual([
+      { src: "a.png", alt: "first" },
+      { src: "b c.png", alt: "" },
+      { src: "d.png", alt: "last" },
+    ]);
   });
 });
 

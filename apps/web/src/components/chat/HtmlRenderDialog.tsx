@@ -7,12 +7,19 @@ import {
 import { useGT } from "gt-react";
 import { MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { observeResize } from "~/lib/observeResize";
 
 import { HtmlRenderDocument } from "../files/BrowserDocumentFrame";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
+import { wheelZoomFactor } from "./ZoomableImage";
+
+// Fork: the page zooms like a picture, around the pinch, at the layout it has at 100%.
+const MIN_ZOOM = 0.5;
+const MAX_ZOOM = 4;
+const CARD_PADDING = 16;
 
 export function HtmlRenderDialog(props: {
   readonly src: string;
@@ -24,6 +31,7 @@ export function HtmlRenderDialog(props: {
   const { title } = props.htmlRender;
   const [zoom, setZoom] = useState(1);
   const previewRef = useRef<HTMLIFrameElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(HTML_RENDER_COLUMN_WIDTH);
   // A callback ref, since the popup can mount after this component's first commit.
   const measureBox = (box: HTMLDivElement) => {
@@ -34,33 +42,77 @@ export function HtmlRenderDialog(props: {
     });
   };
   const [contentHeight, setContentHeight] = useState<number>();
-  // Zoom divides the page's layout width, so the page reflows to fill the card
-  // at every level, and the frame is as tall as the page so only the card scrolls.
-  const height = htmlRenderFrameHeight(props.htmlRender, width / zoom, contentHeight);
+  // The page keeps the card's width as its layout width; zoom scales that layout, so the
+  // spot under a pinch stays under it, and the frame is as tall as the page so only the card scrolls.
+  const height = htmlRenderFrameHeight(props.htmlRender, width, contentHeight);
+  const changeZoom = (next: number, point?: { readonly x: number; readonly y: number }) => {
+    const card = cardRef.current;
+    const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
+    if (!card || clamped === zoom) return;
+    const bounds = card.getBoundingClientRect();
+    const x = point
+      ? Math.min(card.clientWidth, Math.max(0, point.x - bounds.left))
+      : card.clientWidth / 2;
+    const y = point
+      ? Math.min(card.clientHeight, Math.max(0, point.y - bounds.top))
+      : card.clientHeight / 2;
+    const anchorX = (card.scrollLeft + x - CARD_PADDING) / zoom;
+    const anchorY = (card.scrollTop + y - CARD_PADDING) / zoom;
+    // The new size must be laid out before the scroll position can keep the anchor in place.
+    flushSync(() => setZoom(clamped));
+    card.scrollLeft = anchorX * clamped + CARD_PADDING - x;
+    card.scrollTop = anchorY * clamped + CARD_PADDING - y;
+  };
+  const zoomWheel = (wheel: {
+    readonly deltaY: number;
+    readonly deltaMode: number;
+    readonly clientX: number;
+    readonly clientY: number;
+  }) => {
+    if (wheel.deltaY === 0) return;
+    changeZoom(zoom * wheelZoomFactor(wheel, cardRef.current?.clientHeight ?? 0), {
+      x: wheel.clientX,
+      y: wheel.clientY,
+    });
+  };
+  // A pinch beside the page must zoom it, not the app; React's onWheel is passive.
+  const attachPinchZoom = (popup: HTMLDivElement | null) => {
+    if (!popup) return;
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      zoomWheel(event);
+    };
+    popup.addEventListener("wheel", wheel, { passive: false });
+    return () => popup.removeEventListener("wheel", wheel);
+  };
   return (
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
       <DialogPopup
         variant="media"
         showCloseButton={false}
         bottomStickOnMobile={false}
-        className="row-start-1"
+        className="row-start-1 h-full max-h-full w-full max-w-full"
+        ref={attachPinchZoom}
         initialFocus={previewRef}
       >
         <DialogTitle className="sr-only">{gt`Expanded ${{ title }} preview`}</DialogTitle>
-        {/* 1144px is the widest the server measures a page; pages are written for the reply column and stretch badly beyond it. */}
-        <div className="relative w-[min(92vw,1176px)]">
+        <div className="relative flex size-full min-h-0 flex-col">
           <Button
             aria-label={gt`Close`}
             size="icon-xs"
             variant="media-close"
-            className="absolute right-0 -top-10 z-20"
+            className="absolute end-3 top-3 z-20"
             onClick={props.onClose}
           >
             <XIcon />
           </Button>
-          <div className="max-h-[min(86vh,calc(100vh-160px))] overflow-y-auto overscroll-contain rounded-lg bg-background p-4 shadow-2xl ring-1 ring-border/70">
+          <div
+            ref={cardRef}
+            className="min-h-0 flex-1 overflow-auto overscroll-contain scrollbar-gutter-both rounded-lg bg-background p-4 shadow-2xl ring-1 ring-border/70"
+          >
             <div ref={measureBox}>
-              <div style={{ zoom, height }}>
+              <div className="mx-auto" style={{ width, height, zoom }}>
                 <HtmlRenderDocument
                   frameRef={previewRef}
                   src={props.src}
@@ -69,6 +121,7 @@ export function HtmlRenderDialog(props: {
                   className="block size-full outline-none"
                   onContentHeight={setContentHeight}
                   onUnhandledEscape={props.onClose}
+                  onZoomWheel={zoomWheel}
                 />
               </div>
             </div>
@@ -80,8 +133,8 @@ export function HtmlRenderDialog(props: {
                 aria-label={gt`Zoom out`}
                 size="icon-sm"
                 variant="overlay"
-                disabled={zoom === 0.5}
-                onClick={() => setZoom((value) => value - 0.25)}
+                disabled={zoom <= MIN_ZOOM}
+                onClick={() => changeZoom(zoom - 0.25)}
               >
                 <MinusIcon />
               </Button>
@@ -89,7 +142,7 @@ export function HtmlRenderDialog(props: {
                 aria-label={gt`Reset zoom`}
                 size="sm"
                 variant="overlay"
-                onClick={() => setZoom(1)}
+                onClick={() => changeZoom(1)}
               >
                 {Math.round(zoom * 100)}%
               </Button>
@@ -97,8 +150,8 @@ export function HtmlRenderDialog(props: {
                 aria-label={gt`Zoom in`}
                 size="icon-sm"
                 variant="overlay"
-                disabled={zoom === 2}
-                onClick={() => setZoom((value) => value + 0.25)}
+                disabled={zoom >= MAX_ZOOM}
+                onClick={() => changeZoom(zoom + 0.25)}
               >
                 <PlusIcon />
               </Button>

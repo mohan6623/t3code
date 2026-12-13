@@ -159,12 +159,48 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     if (target?.isConnected) target.focus({ preventScroll: true, focusVisible });
   };
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  // Fork: a pinch (a ctrlKey wheel) anywhere in the viewer zooms the image, never the page.
+  // React's onWheel is passive and cannot stop the browser's own zoom.
+  const attachPinchZoom = (popup: HTMLDivElement | null) => {
+    if (!popup) return;
+    const wheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      if (!editing) zoomableImageRef.current?.wheel(event);
+    };
+    popup.addEventListener("wheel", wheel, { passive: false });
+    return () => popup.removeEventListener("wheel", wheel);
+  };
   // Only a press that starts and ends on the empty area closes; a drag across it does not.
   const emptyAreaPressRef = useRef(false);
   const imageCount = preview.images.length;
   const index =
     imageCount > 0 ? (((preview.index + imageOffset) % imageCount) + imageCount) % imageCount : 0;
-  const previewItem = preview.images[index];
+  const shownItem = preview.images[index];
+  // Fork: thread-gallery images carry only their asset; mint a URL when one is shown.
+  const pendingAsset =
+    shownItem && shownItem.type !== "video" && shownItem.src === null
+      ? shownItem.actionsSource?.asset
+      : undefined;
+  const pendingAssetUrl = useAssetUrlState(
+    pendingAsset?.environmentId ?? null,
+    pendingAsset?.resource ?? null,
+  );
+  const pendingAssetSrc =
+    pendingAsset && pendingAssetUrl._tag === "Success"
+      ? pendingAssetUrl.url + (shownItem?.srcFragment ?? "")
+      : null;
+  const previewItem =
+    shownItem && pendingAssetSrc !== null
+      ? {
+          ...shownItem,
+          src: pendingAssetSrc,
+          ...(shownItem.actionsSource
+            ? { actionsSource: { ...shownItem.actionsSource, src: pendingAssetSrc } }
+            : {}),
+        }
+      : shownItem;
+  const pendingAssetLoading = pendingAsset !== undefined && pendingAssetUrl._tag === "Loading";
   const editedImage = editedImages[index];
   const item =
     previewItem && editedImage
@@ -224,7 +260,13 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || isContextMenuOpen() || event.target instanceof HTMLVideoElement)
       return;
-    if (!editing && zoomableImageRef.current?.pan(event.key)) {
+    if (
+      !editing &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      zoomableImageRef.current?.key(event.key)
+    ) {
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -284,7 +326,9 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         mediaControlsPlacement="inside"
         showCloseButton={false}
         bottomStickOnMobile={false}
-        className="row-start-1 h-full max-h-[92vh] w-[92vw] max-w-[92vw] items-center justify-center overflow-visible [--media-width:92vw] [--media-height:min(calc((100vh-var(--native-titlebar-height,0px))*0.86),calc(100vh-var(--native-titlebar-height,0px)-160px))] sm:[--media-width:calc(92vw-96px)]"
+        // Fork: fills the window; ZoomableImage's VIEWER_RESERVED_* sizes match these variables.
+        className="row-start-1 h-full max-h-full w-full max-w-full items-center justify-center overflow-visible [--media-width:calc(100vw-32px)] [--media-height:calc(100vh-var(--native-titlebar-height,0px)-88px)] sm:[--media-width:calc(100vw-120px)]"
+        ref={attachPinchZoom}
         onKeyDown={onKeyDown}
         initialFocus={closeButtonRef}
         finalFocus={() => returnFocus.target}
@@ -345,6 +389,12 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                   className="h-[min(var(--media-height),40rem)] w-[min(var(--media-width),42rem)] transition-opacity duration-140 ease-out starting:opacity-0 rounded-lg border border-border/70 bg-background p-4 text-xs leading-5 shadow-2xl motion-reduce:transition-none"
                 />
               ) : null
+            ) : pendingAssetLoading ? (
+              <div
+                role="status"
+                aria-label={gt`Loading image`}
+                className={EXPANDED_MEDIA_STATE_CLASS_NAME}
+              />
             ) : item.src === null || failedImageSrc === item.src ? (
               <ExpandedMediaFailure>
                 <p>
@@ -382,9 +432,17 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
               />
             )}
             <div className="mt-2 flex max-w-[var(--media-width)] items-center justify-center gap-1.5 text-xs text-white/80 max-sm:px-10">
-              <span className="truncate" aria-live="polite" aria-atomic="true">
-                {item.name}
-                {preview.images.length > 1 ? ` (${index + 1}/${preview.images.length})` : ""}
+              <span
+                className="flex min-w-0 items-center gap-1.5"
+                aria-live="polite"
+                aria-atomic="true"
+              >
+                <span className="truncate">{item.name}</span>
+                {preview.images.length > 1 ? (
+                  <span className="shrink-0 text-white/60 tabular-nums">
+                    {gt`${{ position: index + 1 }} / ${{ total: preview.images.length }}`}
+                  </span>
+                ) : null}
               </span>
               {accessibilityDetails && item.source ? (
                 <SharedTooltipTrigger

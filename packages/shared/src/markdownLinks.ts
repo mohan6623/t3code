@@ -1062,6 +1062,20 @@ export function extractMarkdownLinkHrefs(text: string): string[] {
   return hrefs.map(({ href }) => href);
 }
 
+/** Fork: the `![alt](src)` images a reader sees, in order; an image inside a link is its label. */
+export function extractMarkdownImages(text: string): Array<{ src: string; alt: string }> {
+  const markdown = normalizeLoneCarriageReturns(text);
+  const images: Array<{ src: string; alt: string; start: number }> = [];
+  visitLinkTails(markdown, (href, from, _to, start, image) => {
+    if (!image) {
+      while ((images.at(-1)?.start ?? -Infinity) > start) images.pop();
+    } else if (href) {
+      images.push({ src: href, alt: markdown.slice(start + 2, from - 1), start });
+    }
+  });
+  return images.map(({ src, alt }) => ({ src, alt }));
+}
+
 export function resolveMarkdownFileLinkTarget(
   href: string | undefined,
   cwd?: string,

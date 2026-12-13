@@ -59,15 +59,33 @@ function lastTextLine(editor: HTMLElement): TextLine | null {
   return last;
 }
 
-/** Scrolls a clamped editor so its last line of text shows, not a trailing empty line. */
-export function revealLastTextLine(editor: HTMLElement): void {
+/** Centres the last line of text in an editor one line tall, past any trailing empty line. */
+function revealLastTextLine(editor: HTMLElement): void {
   const line = lastTextLine(editor);
-  editor.scrollTop = editor.scrollHeight;
   if (line === null) return;
   const box = editor.getBoundingClientRect();
-  const paddingBottom = Number.parseFloat(getComputedStyle(editor).paddingBottom) || 0;
-  const overshoot = box.bottom - paddingBottom - line.bottom;
-  if (overshoot > 1) editor.scrollTop -= overshoot;
+  // Centres, not edges: a text rect is the font's height, which is shorter than its line.
+  const offset = (line.top + line.bottom - box.top - box.bottom) / 2;
+  // Less than a pixel is the browser rounding the scroll position, not another line.
+  if (Math.abs(offset) >= 1) editor.scrollTop += offset;
+}
+
+/**
+ * Fork: keeps the folded prompt on its last whole line until the returned cleanup runs. Dictation
+ * adds text, the window rewraps it, and the browser scrolls to the caret, all while folded.
+ */
+export function holdLastTextLine(editor: HTMLElement): () => void {
+  const reveal = () => revealLastTextLine(editor);
+  reveal();
+  editor.addEventListener("scroll", reveal);
+  const mutations = new MutationObserver(reveal);
+  mutations.observe(editor, { childList: true, characterData: true, subtree: true });
+  const stopResize = observeResize([editor], reveal);
+  return () => {
+    editor.removeEventListener("scroll", reveal);
+    mutations.disconnect();
+    stopResize();
+  };
 }
 
 function measureComposerActionRow(row: HTMLElement): ComposerActionRowLayout | null {

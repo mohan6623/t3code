@@ -86,7 +86,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         ) : (
           <FolderIcon className="size-3" />
         )}
-        <ComposerContextLabel>
+        <ComposerContextLabel fold="workspace">
           {forceNewWorktree
             ? resolveEnvModeLabel("worktree", m)
             : resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode, m)}
@@ -147,7 +147,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         ) : (
           <FolderIcon className="size-3" />
         )}
-        <ComposerContextLabel>
+        <ComposerContextLabel fold="workspace">
           <SelectValue />
         </ComposerContextLabel>
       </SharedTooltipTrigger>

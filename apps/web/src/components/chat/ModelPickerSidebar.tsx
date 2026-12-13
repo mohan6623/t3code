@@ -2,7 +2,7 @@ import { Toolbar } from "@base-ui/react/toolbar";
 import { type ProviderInstanceId } from "@t3tools/contracts";
 import { memo, type Dispatch, type SetStateAction, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { PlusIcon, StarIcon } from "lucide-react";
+import { PlusIcon, SearchIcon, StarIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
@@ -145,6 +145,8 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
   selectedInstanceId: ProviderInstanceId | "favorites";
   onSelectInstance: (instanceId: ProviderInstanceId | "favorites") => void;
   onFocusSearch: () => void;
+  /** Fork: swaps this row for the search field. */
+  onOpenSearch: () => void;
   instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
   showFavorites?: boolean;
   disabledInstanceIds?: ReadonlySet<ProviderInstanceId>;
@@ -222,6 +224,32 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
             />
           ))}
         </div>
+      </div>
+      <div className="shrink-0">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Toolbar.Button
+                className={cn(
+                  RAIL_BUTTON_CLASS_NAME,
+                  "text-muted-foreground hover:text-foreground focus-visible:text-foreground",
+                )}
+                onClick={props.onOpenSearch}
+                type="button"
+                aria-label={gt`Search models`}
+              >
+                <SearchIcon className="size-4 shrink-0" aria-hidden />
+              </Toolbar.Button>
+            }
+          />
+          <TooltipPopup
+            side={PICKER_TOOLTIP_SIDE}
+            sideOffset={PICKER_TOOLTIP_SIDE_OFFSET}
+            align="center"
+          >
+            {gt`Search models`}
+          </TooltipPopup>
+        </Tooltip>
       </div>
       {props.onRefresh ? (
         <div className="shrink-0" data-model-picker-refresh="true">

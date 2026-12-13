@@ -126,6 +126,8 @@ export function resolveContextStripLabelsCompact(input: {
  * the last resort), the "…" menu, the usage bars, and the account initials.
  */
 export const DOCK_FOLD_ORDER = [
+  // "Current checkout": its folder icon says it, and the names below need the room.
+  "workspace-label",
   // Branch, PR and environment chips: the text folds, the icon stays.
   "context-labels",
   // Effort, access, mode, Build: label to icon, then into the "…" menu, last control first.
@@ -147,7 +149,7 @@ export const CONTEXT_STRIP_FOLD_STEPS: readonly DockFoldStep[] = DOCK_FOLD_ORDER
 );
 
 /** 0 shows everything; level n applies the first n strip steps. */
-export type ContextStripFoldLevel = 0 | 1 | 2 | 3;
+export type ContextStripFoldLevel = 0 | 1 | 2 | 3 | 4;
 
 export function contextStripFoldStepLevel(step: DockFoldStep): ContextStripFoldLevel {
   return (CONTEXT_STRIP_FOLD_STEPS.indexOf(step) + 1) as ContextStripFoldLevel;
@@ -167,6 +169,7 @@ export function contextStripFoldUsesCollapsedControls(level: number): boolean {
 
 /** The strip levels each folding part shows on, first and last, keyed by its fold name. */
 export const CONTEXT_STRIP_PART_LEVELS: Record<string, readonly [number, number]> = {
+  workspace: [0, contextStripFoldStepLevel("workspace-label") - 1],
   // A chip label (`data-composer-label` with no fold name).
   label: [0, contextStripFoldStepLevel("context-labels") - 1],
   timer: [0, contextStripFoldStepLevel("cache-timer") - 1],
@@ -177,6 +180,7 @@ export const CONTEXT_STRIP_PART_LEVELS: Record<string, readonly [number, number]
 export function contextStripFoldAttributes(level: ContextStripFoldLevel) {
   const at = (step: DockFoldStep) => (level >= contextStripFoldStepLevel(step) ? "" : undefined);
   return {
+    "data-fold-workspace": at("workspace-label"),
     "data-compact": at("context-labels"),
     "data-fold-timer": at("cache-timer"),
     "data-fold-figures": at("usage-figures"),

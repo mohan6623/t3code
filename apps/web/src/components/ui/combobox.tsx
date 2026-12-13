@@ -109,19 +109,40 @@ function ComboboxInput({
   );
 }
 
-function ComboboxSearchInput(props: React.ComponentProps<typeof ComboboxInput>) {
+function ComboboxSearchInput({
+  variant = "underline",
+  ...props
+}: React.ComponentProps<typeof ComboboxInput> & {
+  /** Fork: `filled` is a rounded field that shares a row with buttons of its own height. */
+  variant?: "underline" | "filled";
+}) {
+  const filled = variant === "filled";
   return (
-    <label className="block min-w-0 shrink-0 cursor-text px-3 pt-2.5">
-      <div className="relative -translate-y-px border-b border-border/70 pb-1.5 transition-colors focus-within:border-ring">
+    <label className={cn("block min-w-0 cursor-text", filled ? "flex-1" : "shrink-0 px-3 pt-2.5")}>
+      <div
+        className={
+          filled
+            ? "relative h-8 rounded-lg bg-foreground/6"
+            : "relative -translate-y-px border-b border-border/70 pb-1.5 transition-colors focus-within:border-ring"
+        }
+      >
         <SearchIcon
           aria-hidden="true"
-          className="pointer-events-none absolute top-1.5 left-0 size-4 shrink-0 text-muted-foreground/55"
+          className={cn(
+            "pointer-events-none absolute size-4 shrink-0 text-muted-foreground/55",
+            filled ? "top-2 left-2" : "top-1.5 left-0",
+          )}
         />
         <ComboboxInput
           // The wrapping label has no text, so without this the field has no accessible name.
           aria-label={props.placeholder}
           {...props}
-          className="flex w-full [&_input]:h-6.5 [&_input]:ps-5 [&_input]:font-sans [&_input]:leading-6.5"
+          className={cn(
+            "flex w-full [&_input]:font-sans",
+            filled
+              ? "[&_input]:h-8 [&_input]:ps-7.5 [&_input]:leading-8"
+              : "[&_input]:h-6.5 [&_input]:ps-5 [&_input]:leading-6.5",
+          )}
           showTrigger={false}
           size="sm"
           unstyled

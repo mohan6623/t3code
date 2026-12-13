@@ -8,6 +8,8 @@ import {
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { render } from "../../../test/render";
 import { Combobox, ComboboxList } from "../ui/combobox";
 import { ComposerFooterModeControls } from "./ComposerFooterControls";
@@ -163,6 +165,38 @@ it("toggles Fast from the standalone lightning button and keeps Fast out of the 
   expect(onModelOptionsChange).toHaveBeenLastCalledWith(
     expect.arrayContaining([{ id: "reasoningEffort", value: "high" }]),
   );
+});
+
+it.each([
+  { current: "medium", stops: ["Low", "Medium"] },
+  // The level in use stays, so the slider always shows where it stands.
+  { current: "high", stops: ["Low", "Medium", "High"] },
+])("leaves hidden levels off the slider while $current is in use", async ({ current, stops }) => {
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, hiddenEffortLevels: ["high"] });
+  try {
+    await using _screen = await render(
+      <ComposerEffortSliderPicker
+        provider={ProviderDriverKind.make("codex")}
+        instanceId={ProviderInstanceId.make("codex")}
+        models={[codexModel]}
+        model="gpt-5.4"
+        modelOptions={[{ id: "reasoningEffort", value: current }]}
+        isComposerOwned
+        onModelOptionsChange={() => {}}
+      />,
+      { router: false },
+    );
+    await page.getByRole("button").click();
+    const slider = page.getByRole("slider", { name: "Reasoning" });
+    await expect.element(slider).toHaveAttribute("aria-valuemax", String(stops.length - 1));
+    const labels = [...slider.element().parentElement!.querySelectorAll("button")];
+    expect(labels.map((label) => label.textContent)).toEqual(stops);
+
+    await slider.click({ button: "right" });
+    await expect.element(page.getByText("Show in effort slider")).toBeVisible();
+  } finally {
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  }
 });
 
 it("opens only the permissions slider from the composer mode button", async () => {

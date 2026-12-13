@@ -24,13 +24,12 @@ import { cn } from "~/lib/utils";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { resolveComposerDraftKey, useComposerDraftStore } from "../../composerDraftStore";
+import { modelOptionsWithEffort, renderProviderTraitsMenuContent } from "./composerProviderState";
 import {
   renderComposerFastToggle,
-  renderProviderTraitsMenuContent,
-  modelOptionsWithEffort,
+  renderComposerTraitsPicker,
   renderProviderTraitsPanel,
-  renderProviderTraitsPicker,
-} from "./composerProviderState";
+} from "./composerTraitsControls";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 
 /**
@@ -198,8 +197,8 @@ export function ComposerControlsBar(props: {
     promptUltrathink,
     onPromptEdit,
     isComposerOwned: true,
-  } satisfies Parameters<typeof renderProviderTraitsPicker>[0];
-  const providerTraitsPicker = renderProviderTraitsPicker(providerTraitsPickerInput);
+  } satisfies Parameters<typeof renderComposerTraitsPicker>[0];
+  const providerTraitsPicker = renderComposerTraitsPicker(providerTraitsPickerInput);
   // Fork: the picker's own panel sets effort, traits and permissions without leaving it.
   const modelPickerPermissionsChip = (
     <ModelPickerPermissionsChip
@@ -216,7 +215,7 @@ export function ComposerControlsBar(props: {
     size: composerControlsCollapsed ? "xs" : "sm",
     disabled: providerCatalogPending || isSendBusy,
   });
-  const restingProviderTraitsPicker = renderProviderTraitsPicker({
+  const restingProviderTraitsPicker = renderComposerTraitsPicker({
     ...providerTraitsPickerInput,
     size: composerControlsCollapsed ? "xs" : "sm",
     hidden: restingHiddenBlockCount > 1,

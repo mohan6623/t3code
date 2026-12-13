@@ -28,7 +28,8 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon, XIcon } from "lucide-react";
+import { Button } from "../ui/button";
 import { ModelListRow } from "./ModelListRow";
 import { ModelPickerSidebar } from "./ModelPickerSidebar";
 import { useProviderWorkspaceSnapshotRefresh } from "./useProviderWorkspaceSnapshotRefresh";
@@ -178,11 +179,11 @@ function adjacentModelPickerProvider(input: {
 
 const EMPTY_MODEL_JUMP_LABELS = new Map<string, string>();
 const MODEL_LIST_ESTIMATED_ITEM_SIZE = 52;
-// Rendered heights in `--spacing` units. Chrome is the search box and list padding, plus a 1px border.
+// Rendered heights in `--spacing` units. Chrome is the list padding, plus a 1px border.
 const ROW_UNITS = 8;
 const ROW_SEPARATOR_UNITS = 0.5;
-const LIST_CHROME_UNITS = 15.5;
-// Fork: the provider tab row under the search box (py-1.5 around size-8 buttons, plus its border).
+const LIST_CHROME_UNITS = 5;
+// Fork: the top row, provider tabs or the search field (py-1.5 around size-8, plus its border).
 const TABS_UNITS = 11.25;
 
 function ModelListSeparator() {
@@ -419,6 +420,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     onOpenProviderSetup,
   } = props;
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const modelListRef = useRef<LegendListRef | null>(null);
   const pickerContentRef = useRef<HTMLDivElement>(null);
   const view = useOwnerWindow();
@@ -734,7 +736,14 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     }
     return [...available, ...disabled];
   })();
-  const showSidebar = !isSearching && sidebarInstanceEntries.length > 0;
+  // Fork: the search shares the provider row. It stays focused while hidden, so typing opens it.
+  const hasProviderTabs = sidebarInstanceEntries.length > 0;
+  const showSidebar = hasProviderTabs && !searchOpen && searchQuery.length === 0;
+  const closeSearch = () => {
+    setSearchQuery("");
+    setSearchOpen(false);
+    focusSearchInput();
+  };
   const instanceOrder = instanceEntries.map((entry) => entry.instanceId);
 
   const filteredModels = (() => {
@@ -957,6 +966,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         selectableUnavailableInstanceIds,
       });
       setSearchQuery("");
+      setSearchOpen(false);
       handleSelectInstance(next);
       announce(
         next === "favorites" ? gt`Favorites` : (entryByInstanceId.get(next)?.displayName ?? next),
@@ -998,7 +1008,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           isSearching
             ? { height: searchHeight }
             : {
-                minHeight: `min(calc(var(--spacing) * ${tallestTabUnits + LIST_CHROME_UNITS + (showSidebar ? TABS_UNITS : 0)} + 1px), calc(var(--spacing) * 97.75))`,
+                minHeight: `min(calc(var(--spacing) * ${tallestTabUnits + LIST_CHROME_UNITS + TABS_UNITS} + 1px), calc(var(--spacing) * 97.75))`,
               }
         }
         data-model-picker-content="true"
@@ -1050,80 +1060,109 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           }}
         >
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/40">
-            <ComboboxSearchInput
-              ref={searchInputRef}
-              placeholder={gt`Search models...`}
-              value={searchQuery}
-              onChange={(e) => {
-                if (!isSearching) setSearchHeight(pickerContentRef.current?.offsetHeight ?? 0);
-                setSearchQuery(e.target.value);
-              }}
-              onKeyDown={(e) => {
-                if (e.nativeEvent.isComposing || e.keyCode === 229) {
-                  (e as typeof e & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
-                  e.stopPropagation();
-                  return;
-                }
-                if (
-                  showSidebar &&
-                  !e.altKey &&
-                  !e.ctrlKey &&
-                  !e.metaKey &&
-                  ((e.key === "ArrowLeft" && !e.shiftKey && searchQuery.length === 0) ||
-                    (e.key === "Tab" && e.shiftKey))
-                ) {
-                  const sidebar = e.currentTarget
-                    .closest("[data-model-picker-content]")
-                    ?.querySelector("[data-model-picker-sidebar]");
-                  const button =
-                    sidebar?.querySelector<HTMLButtonElement>(
-                      'button[aria-pressed="true"]:not(:disabled)',
-                    ) ?? sidebar?.querySelector<HTMLButtonElement>("button:not(:disabled)");
-                  if (button) {
+            <div
+              className={
+                showSidebar
+                  ? "sr-only"
+                  : "flex shrink-0 items-center gap-1 border-b border-border/70 px-2 py-1.5"
+              }
+              data-model-picker-search={showSidebar ? "collapsed" : "open"}
+            >
+              <ComboboxSearchInput
+                variant="filled"
+                ref={searchInputRef}
+                placeholder={gt`Search models...`}
+                value={searchQuery}
+                onChange={(e) => {
+                  if (!isSearching) setSearchHeight(pickerContentRef.current?.offsetHeight ?? 0);
+                  setSearchQuery(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                    (
+                      e as typeof e & { preventBaseUIHandler?: () => void }
+                    ).preventBaseUIHandler?.();
+                    e.stopPropagation();
+                    return;
+                  }
+                  if (
+                    showSidebar &&
+                    !e.altKey &&
+                    !e.ctrlKey &&
+                    !e.metaKey &&
+                    ((e.key === "ArrowLeft" && !e.shiftKey && searchQuery.length === 0) ||
+                      (e.key === "Tab" && e.shiftKey))
+                  ) {
+                    const sidebar = e.currentTarget
+                      .closest("[data-model-picker-content]")
+                      ?.querySelector("[data-model-picker-sidebar]");
+                    const button =
+                      sidebar?.querySelector<HTMLButtonElement>(
+                        'button[aria-pressed="true"]:not(:disabled)',
+                      ) ?? sidebar?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+                    if (button) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      button.focus();
+                      return;
+                    }
+                  }
+                  if (e.key === "Escape") {
                     e.preventDefault();
                     e.stopPropagation();
-                    button.focus();
+                    if (hasProviderTabs && !showSidebar) closeSearch();
+                    else onRequestClose?.();
                     return;
                   }
-                }
-                if (e.key === "Escape") {
-                  e.preventDefault();
+                  if (e.key === "Enter" && highlightedModelKeyRef.current) {
+                    (
+                      e as typeof e & { preventBaseUIHandler?: () => void }
+                    ).preventBaseUIHandler?.();
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const legacyInstanceId = parseModelPickerLegacySectionKey(
+                      highlightedModelKeyRef.current,
+                    );
+                    if (legacyInstanceId) {
+                      toggleLegacySection(legacyInstanceId);
+                      return;
+                    }
+                    if (subProviderSectionByKey.has(highlightedModelKeyRef.current)) {
+                      toggleSubProviderSection(highlightedModelKeyRef.current);
+                      return;
+                    }
+                    const model = parseModelPickerModelKey(highlightedModelKeyRef.current);
+                    if (model) {
+                      handleModelSelect(model.slug, model.instanceId, e.shiftKey);
+                    }
+                    return;
+                  }
                   e.stopPropagation();
-                  onRequestClose?.();
-                  return;
-                }
-                if (e.key === "Enter" && highlightedModelKeyRef.current) {
-                  (e as typeof e & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
-                  e.preventDefault();
-                  e.stopPropagation();
-                  const legacyInstanceId = parseModelPickerLegacySectionKey(
-                    highlightedModelKeyRef.current,
-                  );
-                  if (legacyInstanceId) {
-                    toggleLegacySection(legacyInstanceId);
-                    return;
-                  }
-                  if (subProviderSectionByKey.has(highlightedModelKeyRef.current)) {
-                    toggleSubProviderSection(highlightedModelKeyRef.current);
-                    return;
-                  }
-                  const model = parseModelPickerModelKey(highlightedModelKeyRef.current);
-                  if (model) {
-                    handleModelSelect(model.slug, model.instanceId, e.shiftKey);
-                  }
-                  return;
-                }
-                e.stopPropagation();
-              }}
-              onMouseDown={(e) => e.stopPropagation()}
-              onTouchStart={(e) => e.stopPropagation()}
-            />
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+              />
+              {hasProviderTabs && !showSidebar ? (
+                <Button
+                  variant="ghost-muted"
+                  size="icon-sm"
+                  aria-label={gt`Close search`}
+                  onClick={closeSearch}
+                >
+                  <XIcon aria-hidden />
+                </Button>
+              ) : null}
+            </div>
 
             {showSidebar && (
               <ModelPickerSidebar
                 selectedInstanceId={selectedInstanceId}
                 onSelectInstance={handleSelectInstance}
                 onFocusSearch={focusSearchInput}
+                onOpenSearch={() => {
+                  setSearchOpen(true);
+                  focusSearchInput();
+                }}
                 instanceEntries={sidebarInstanceEntries}
                 showFavorites
                 {...(providerRefresh.canRefresh

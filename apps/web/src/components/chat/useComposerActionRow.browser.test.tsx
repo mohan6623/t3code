@@ -4,7 +4,7 @@ import { useState } from "react";
 import { expect, it } from "vite-plus/test";
 
 import { render } from "../../../test/render";
-import { revealLastTextLine, useComposerActionRow } from "./useComposerActionRow";
+import { holdLastTextLine, useComposerActionRow } from "./useComposerActionRow";
 
 // The composer's shape: a prompt row with the editor, and the actions at the card's bottom right.
 function Harness({ paragraphs }: { readonly paragraphs: readonly string[] }) {
@@ -48,7 +48,7 @@ it("needs no extra line when the prompt ends on an empty line", async () => {
   expect(await layoutFor(["w".repeat(60), ""])).toBe("inline");
 });
 
-it("scrolls a clamped prompt to its last line of text, past a trailing empty line", async () => {
+it("keeps a folded prompt on its last whole line as text arrives and the browser scrolls", async () => {
   await using screen = await render(
     <div data-testid="composer-editor" className="h-6 w-64 overflow-hidden text-sm leading-6">
       <p>first</p>
@@ -58,6 +58,16 @@ it("scrolls a clamped prompt to its last line of text, past a trailing empty lin
     { router: false },
   );
   const editor = screen.container.querySelector<HTMLElement>('[data-testid="composer-editor"]')!;
-  revealLastTextLine(editor);
+  const release = holdLastTextLine(editor);
+  // Past the empty last line, and on a line boundary, so no other line shows.
   expect(editor.scrollTop).toBe(24);
+
+  // The browser scrolling to a caret between two lines.
+  editor.scrollTop = 12;
+  await expect.poll(() => editor.scrollTop).toBe(24);
+
+  // Dictated text.
+  editor.lastElementChild!.textContent = "third";
+  await expect.poll(() => editor.scrollTop).toBe(48);
+  release();
 });

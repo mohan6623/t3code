@@ -586,6 +586,47 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+/* Fork: a long prompt fades at an edge it scrolls past, instead of cutting a line in half there.
+   The scroll position drives it, so nothing animates on its own. */
+@property --prompt-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --prompt-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes prompt-fade-top {
+  to {
+    --prompt-fade-top: 1.25rem;
+  }
+}
+@keyframes prompt-fade-bottom {
+  from {
+    --prompt-fade-bottom: 1.25rem;
+  }
+}
+@utility prompt-scroll-fade {
+  @supports (animation-timeline: scroll(self)) {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--prompt-fade-top),
+      black calc(100% - var(--prompt-fade-bottom)),
+      transparent
+    );
+    animation:
+      prompt-fade-top linear both,
+      prompt-fade-bottom linear both;
+    animation-timeline: scroll(self), scroll(self);
+    animation-range:
+      0 1.25rem,
+      calc(100% - 1.25rem) 100%;
+  }
+}
+
 @utility topbar-scroll-fade {
   -webkit-mask-image:
     linear-gradient(

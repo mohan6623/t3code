@@ -163,26 +163,33 @@ describe("progressive composer controls", () => {
 describe("dock priority order", () => {
   it("folds the context labels, then the controls, the timer, the figures, the name", () => {
     expect(DOCK_FOLD_ORDER).toEqual([
+      "workspace-label",
       "context-labels",
       "composer-controls",
       "cache-timer",
       "usage-figures",
       "model-name",
     ]);
-    expect(CONTEXT_STRIP_FOLD_STEPS).toEqual(["context-labels", "cache-timer", "usage-figures"]);
+    expect(CONTEXT_STRIP_FOLD_STEPS).toEqual([
+      "workspace-label",
+      "context-labels",
+      "cache-timer",
+      "usage-figures",
+    ]);
   });
 
   it("sets each fold attribute from its step's level on", () => {
-    const attributes = [0, 1, 2, 3].map((level) =>
-      Object.entries(contextStripFoldAttributes(level as 0 | 1 | 2 | 3))
+    const attributes = [0, 1, 2, 3, 4].map((level) =>
+      Object.entries(contextStripFoldAttributes(level as 0 | 1 | 2 | 3 | 4))
         .filter(([, value]) => value !== undefined)
         .map(([name]) => name),
     );
     expect(attributes).toEqual([
       [],
-      ["data-compact"],
-      ["data-compact", "data-fold-timer"],
-      ["data-compact", "data-fold-timer", "data-fold-figures"],
+      ["data-fold-workspace"],
+      ["data-fold-workspace", "data-compact"],
+      ["data-fold-workspace", "data-compact", "data-fold-timer"],
+      ["data-fold-workspace", "data-compact", "data-fold-timer", "data-fold-figures"],
     ]);
   });
 
@@ -198,42 +205,45 @@ describe("dock priority order", () => {
 
   it("shows every badge part on the levels between its steps", () => {
     expect(CONTEXT_STRIP_PART_LEVELS).toEqual({
-      label: [0, 0],
-      timer: [0, 1],
-      figures: [0, 2],
+      workspace: [0, 0],
+      label: [0, 1],
+      timer: [0, 2],
+      figures: [0, 3],
     });
   });
 });
 
 describe("resolveContextStripFoldLevel", () => {
-  const neededWidths = [600, 500, 420] as const;
+  const neededWidths = [700, 600, 500, 420] as const;
 
   it("folds in order as the strip narrows", () => {
     for (const [availableWidth, level] of [
-      [600, 0],
-      [599, 1],
-      [500, 1],
-      [499, 2],
-      [420, 2],
-      [419, 3],
-      [0, 3],
+      [700, 0],
+      [699, 1],
+      [600, 1],
+      [599, 2],
+      [500, 2],
+      [499, 3],
+      [420, 3],
+      [419, 4],
+      [0, 4],
     ] as const) {
       expect(resolveContextStripFoldLevel({ level: 0, neededWidths, availableWidth })).toBe(level);
     }
   });
 
   it("needs slack before it unfolds a level", () => {
-    expect(resolveContextStripFoldLevel({ level: 3, neededWidths, availableWidth: 435 })).toBe(3);
-    expect(resolveContextStripFoldLevel({ level: 3, neededWidths, availableWidth: 436 })).toBe(2);
-    expect(resolveContextStripFoldLevel({ level: 2, neededWidths, availableWidth: 515 })).toBe(2);
-    expect(resolveContextStripFoldLevel({ level: 2, neededWidths, availableWidth: 516 })).toBe(1);
+    expect(resolveContextStripFoldLevel({ level: 4, neededWidths, availableWidth: 435 })).toBe(4);
+    expect(resolveContextStripFoldLevel({ level: 4, neededWidths, availableWidth: 436 })).toBe(3);
+    expect(resolveContextStripFoldLevel({ level: 3, neededWidths, availableWidth: 515 })).toBe(3);
+    expect(resolveContextStripFoldLevel({ level: 3, neededWidths, availableWidth: 516 })).toBe(2);
   });
 
   it("does not flip between levels within a few pixels of a threshold", () => {
     let level = resolveContextStripFoldLevel({ level: 0, neededWidths, availableWidth: 416 });
     for (const availableWidth of [416, 420, 424, 420, 416, 424]) {
       level = resolveContextStripFoldLevel({ level, neededWidths, availableWidth });
-      expect(level).toBe(3);
+      expect(level).toBe(4);
     }
   });
 });

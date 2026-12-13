@@ -85,6 +85,9 @@ export function measureRestingComposerControls(
   if (!leadingControl) return null;
   const separator = controls.querySelector<HTMLElement>("[data-resting-controls-separator]");
   const separatorWidth = separator ? elementOuterWidth(separator) : 0;
+  // Fork: the Fast button beside the picker always shows, so it counts as fixed.
+  const fast = controls.querySelector<HTMLElement>("[data-composer-fast-toggle]");
+  const fastAndGapWidth = fast ? elementOuterWidth(fast) + gap : 0;
   const overflow = controls.querySelector<HTMLElement>("[data-resting-controls-overflow]");
   // The separator's negative margins can make its outer width negative while it still takes a gap.
   const separatorShown = separator !== null && separator.getBoundingClientRect().width > 0;
@@ -95,10 +98,12 @@ export function measureRestingComposerControls(
     gap,
     naturalFixedWidth:
       (picker ? providerModelPickerNaturalWidth(picker) : elementOuterWidth(leadingControl)) +
-      separatorAndGapWidth,
+      separatorAndGapWidth +
+      fastAndGapWidth,
     minimumFixedWidth:
       (picker ? providerModelPickerMinimumWidth(picker) : elementOuterWidth(leadingControl)) +
-      separatorAndGapWidth,
+      separatorAndGapWidth +
+      fastAndGapWidth,
     blockWidths: widths.map((width) => width.natural),
     iconOnlyBlockWidths: widths.map((width) => width.iconOnly),
     overflowWidth: overflow ? elementOuterWidth(overflow) : 0,

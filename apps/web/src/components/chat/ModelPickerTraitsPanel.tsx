@@ -21,12 +21,15 @@ import {
   ZapIcon,
 } from "lucide-react";
 import { memo, type ReactNode, useRef, useState } from "react";
+import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ComposerControl, ComposerControlIcon, type ComposerControlSize } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
+import { EffortLevelsMenuItems } from "./EffortLevelsMenu";
+import { visibleEffortChoices } from "./effortLevels";
 import type { resolveRuntimeModeOption } from "./runtimeModeConfig";
 import {
   TraitsPicker,
@@ -184,8 +187,8 @@ export const StepSlider = memo(function StepSlider(props: {
           {props.stops.map((stop, stopIndex) => {
             if (!showsStopLabel(stopIndex, index, count)) return null;
             // A long end name, such as "persistent", grows inward instead of past the panel.
-            const atStart = count > MAX_STOP_LABELS && stopIndex === 0;
-            const atEnd = count > MAX_STOP_LABELS && stopIndex === count - 1;
+            const atStart = stopIndex === 0;
+            const atEnd = stopIndex === count - 1;
             return (
               <button
                 key={stop.id}
@@ -208,6 +211,61 @@ export const StepSlider = memo(function StepSlider(props: {
           })}
         </div>
       ) : null}
+    </div>
+  );
+});
+
+/** The effort slider, without the levels hidden in Settings. Right-click picks which levels show. */
+const EffortSlider = memo(function EffortSlider(props: {
+  label: string;
+  choices: ReadonlyArray<{ id: string; label: string }>;
+  value: string | null;
+  lockedByPrompt: boolean;
+  onChange: (id: string) => void;
+}) {
+  const hiddenEffortLevels = useClientSettings((settings) => settings.hiddenEffortLevels);
+  const menuProps = useComposerMenuProps();
+  const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <div
+      className="grid gap-1"
+      onContextMenu={(event) => {
+        event.preventDefault();
+        setMenuPosition({ x: event.clientX, y: event.clientY });
+      }}
+    >
+      <StepSlider
+        label={props.label}
+        stops={visibleEffortChoices(props.choices, hiddenEffortLevels, props.value)}
+        value={props.value}
+        disabled={props.lockedByPrompt}
+        showLabels
+        onChange={props.onChange}
+      />
+      {props.lockedByPrompt ? (
+        <p className="text-muted-foreground text-xs">
+          <T>
+            Your prompt contains &quot;ultrathink&quot; in the text. Remove it to change this
+            option.
+          </T>
+        </p>
+      ) : null}
+      <Menu open={menuPosition !== null} onOpenChange={(open) => !open && setMenuPosition(null)}>
+        <MenuPopup
+          anchor={
+            menuPosition
+              ? {
+                  getBoundingClientRect: () => new DOMRect(menuPosition.x, menuPosition.y, 0, 0),
+                }
+              : undefined
+          }
+          align="start"
+          side="top"
+          {...menuProps}
+        >
+          <EffortLevelsMenuItems />
+        </MenuPopup>
+      </Menu>
     </div>
   );
 });
@@ -471,12 +529,7 @@ export const ModelPickerTraitsPanel = memo(function ModelPickerTraitsPanel(
     primarySelectDescriptor && isReasoningSelect(primarySelectDescriptor)
       ? primarySelectDescriptor
       : null;
-  const effortStops = effortDescriptor
-    ? selectableProviderOptionChoices(effortDescriptor).map((option) => ({
-        id: option.id,
-        label: option.label,
-      }))
-    : [];
+  const effortChoices = effortDescriptor ? selectableProviderOptionChoices(effortDescriptor) : [];
   const effortValue =
     effortDescriptor && ultrathinkPromptControlled
       ? "ultrathink"
@@ -485,25 +538,14 @@ export const ModelPickerTraitsPanel = memo(function ModelPickerTraitsPanel(
 
   return (
     <div className="grid gap-2.5">
-      {modelIsUnavailable ? null : effortDescriptor && effortStops.length > 1 ? (
-        <div className="grid gap-1">
-          <StepSlider
-            label={effortDescriptor.label}
-            stops={effortStops}
-            value={effortValue}
-            disabled={ultrathinkInBodyText}
-            showLabels
-            onChange={(value) => handleSelectChange(effortDescriptor, value)}
-          />
-          {ultrathinkInBodyText ? (
-            <p className="text-muted-foreground text-xs">
-              <T>
-                Your prompt contains &quot;ultrathink&quot; in the text. Remove it to change this
-                option.
-              </T>
-            </p>
-          ) : null}
-        </div>
+      {modelIsUnavailable ? null : effortDescriptor && effortChoices.length > 1 ? (
+        <EffortSlider
+          label={effortDescriptor.label}
+          choices={effortChoices}
+          value={effortValue}
+          lockedByPrompt={ultrathinkInBodyText}
+          onChange={(value) => handleSelectChange(effortDescriptor, value)}
+        />
       ) : null}
       <div className="flex min-w-0 items-center gap-1.5">
         {modelIsUnavailable
@@ -640,6 +682,7 @@ export const ComposerEffortSliderPicker = memo(function ComposerEffortSliderPick
   const resolve = useMessages();
   const composerFloatingLayerProps = useComposerMenuProps();
   const [open, setOpen] = useComposerMenuState(hidden || disabled);
+  const hiddenEffortLevels = useClientSettings((settings) => settings.hiddenEffortLevels);
   const {
     selected,
     modelSelection,
@@ -669,14 +712,9 @@ export const ComposerEffortSliderPicker = memo(function ComposerEffortSliderPick
     primarySelectDescriptor && isReasoningSelect(primarySelectDescriptor)
       ? primarySelectDescriptor
       : null;
-  const effortStops = effortDescriptor
-    ? selectableProviderOptionChoices(effortDescriptor).map((option) => ({
-        id: option.id,
-        label: option.label,
-      }))
-    : [];
+  const effortChoices = effortDescriptor ? selectableProviderOptionChoices(effortDescriptor) : [];
 
-  if (modelIsUnavailable || !effortDescriptor || effortStops.length <= 1) {
+  if (modelIsUnavailable || !effortDescriptor || effortChoices.length <= 1) {
     return (
       <TraitsPicker
         {...props}
@@ -753,28 +791,21 @@ export const ComposerEffortSliderPicker = memo(function ComposerEffortSliderPick
       <PopoverPopup
         side="top"
         align="start"
-        className={effortStops.length >= 5 ? "w-84" : "w-72"}
+        className={
+          visibleEffortChoices(effortChoices, hiddenEffortLevels, effortValue).length >= 5
+            ? "w-84"
+            : "w-72"
+        }
         {...(isComposerOwned ? composerFloatingLayerProps : {})}
       >
         <div className="grid gap-2.5">
-          <div className="grid gap-1">
-            <StepSlider
-              label={effortDescriptor.label}
-              stops={effortStops}
-              value={effortValue}
-              disabled={ultrathinkInBodyText}
-              showLabels
-              onChange={(value) => handleSelectChange(effortDescriptor, value)}
-            />
-            {ultrathinkInBodyText ? (
-              <p className="text-muted-foreground text-xs">
-                <T>
-                  Your prompt contains &quot;ultrathink&quot; in the text. Remove it to change this
-                  option.
-                </T>
-              </p>
-            ) : null}
-          </div>
+          <EffortSlider
+            label={effortDescriptor.label}
+            choices={effortChoices}
+            value={effortValue}
+            lockedByPrompt={ultrathinkInBodyText}
+            onChange={(value) => handleSelectChange(effortDescriptor, value)}
+          />
           {hasSecondaryChips ? (
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               {secondaryBooleans.map((descriptor) => (

@@ -20,10 +20,12 @@ import { Badge } from "../ui/badge";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { cn } from "~/lib/utils";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useClientSettings } from "../../hooks/useSettings";
 import { ModelPickerContent, resolveModelPickerSelectedModel } from "./ModelPickerContent";
 import { retainedModelWhileProviderLocked } from "./ProviderModelPicker.logic";
 import { ChatGptSharingControl } from "./ChatGptSharingControl";
 import { modelEffortChoices } from "./composerProviderState";
+import { visibleEffortChoices } from "./effortLevels";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ModelEsque, getDisplayModelName, getTriggerDisplayModelName } from "./providerIconUtils";
 import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
@@ -120,6 +122,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
 }) {
   const composerFloatingLayerProps = useComposerMenuProps();
   const [uncontrolledIsMenuOpen, setUncontrolledIsMenuOpen] = useState(false);
+  const hiddenEffortLevels = useClientSettings((settings) => settings.hiddenEffortLevels);
   const isMenuOpen = props.open ?? uncontrolledIsMenuOpen;
   const registry = useContext(RegistryContext);
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
@@ -421,7 +424,12 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                   const entry = props.instanceEntries.find(
                     (candidate) => candidate.instanceId === instanceId,
                   );
-                  return entry ? modelEffortChoices(entry.models, model, entry.driverKind) : [];
+                  return entry
+                    ? visibleEffortChoices(
+                        modelEffortChoices(entry.models, model, entry.driverKind),
+                        hiddenEffortLevels,
+                      )
+                    : [];
                 },
               }
             : {})}

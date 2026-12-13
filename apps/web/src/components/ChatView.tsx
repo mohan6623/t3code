@@ -4774,10 +4774,8 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 restingControlsHost={restingComposerControlsHost}
                                 floating={maximizedComposerShown}
-                                restingControlsHaveLeadingContext={
-                                  mountComposerContextStrip &&
-                                  (hasGitSurfaces || showComposerEnvironmentIndicator)
-                                }
+                                // Fork: the controls end the strip, so nothing sits right before them.
+                                restingControlsHaveLeadingContext={false}
                                 getTimelineScrollableNode={getTimelineScrollableNodeStable}
                                 isTimelineAtLogicalEnd={isTimelineAtLogicalEndStable}
                                 timelineOverflows={timelineOverflows}
@@ -4911,7 +4909,12 @@ export default function ChatView(props: ChatViewProps) {
                     </div>
                     <div
                       aria-hidden
-                      className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+                      className={cn(
+                        "h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]",
+                        // Fork: hides the sliver of chat text that showed under the composer.
+                        !isDraftHeroState &&
+                          "relative -z-10 bg-background before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-linear-to-t before:from-background before:from-70% before:to-transparent",
+                      )}
                     />
                   </div>
                 </div>

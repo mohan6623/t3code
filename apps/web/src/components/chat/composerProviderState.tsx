@@ -27,15 +27,9 @@ import type { DraftId } from "../../composerDraftStore";
 import { getProviderModelCapabilities, keepsUnavailableModelOptions } from "../../providerModels";
 import type { ComposerControlSize } from "./ComposerControl";
 import {
-  ComposerEffortSliderPicker,
-  ComposerFastToggle,
-  ModelPickerTraitsPanel,
-} from "./ModelPickerTraitsPanel";
-import {
   getReasoningTraitStep,
   shouldRenderTraitsControls,
   TraitsMenuContent,
-  TraitsPicker,
   type PromptUltrathink,
 } from "./TraitsPicker";
 
@@ -59,7 +53,7 @@ type ComposerProviderState = {
   modelPickerIconClassName?: string;
 };
 
-type TraitsRenderInput = {
+export type TraitsRenderInput = {
   provider: ProviderDriverKind;
   instanceId?: ProviderInstanceId;
   threadRef?: ScopedThreadRef;
@@ -200,6 +194,7 @@ export function getComposerReasoningStep(input: {
   prompt: string;
   cursor: number;
   includePlanAgent?: boolean | undefined;
+  hiddenEffortLevels?: ReadonlyArray<string> | undefined;
   direction: 1 | -1;
 }): {
   prompt: string;
@@ -223,6 +218,7 @@ export function getComposerReasoningStep(input: {
     reportedModelSelection: input.reportedModelSelection,
     prompt,
     includePlanAgent: input.includePlanAgent,
+    hiddenEffortLevels: input.hiddenEffortLevels,
     direction: input.direction,
   });
   if (!step) return null;
@@ -233,7 +229,7 @@ export function getComposerReasoningStep(input: {
   };
 }
 
-function resolveTraitsControlProps(input: TraitsRenderInput) {
+export function resolveTraitsControlProps(input: TraitsRenderInput) {
   const {
     provider,
     instanceId,
@@ -285,56 +281,7 @@ function resolveTraitsControlProps(input: TraitsRenderInput) {
   };
 }
 
-function renderTraitsControl(
-  Component: typeof TraitsMenuContent | typeof TraitsPicker | typeof ComposerEffortSliderPicker,
-  input: TraitsRenderInput,
-): ReactNode {
-  const props = resolveTraitsControlProps(input);
-  if (!props) return null;
-  const { size, hidden, triggerClassName, isComposerOwned } = input;
-  return (
-    <Component
-      {...props}
-      {...(size !== undefined ? { size } : {})}
-      {...(hidden !== undefined ? { hidden } : {})}
-      {...(triggerClassName !== undefined ? { triggerClassName } : {})}
-      {...(isComposerOwned ? { isComposerOwned } : {})}
-    />
-  );
-}
-
-/** Fork: the model picker's effort slider and trait chips, with `footerEnd` at the end of the chip row. */
-export function renderProviderTraitsPanel(
-  input: TraitsRenderInput,
-  footerEnd: ReactNode,
-): ReactNode {
-  const props = resolveTraitsControlProps(input);
-  return props ? <ModelPickerTraitsPanel {...props} footerEnd={footerEnd} /> : null;
-}
-
-/** Fork: standalone ⚡ Fast button placed right after the model name in the composer. */
-export function renderComposerFastToggle(
-  input: TraitsRenderInput,
-  options?: { size?: ComposerControlSize; disabled?: boolean },
-): ReactNode {
-  const props = resolveTraitsControlProps(input);
-  if (!props) return null;
-  return (
-    <ComposerFastToggle
-      {...props}
-      {...(options?.size !== undefined ? { size: options.size } : {})}
-      {...(options?.disabled !== undefined ? { disabled: options.disabled } : {})}
-    />
-  );
-}
-
 export function renderProviderTraitsMenuContent(input: TraitsRenderInput): ReactNode {
-  return renderTraitsControl(TraitsMenuContent, input);
-}
-
-export function renderProviderTraitsPicker(input: TraitsRenderInput): ReactNode {
-  return renderTraitsControl(
-    input.isComposerOwned ? ComposerEffortSliderPicker : TraitsPicker,
-    input,
-  );
+  const props = resolveTraitsControlProps(input);
+  return props ? <TraitsMenuContent {...props} /> : null;
 }

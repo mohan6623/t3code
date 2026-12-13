@@ -425,6 +425,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("table grid lines border box header markdown style")],
   },
   {
+    id: "effort-levels",
+    title: msg("Effort levels"),
+    to: "/settings/appearance",
+    searchTerms: [msg("reasoning thinking slider hide low medium high max ultra model picker")],
+  },
+  {
     id: "thread-details-items",
     title: msg("Thread details"),
     to: "/settings/appearance",

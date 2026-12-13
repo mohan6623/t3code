@@ -542,6 +542,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.boxedTablesEnabled !== DEFAULT_UNIFIED_SETTINGS.boxedTablesEnabled
       ? [gt`Boxed tables`]
       : []),
+    ...(settings.hiddenEffortLevels.length > 0 ? [gt`Effort levels`] : []),
     ...(settings.mathRenderingEnabled !== DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled
       ? [gt`Render math`]
       : []),
@@ -758,6 +759,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       fileExplorerSide: DEFAULT_UNIFIED_SETTINGS.fileExplorerSide,
       htmlPreviewWidth: DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth,
       boxedTablesEnabled: DEFAULT_UNIFIED_SETTINGS.boxedTablesEnabled,
+      hiddenEffortLevels: DEFAULT_UNIFIED_SETTINGS.hiddenEffortLevels,
       mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
       language: DEFAULT_UNIFIED_SETTINGS.language,
       usageLimitsShowUsed: DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed,

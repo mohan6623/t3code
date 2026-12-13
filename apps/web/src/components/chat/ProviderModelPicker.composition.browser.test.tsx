@@ -91,3 +91,27 @@ it("keeps composition keys out of model selection and dismissal", async () => {
   await userEvent.keyboard("{Escape}");
   await expect.element(search).not.toBeInTheDocument();
 });
+
+it("folds the search into the provider row until it is opened or typed into", async () => {
+  await using _screen = await render(<Picker />);
+  await page.getByRole("button", { name: "Choose model" }).click();
+  const search = page.getByPlaceholder("Search models...");
+  const providers = page.getByRole("toolbar", { name: "Providers" });
+  const openSearch = page.getByRole("button", { name: "Search models", exact: true });
+  await expect.element(search).toHaveFocus();
+  await expect.element(providers).toBeVisible();
+
+  await openSearch.click();
+  await expect.element(providers).not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Close search" }).click();
+  await expect.element(providers).toBeVisible();
+  await expect.element(search).toHaveFocus();
+
+  await userEvent.keyboard("targ");
+  await expect.element(search).toHaveValue("targ");
+  await expect.element(providers).not.toBeInTheDocument();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(providers).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(search).not.toBeInTheDocument();
+});

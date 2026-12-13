@@ -142,7 +142,7 @@ import { ComposerStashMenu } from "./ComposerStashMenu";
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerMenuItems } from "./useComposerMenuItems";
 import { useComposerFocusState } from "./useComposerFocusState";
-import { revealLastTextLine, useComposerActionRow } from "./useComposerActionRow";
+import { holdLastTextLine, useComposerActionRow } from "./useComposerActionRow";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
 import {
   type QueuedAttachmentContextBinding,
@@ -170,6 +170,7 @@ import {
   clipboardImageNotReady,
 } from "./composerAttachmentFiles";
 import { readResizeImageAttachments } from "../../hooks/useResizeImageAttachments";
+import { getClientSettings } from "../../hooks/useSettings";
 import { prepareImageForAttachment } from "../../lib/imageCompression";
 import {
   releaseAttachmentUpload,
@@ -3315,16 +3316,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     controlsInStrip,
   );
   // A resting prompt shows its last line, the one the actions sit beside.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the resting editor DOM to its last line
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes the resting editor DOM and scrolls it to its last line
   useLayoutEffect(() => {
     if (!controlsInStrip || !isComposerResting) return;
     const editor = composerMainSurfaceRef.current?.querySelector<HTMLElement>(
       '[data-testid="composer-editor"]',
     );
-    // Fork: the last line with text, so a trailing empty line never blanks the resting prompt.
-    if (editor) revealLastTextLine(editor);
-    // Text typed while resting can add a line, so `prompt` scrolls it back into view.
-  }, [composerMainSurfaceRef, controlsInStrip, isComposerResting, prompt]);
+    return editor ? holdLastTextLine(editor) : undefined;
+  }, [composerMainSurfaceRef, controlsInStrip, isComposerResting]);
   // Fork: collapse on scroll, which upstream removed in its composer redesign.
   const canTrackComposerScrollGesture =
     routeKind === "server" && activeThreadId !== null && !isMobileViewport;
@@ -4440,6 +4439,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           reportedModelSelection,
           prompt: promptRef.current,
           cursor: readComposerSnapshotStable().expandedCursor,
+          hiddenEffortLevels: getClientSettings().hiddenEffortLevels,
           direction,
         });
         if (!change) return;
@@ -5195,8 +5195,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         !controlsInStrip &&
                         "my-0 max-h-8 min-h-8 overflow-hidden py-0 whitespace-pre! leading-8",
                       // One line fills the 2rem row the actions are centred on.
-                      controlsInStrip && "my-0 min-h-8 py-1 leading-6",
-                      controlsInStrip && isComposerResting && "max-h-8 overflow-hidden",
+                      controlsInStrip && "leading-6",
+                      controlsInStrip &&
+                        !isComposerResting &&
+                        "my-0 min-h-8 py-1 prompt-scroll-fade",
+                      // The margin, not padding, fills the row, so no neighbouring line shows there.
+                      controlsInStrip &&
+                        isComposerResting &&
+                        "my-1 h-6 min-h-6 overflow-hidden py-0",
                       floating && !isComposerResting && "max-h-32",
                       // The scrollbar of a long prompt sits at the surface edge.
                       promptFlowsAroundActions && "-me-2.5 pe-2.5",

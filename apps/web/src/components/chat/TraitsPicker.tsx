@@ -41,6 +41,7 @@ import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { ComposerControl, ComposerControlIcon, type ComposerControlSize } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
+import { visibleEffortChoices } from "./effortLevels";
 import { useComposerMenuState } from "./useComposerMenuState";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -255,6 +256,7 @@ export function getReasoningTraitStep(input: {
   reportedModelSelection: ModelSelection | null | undefined;
   prompt: string;
   includePlanAgent?: boolean | undefined;
+  hiddenEffortLevels?: ReadonlyArray<string> | undefined;
   direction: 1 | -1;
 }) {
   const selected = getSelectedTraits(
@@ -268,7 +270,13 @@ export function getReasoningTraitStep(input: {
   );
   if (selected.modelIsUnavailable || selected.ultrathinkInBodyText) return null;
   const descriptor = selected.selectDescriptors.find(isReasoningSelect);
-  const choices = descriptor ? selectableProviderOptionChoices(descriptor) : [];
+  // Fork: the shortcut skips the levels the slider hides.
+  const choices = descriptor
+    ? visibleEffortChoices(
+        selectableProviderOptionChoices(descriptor),
+        input.hiddenEffortLevels ?? [],
+      )
+    : [];
   if (!descriptor || choices.length < 2) return null;
   const isPrimary = descriptor.id === selected.primarySelectDescriptor?.id;
   const current =

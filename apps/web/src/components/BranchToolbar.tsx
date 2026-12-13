@@ -322,7 +322,10 @@ const RunContextSelector = memo(function RunContextSelector({
   const triggerContent = (
     <>
       {icon}
-      <ComposerContextLabel displayMode={displayMode}>
+      <ComposerContextLabel
+        displayMode={displayMode}
+        {...(autoEnvironmentLabel || showEnvironmentIndicator ? {} : { fold: "workspace" })}
+      >
         {autoEnvironmentLabel ??
           (showEnvironmentIndicator ? (activeEnvironment?.label ?? gt`Run on`) : workspaceLabel)}
       </ComposerContextLabel>
@@ -616,6 +619,9 @@ function readContextStripFoldLevel(strip: HTMLElement): ContextStripFoldLevel {
   return 0;
 }
 
+/** Fork: set on the strip to the model controls' natural width. */
+const DOCK_CONTROLS_WIDTH = "--dock-controls-width";
+
 /**
  * How far the strip folds (see DOCK_FOLD_ORDER). The strip is measured when
  * it, a control group or a hosted control resizes, when its text or children
@@ -693,6 +699,8 @@ export function useLabelsOverflow(): readonly [
         others += width;
       }
       const gaps = stripGap * Math.max(0, groups - 1);
+      // Rounded up, or a fraction short would fold a control that fits.
+      current.style.setProperty(DOCK_CONTROLS_WIDTH, `${Math.ceil(controlsNatural) + 1}px`);
       // Fork: every folding part counts at its natural width on the levels it shows on, and not
       // at all on the others, whatever the strip shows now.
       const naturalAtLevel = CONTEXT_STRIP_FOLD_STEPS.map(() => 0);
@@ -700,7 +708,9 @@ export function useLabelsOverflow(): readonly [
       for (const part of current.querySelectorAll<HTMLElement>(COMPOSER_CONTEXT_FOLD_SELECTOR)) {
         const fold = part.dataset.stripFold;
         const [firstLevel, lastLevel] = CONTEXT_STRIP_PART_LEVELS[fold ?? "label"] ?? [0, 0];
-        const natural = fold ? part.scrollWidth : labelTextWidth(part, range);
+        const natural = part.hasAttribute("data-composer-label")
+          ? labelTextWidth(part, range)
+          : part.scrollWidth;
         others -= part.getBoundingClientRect().width;
         for (let index = firstLevel; index <= lastLevel; index += 1) {
           if (index < naturalAtLevel.length) naturalAtLevel[index]! += natural;
@@ -1004,16 +1014,6 @@ export const BranchToolbar = memo(function BranchToolbar({
         </div>
       ) : null}
 
-      {composerControlsHostRef ? (
-        <div
-          ref={composerControlsHostRef}
-          data-composer-context-control
-          data-chat-resting-composer-controls-host="true"
-          className="flex min-w-0 flex-1 items-center justify-start overflow-x-clip overflow-y-visible"
-        />
-      ) : null}
-      {trailingContent}
-
       {offersRepositoryChoice ? (
         <WorktreeRepositoriesControl
           project={activeProject}
@@ -1040,7 +1040,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           ref={branchSelectorRef}
           // Fork: once the strip hides labels, the button is just its icon;
           // it must keep that width, or its icon slides over the usage badge.
-          className="min-w-0 flex-initial justify-end @3xl/composer-surface:ml-auto [[data-compact]_&]:shrink-0"
+          className="min-w-0 flex-initial [[data-compact]_&]:shrink-0"
           environmentId={environmentId}
           threadId={threadId}
           {...(draftId ? { draftId } : {})}
@@ -1054,6 +1054,22 @@ export const BranchToolbar = memo(function BranchToolbar({
           {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
         />
       )}
+      {/* Fork: where the work runs on the left, usage centred in the free space, and the model
+          controls on the right, where the strip without this context also has them. */}
+      <div className="-mx-0.5 flex-1" aria-hidden />
+      {trailingContent}
+      <div className="-mx-0.5 flex-1" aria-hidden />
+      {composerControlsHostRef ? (
+        <div
+          ref={composerControlsHostRef}
+          data-composer-context-control
+          data-chat-resting-composer-controls-host="true"
+          className="flex min-w-0 items-center justify-end overflow-x-clip overflow-y-visible"
+          // The controls' own width, so the space they leave free centres the usage badge. They
+          // give way long before it does, because only they can fold to icons.
+          style={{ flex: `0 1000 var(${DOCK_CONTROLS_WIDTH}, 100%)` }}
+        />
+      ) : null}
     </ComposerSurface.ContextStrip>
   );
 });

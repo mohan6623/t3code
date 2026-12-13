@@ -23426,5 +23426,13 @@
   "b5e4f753af7c100a": "Draw tables in a chat as a box with a grid and a shaded header. Off shows only lines between rows.",
   "4af244198a123b85": "Reset boxed tables to default",
   "5b043ec5a26307a0": "Boxed tables",
-  "89c97378ded8aef2": "table grid lines border box header markdown style"
+  "89c97378ded8aef2": "table grid lines border box header markdown style",
+  "007f31c3a9c4ba1d": "Show in effort slider",
+  "db2a36be2cb68d8d": "Show all levels",
+  "5f8a3e7eb86b1879": "Close search",
+  "19761d4c2bd2b7bc": "Choose which levels the effort slider shows, for every model. A level in use always stays. You can also right-click the slider.",
+  "56897c3c90695134": "Reset effort levels to default",
+  "f53b09b9dbcf4b3f": ["Effort levels: ", ["shown"], " of ", ["total"], " on"],
+  "07585f2f0a025d6b": "Effort levels",
+  "385fa720184dce1f": "reasoning thinking slider hide low medium high max ultra model picker"
 }

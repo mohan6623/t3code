@@ -118,6 +118,19 @@ const make = Effect.gen(function* () {
 
 export const layer = Layer.effect(RunFinalizationService, make);
 
+export function shouldRefreshPullRequestStatus(input: {
+  readonly refName: string | null;
+  readonly isDefaultRef: boolean;
+  readonly threadBranch: string | null;
+  readonly activeRunId: RunId | null;
+  readonly completedRunId: RunId;
+}): boolean {
+  if (input.refName === null || input.isDefaultRef) return false;
+  if (input.threadBranch !== input.refName) return false;
+  if (input.activeRunId !== null && input.activeRunId !== input.completedRunId) return false;
+  return true;
+}
+
 export const layerObserver = Layer.effect(
   RunFinalizationObserver,
   Effect.gen(function* () {
@@ -142,8 +155,17 @@ export const layerObserver = Layer.effect(
       // Repositories in a multi-repo project folder keep their own branches, so only a
       // single repository or an isolated run has a thread branch to match.
       const inProjectFolder = input.isWorkspaceRepository && thread.worktreePath === null;
-      if (!inProjectFolder && thread.branch !== local.refName) return;
-      if (thread.activeRunId !== null && thread.activeRunId !== input.runId) return;
+      if (
+        !shouldRefreshPullRequestStatus({
+          refName: local.refName,
+          isDefaultRef: local.isDefaultRef,
+          threadBranch: inProjectFolder ? local.refName : thread.branch,
+          activeRunId: thread.activeRunId,
+          completedRunId: input.runId,
+        })
+      ) {
+        return;
+      }
       // The forge CLI can take minutes, so the next turn must not wait for it. A newer
       // turn's lookup replaces a running one instead of queueing behind the cwd's lock.
       yield* vcsStatus.refreshPullRequestStatus(input.cwd).pipe(

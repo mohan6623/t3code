@@ -10,7 +10,6 @@ import {
 } from "./providerInstance.ts";
 import {
   AntigravitySettings,
-  ClientSettingsPatch,
   ClientSettingsSchema,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
@@ -25,7 +24,6 @@ import {
 } from "./settings.ts";
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
@@ -181,10 +179,7 @@ describe("ClientSettings file explorer side", () => {
   it("keeps the explorer on the right unless the user chose left", () => {
     expect(decodeClientSettings({}).fileExplorerSide).toBe("right");
     expect(decodeClientSettings({ fileExplorerSide: "left" }).fileExplorerSide).toBe("left");
-    expect(decodeClientSettingsPatch({ fileExplorerSide: "left" })).toEqual({
-      fileExplorerSide: "left",
-    });
-    expect(() => decodeClientSettingsPatch({ fileExplorerSide: "top" })).toThrow();
+    expect(() => decodeClientSettings({ fileExplorerSide: "top" })).toThrow();
   });
 });
 

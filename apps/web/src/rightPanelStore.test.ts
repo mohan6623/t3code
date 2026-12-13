@@ -1043,7 +1043,7 @@ describe("files dock", () => {
     const dock = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, dockA);
     expect(dock.isOpen).toBe(true);
     expect(dock.activeSurfaceId).toBe("file:src");
-    store.toggle(refA, "files");
+    store.open(refA, "files");
     expect(ids(dockA)).toContain("files");
   });
 

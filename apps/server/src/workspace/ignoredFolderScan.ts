@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Needs readdir's Dirent types, which Effect lacks.
+// oxlint-disable effecttsgo/node-builtin-import -- needs readdir's Dirent types, which Effect lacks.
 /**
  * Fork: `git ls-files --directory` folds a folder git does not track into one `name/` entry,
  * which hides the env files and child repositories inside it. This walks those folders for

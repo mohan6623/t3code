@@ -8,7 +8,13 @@ import {
   type ServerProviderModel,
 } from "@t3tools/contracts";
 import {
+  isReasoningSelect,
+  replaceDescriptorCurrentValue,
+  selectableProviderOptionChoices,
+} from "@t3tools/client-runtime/model-traits";
+import {
   buildExplicitProviderOptionSelectionsFromDescriptors,
+  buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionCurrentValue,
   getProviderOptionDescriptors,
   isClaudeUltrathinkPrompt,
@@ -20,6 +26,7 @@ import type { ReactNode } from "react";
 import type { DraftId } from "../../composerDraftStore";
 import { getProviderModelCapabilities, keepsUnavailableModelOptions } from "../../providerModels";
 import type { ComposerControlSize } from "./ComposerControl";
+import { ModelPickerTraitsPanel } from "./ModelPickerTraitsPanel";
 import {
   getReasoningTraitStep,
   shouldRenderTraitsControls,
@@ -83,6 +90,42 @@ function resolveComposerOptionSelections(
 } {
   const caps = getProviderModelCapabilities(models, model, provider, includePlanAgent);
   return { caps, selections: withImplicitFastModeDefault(caps, modelOptions) };
+}
+
+/** Fork: the effort levels a model offers, for the picker's one-click effort bars. */
+export function modelEffortChoices(
+  models: ReadonlyArray<ServerProviderModel>,
+  model: string,
+  provider: ProviderDriverKind,
+) {
+  const descriptor = getProviderModelCapabilities(models, model, provider).optionDescriptors?.find(
+    isReasoningSelect,
+  );
+  return descriptor ? selectableProviderOptionChoices(descriptor) : [];
+}
+
+/** Fork: `model`'s options with its effort set to `effort`, keeping the other traits the composer holds. */
+export function modelOptionsWithEffort(
+  models: ReadonlyArray<ServerProviderModel>,
+  model: string,
+  provider: ProviderDriverKind,
+  modelOptions: ReadonlyArray<ProviderOptionSelection> | null | undefined,
+  effort: string,
+) {
+  const { caps, selections } = resolveComposerOptionSelections(
+    models,
+    model,
+    provider,
+    modelOptions,
+    undefined,
+  );
+  const descriptors = getProviderOptionDescriptors({ caps, selections });
+  const effortDescriptor = descriptors.find(isReasoningSelect);
+  return effortDescriptor
+    ? buildProviderOptionSelectionsFromDescriptors(
+        replaceDescriptorCurrentValue(descriptors, effortDescriptor.id, effort),
+      )
+    : null;
 }
 
 export function getComposerProviderState(input: ComposerProviderStateInput): ComposerProviderState {
@@ -186,10 +229,7 @@ export function getComposerReasoningStep(input: {
   };
 }
 
-function renderTraitsControl(
-  Component: typeof TraitsMenuContent | typeof TraitsPicker,
-  input: TraitsRenderInput,
-): ReactNode {
+function resolveTraitsControlProps(input: TraitsRenderInput) {
   const {
     provider,
     instanceId,
@@ -203,10 +243,6 @@ function renderTraitsControl(
     promptUltrathink,
     onPromptEdit,
     includePlanAgent,
-    size,
-    hidden,
-    triggerClassName,
-    isComposerOwned,
   } = input;
   const hasTarget = threadRef !== undefined || draftId !== undefined;
   const { selections: resolvedModelOptions } = resolveComposerOptionSelections(
@@ -229,26 +265,47 @@ function renderTraitsControl(
   ) {
     return null;
   }
+  return {
+    provider,
+    ...(instanceId ? { instanceId } : {}),
+    models,
+    ...(threadRef ? { threadRef } : {}),
+    ...(draftId ? { draftId } : {}),
+    ...(threadRef && onDraftModelOptionsChange ? { onDraftModelOptionsChange } : {}),
+    model,
+    modelOptions: resolvedModelOptions,
+    reportedModelSelection,
+    promptUltrathink,
+    onPromptEdit,
+    includePlanAgent,
+  };
+}
+
+function renderTraitsControl(
+  Component: typeof TraitsMenuContent | typeof TraitsPicker,
+  input: TraitsRenderInput,
+): ReactNode {
+  const props = resolveTraitsControlProps(input);
+  if (!props) return null;
+  const { size, hidden, triggerClassName, isComposerOwned } = input;
   return (
     <Component
-      provider={provider}
-      {...(instanceId ? { instanceId } : {})}
-      models={models}
-      {...(threadRef ? { threadRef } : {})}
-      {...(draftId ? { draftId } : {})}
-      {...(threadRef && onDraftModelOptionsChange ? { onDraftModelOptionsChange } : {})}
-      model={model}
-      modelOptions={resolvedModelOptions}
-      reportedModelSelection={reportedModelSelection}
-      promptUltrathink={promptUltrathink}
-      onPromptEdit={onPromptEdit}
-      includePlanAgent={includePlanAgent}
+      {...props}
       {...(size !== undefined ? { size } : {})}
       {...(hidden !== undefined ? { hidden } : {})}
       {...(triggerClassName !== undefined ? { triggerClassName } : {})}
       {...(isComposerOwned ? { isComposerOwned } : {})}
     />
   );
+}
+
+/** Fork: the model picker's effort slider and trait chips, with `footerEnd` at the end of the chip row. */
+export function renderProviderTraitsPanel(
+  input: TraitsRenderInput,
+  footerEnd: ReactNode,
+): ReactNode {
+  const props = resolveTraitsControlProps(input);
+  return props ? <ModelPickerTraitsPanel {...props} footerEnd={footerEnd} /> : null;
 }
 
 export function renderProviderTraitsMenuContent(input: TraitsRenderInput): ReactNode {

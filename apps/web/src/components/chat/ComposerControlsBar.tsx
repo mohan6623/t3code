@@ -5,6 +5,7 @@ import { type AppModelOption } from "../../modelSelection";
 import { useGT } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
+import { ModelPickerPermissionsChip } from "./ModelPickerTraitsPanel";
 import { ComposerControl, ComposerControlSeparator } from "./ComposerControl";
 import {
   ComposerFooterModeControls,
@@ -22,8 +23,11 @@ import {
 import { cn } from "~/lib/utils";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { useComposerDraftStore } from "../../composerDraftStore";
 import {
   renderProviderTraitsMenuContent,
+  modelOptionsWithEffort,
+  renderProviderTraitsPanel,
   renderProviderTraitsPicker,
 } from "./composerProviderState";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
@@ -126,6 +130,32 @@ export function ComposerControlsBar(props: {
   const gt = useGT();
   const applyThreadModelPick = useApplyThreadModelPick();
   const applyRouteThreadModelPick = useStableCallback(() => applyThreadModelPick(routeThreadRef));
+  const setProviderModelOptions = useComposerDraftStore((store) => store.setProviderModelOptions);
+  // Fork: a row's effort bar picks the model and its effort in one click.
+  const pickModelWithEffort = useStableCallback(
+    (instanceId: ProviderInstanceId, model: string, effort: string) => {
+      const entry = providerInstanceEntries.find(
+        (candidate) => candidate.instanceId === instanceId,
+      );
+      if (!entry) return;
+      onProviderModelSelect(instanceId, model);
+      const target = routeKind === "server" ? routeThreadRef : draftId;
+      const options = modelOptionsWithEffort(
+        entry.models,
+        model,
+        entry.driverKind,
+        composerModelOptions?.[instanceId],
+        effort,
+      );
+      if (!target || !options) return;
+      setProviderModelOptions(target, entry.driverKind, options, {
+        instanceId,
+        model,
+        persistSticky: true,
+      });
+      if (routeKind === "server") applyRouteThreadModelPick();
+    },
+  );
   const providerTraitsMenuContent = renderProviderTraitsMenuContent({
     provider: selectedProvider,
     instanceId: selectedInstanceId,
@@ -156,6 +186,18 @@ export function ComposerControlsBar(props: {
     isComposerOwned: true,
   } satisfies Parameters<typeof renderProviderTraitsPicker>[0];
   const providerTraitsPicker = renderProviderTraitsPicker(providerTraitsPickerInput);
+  // Fork: the picker's own panel sets effort, traits and permissions without leaving it.
+  const modelPickerPermissionsChip = (
+    <ModelPickerPermissionsChip
+      runtimeMode={compatibleRuntimeMode}
+      runtimeModeOptions={compatibleRuntimeModeOptions}
+      onRuntimeModeChange={handleRuntimeModeChange}
+    />
+  );
+  const modelPickerFooter = renderProviderTraitsPanel(
+    providerTraitsPickerInput,
+    modelPickerPermissionsChip,
+  ) ?? <div className="flex justify-end">{modelPickerPermissionsChip}</div>;
   const restingProviderTraitsPicker = renderProviderTraitsPicker({
     ...providerTraitsPickerInput,
     size: composerControlsCollapsed ? "xs" : "sm",
@@ -233,6 +275,8 @@ export function ComposerControlsBar(props: {
         ? { activeProviderIconClassName: modelPickerIconClassName }
         : {})}
       onOpenChange={onModelPickerOpenChange}
+      footer={modelPickerFooter}
+      onInstanceModelEffortChange={pickModelWithEffort}
       getModelDisabledReason={getModelDisabledReason}
       onOpenProviderSetup={onOpenProviderSetup}
       {...(onAddProvider ? { onAddProvider } : {})}

@@ -1,6 +1,6 @@
 import { type ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { memo } from "react";
+import { memo, useState } from "react";
 import { CheckIcon, StarIcon } from "lucide-react";
 import { getDisplayModelName, getProviderRowLabel } from "./providerIconUtils";
 import { ComboboxItem } from "../ui/combobox";
@@ -11,6 +11,50 @@ import { cn } from "~/lib/utils";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+// Fork: hovering a row shows its effort levels as rising bars; a click picks the model at that level.
+function EffortBars(props: {
+  choices: ReadonlyArray<{ id: string; label: string }>;
+  onPick: (effort: string) => void;
+}) {
+  const gt = useGT();
+  const [hovered, setHovered] = useState(0);
+  const count = props.choices.length;
+  return (
+    <div
+      className="hidden items-center gap-1.5 group-hover:flex group-data-highlighted:flex pointer-coarse:hidden"
+      data-model-effort-bars="true"
+      onPointerLeave={() => setHovered(0)}
+    >
+      <span className="text-muted-foreground text-xs">{props.choices[hovered]?.label}</span>
+      <div className="flex h-4 items-end">
+        {props.choices.map((choice, index) => (
+          <button
+            key={choice.id}
+            type="button"
+            tabIndex={-1}
+            aria-label={gt`Use with ${{ effort: choice.label }} effort`}
+            className="flex h-4 w-1.5 cursor-pointer items-end justify-center"
+            onPointerEnter={() => setHovered(index)}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              props.onPick(choice.id);
+            }}
+          >
+            <span
+              className={cn(
+                "w-0.5 rounded-full transition-colors",
+                index <= hovered ? "bg-foreground" : "bg-muted-foreground/40",
+              )}
+              style={{ height: `${4 + (count > 1 ? (index / (count - 1)) * 10 : 10)}px` }}
+            />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export const ModelListRow = memo(function ModelListRow(props: {
   index: number;
@@ -32,6 +76,8 @@ export const ModelListRow = memo(function ModelListRow(props: {
   jumpLabel?: string | null;
   disabledReason?: string | null;
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
+  effortChoices?: ReadonlyArray<{ id: string; label: string }>;
+  onPickEffort?: (instanceId: ProviderInstanceId, slug: string, effort: string) => void;
 }) {
   const gt = useGT();
   const model = {
@@ -53,6 +99,17 @@ export const ModelListRow = memo(function ModelListRow(props: {
           "data-disabled:pointer-events-auto data-disabled:cursor-not-allowed",
       )}
     >
+      {/* Fork: every row leads with its provider's icon, as in the redesign's picker. */}
+      <ProviderInstanceIcon
+        driverKind={props.driverKind}
+        displayName={props.providerDisplayName}
+        accentColor={props.providerAccentColor}
+        acpRegistryAgentId={props.acpRegistryAgentId}
+        acpRegistryIconUrl={props.acpRegistryIconUrl}
+        customLogoUrl={props.customLogoUrl}
+        className="size-4 shrink-0 self-start mt-0.5 text-muted-foreground"
+        iconClassName="size-4"
+      />
       <div className="min-w-0 flex-1 text-left">
         <div className="flex min-w-0 items-center gap-2">
           <div
@@ -82,15 +139,6 @@ export const ModelListRow = memo(function ModelListRow(props: {
         </div>
         {props.showProvider && (
           <div className="mt-1 flex items-center gap-1.5">
-            <ProviderInstanceIcon
-              driverKind={props.driverKind}
-              displayName={props.providerDisplayName}
-              acpRegistryAgentId={props.acpRegistryAgentId}
-              acpRegistryIconUrl={props.acpRegistryIconUrl}
-              customLogoUrl={props.customLogoUrl}
-              className="size-3"
-              iconClassName="size-3"
-            />
             <span className="truncate text-xs font-normal leading-snug text-muted-foreground/70">
               {providerLabel}
             </span>
@@ -99,6 +147,12 @@ export const ModelListRow = memo(function ModelListRow(props: {
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        {props.onPickEffort && !props.disabledReason && (props.effortChoices?.length ?? 0) > 1 ? (
+          <EffortBars
+            choices={props.effortChoices ?? []}
+            onPick={(effort) => props.onPickEffort?.(props.instanceId, props.slug, effort)}
+          />
+        ) : null}
         <SharedTooltipTrigger
           render={
             <Button

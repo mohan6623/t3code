@@ -95,7 +95,7 @@ function buildUnavailableModelOptionDescriptors(
   );
 }
 
-type TraitsPersistence =
+export type TraitsPersistence =
   | {
       threadRef?: ScopedThreadRef;
       draftId?: DraftId;
@@ -304,7 +304,7 @@ export function shouldRenderTraitsControls(input: {
   return getTraitsSectionVisibility(input).hasAnyControls;
 }
 
-interface TraitsMenuContentProps {
+export interface TraitsMenuContentProps {
   provider: ProviderDriverKind;
   instanceId?: ProviderInstanceId;
   models: ReadonlyArray<ServerProviderModel>;
@@ -320,7 +320,8 @@ interface TraitsMenuContentProps {
   isComposerOwned?: boolean;
 }
 
-export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
+/** Fork: the trait values and their writers, shared by the traits menu and the model picker's panel. */
+export function useTraitsControls({
   provider,
   instanceId,
   models,
@@ -332,7 +333,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
   allowPromptInjectedEffort = true,
   includePlanAgent,
   ...persistence
-}: TraitsMenuContentProps & TraitsPersistence) {
+}: Omit<TraitsMenuContentProps, "triggerClassName" | "isComposerOwned"> & TraitsPersistence) {
   const modelSelection =
     instanceId && model ? { instanceId, model, options: modelOptions ?? [] } : null;
   const setProviderModelOptions = useComposerDraftStore((store) => store.setProviderModelOptions);
@@ -363,16 +364,6 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
     includePlanAgent,
     resolve,
   });
-  const {
-    descriptors,
-    selectDescriptors,
-    booleanDescriptors,
-    primarySelectDescriptor,
-    ultrathinkPromptControlled,
-    ultrathinkInBodyText,
-    hasAnyControls,
-    modelIsUnavailable,
-  } = selected;
   const updateDescriptors = (nextDescriptors: ReadonlyArray<ProviderOptionDescriptor>) => {
     updateModelOptions(buildProviderOptionSelectionsFromDescriptors(nextDescriptors));
   };
@@ -390,6 +381,35 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
     updateModelOptions(change.modelOptions);
   };
 
+  return {
+    selected,
+    modelSelection,
+    reportedModelSelection,
+    handleSelectChange,
+    updateDescriptors,
+  };
+}
+
+export const TraitsMenuContent = memo(function TraitsMenuContentImpl(
+  props: TraitsMenuContentProps & TraitsPersistence,
+) {
+  const {
+    selected,
+    modelSelection,
+    reportedModelSelection,
+    handleSelectChange,
+    updateDescriptors,
+  } = useTraitsControls(props);
+  const {
+    descriptors,
+    selectDescriptors,
+    booleanDescriptors,
+    primarySelectDescriptor,
+    ultrathinkPromptControlled,
+    ultrathinkInBodyText,
+    hasAnyControls,
+    modelIsUnavailable,
+  } = selected;
   if (!hasAnyControls) {
     return null;
   }

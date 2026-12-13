@@ -6,7 +6,12 @@ import {
   type ProviderOptionSelection,
   type ServerProviderModel,
 } from "@t3tools/contracts";
-import { getComposerProviderState, getComposerReasoningStep } from "./composerProviderState";
+import {
+  getComposerProviderState,
+  getComposerReasoningStep,
+  modelEffortChoices,
+  modelOptionsWithEffort,
+} from "./composerProviderState";
 
 const PROVIDER: ProviderDriverKind = ProviderDriverKind.make("codex");
 const MODEL = "test-model";
@@ -189,5 +194,48 @@ describe("getComposerReasoningStep", () => {
         modelOptions: selections(["contextWindow", "1m"], ["reasoningEffort", to]),
       });
     }
+  });
+});
+
+describe("model picker effort", () => {
+  const models = modelWith([
+    selectDescriptor(
+      "effort",
+      [
+        { id: "low", label: "Low" },
+        { id: "high", label: "High", isDefault: true },
+        { id: "ultrathink", label: "Ultrathink" },
+      ],
+      ["ultrathink"],
+    ),
+    selectDescriptor("serviceTier", [
+      { id: "standard", label: "Standard", isDefault: true },
+      { id: "fast", label: "Fast" },
+    ]),
+  ]);
+
+  it("offers the levels a user can pick, leaving out prompt-only ones", () => {
+    expect(modelEffortChoices(models, MODEL, PROVIDER).map((choice) => choice.id)).toEqual([
+      "low",
+      "high",
+    ]);
+    expect(modelEffortChoices(modelWith([]), MODEL, PROVIDER)).toEqual([]);
+  });
+
+  it("sets the effort and keeps the other traits already chosen", () => {
+    const options = modelOptionsWithEffort(
+      models,
+      MODEL,
+      PROVIDER,
+      selections(["serviceTier", "fast"]),
+      "low",
+    );
+    expect(options).toEqual(
+      expect.arrayContaining([
+        { id: "effort", value: "low" },
+        { id: "serviceTier", value: "fast" },
+      ]),
+    );
+    expect(modelOptionsWithEffort(modelWith([]), MODEL, PROVIDER, undefined, "low")).toBeNull();
   });
 });

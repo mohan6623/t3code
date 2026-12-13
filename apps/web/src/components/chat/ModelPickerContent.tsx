@@ -182,6 +182,8 @@ const MODEL_LIST_ESTIMATED_ITEM_SIZE = 52;
 const ROW_UNITS = 8;
 const ROW_SEPARATOR_UNITS = 0.5;
 const LIST_CHROME_UNITS = 15.5;
+// Fork: the provider tab row under the search box (py-1.5 around size-8 buttons, plus its border).
+const TABS_UNITS = 11.25;
 
 function ModelListSeparator() {
   return <div className="h-0.5" />;
@@ -388,6 +390,16 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
   getModelDisabledReason?: (instanceId: ProviderInstanceId, model: string) => string | null;
   onInstanceModelChange: (instanceId: ProviderInstanceId, model: string) => void;
+  /** Fork: picks a model at an effort level in one click, from the row's effort bars. */
+  onInstanceModelEffortChange?: (
+    instanceId: ProviderInstanceId,
+    model: string,
+    effort: string,
+  ) => void;
+  getModelEffortChoices?: (
+    instanceId: ProviderInstanceId,
+    model: string,
+  ) => ReadonlyArray<{ id: string; label: string }>;
   /** The owning popup moves focus here when it opens (its `initialFocus`). */
   searchInputRef: RefObject<HTMLInputElement | null>;
   onAddProvider?: () => void;
@@ -981,38 +993,16 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       <WindowKeyDownListener onKeyDown={onWindowKeyDown} />
       <div
         ref={pickerContentRef}
-        className="relative flex max-h-86.5 w-screen max-w-90 flex-row overflow-hidden"
+        className="relative flex max-h-97.75 w-screen max-w-90 flex-col overflow-hidden"
         style={
           isSearching
             ? { height: searchHeight }
             : {
-                minHeight: `min(calc(var(--spacing) * ${tallestTabUnits + LIST_CHROME_UNITS} + 1px), calc(var(--spacing) * 86.5))`,
+                minHeight: `min(calc(var(--spacing) * ${tallestTabUnits + LIST_CHROME_UNITS + (showSidebar ? TABS_UNITS : 0)} + 1px), calc(var(--spacing) * 97.75))`,
               }
         }
         data-model-picker-content="true"
       >
-        {showSidebar && (
-          <ModelPickerSidebar
-            selectedInstanceId={selectedInstanceId}
-            onSelectInstance={handleSelectInstance}
-            onFocusSearch={focusSearchInput}
-            instanceEntries={sidebarInstanceEntries}
-            showFavorites
-            {...(providerRefresh.canRefresh
-              ? { onRefresh: providerRefresh.refresh, refreshing: providerRefresh.refreshing }
-              : {})}
-            {...(props.onAddProvider ? { onAddProvider: props.onAddProvider } : {})}
-            {...(selectableUnavailableInstanceIds ? { selectableUnavailableInstanceIds } : {})}
-            {...(lockedDisabledInstanceIds
-              ? {
-                  disabledInstanceIds: lockedDisabledInstanceIds,
-                  getDisabledInstanceTooltip: (entry: ProviderInstanceEntry) =>
-                    gt`${{ provider: entry.displayName }} is unavailable in this thread. Start a new thread to switch providers.`,
-                }
-              : {})}
-          />
-        )}
-
         <Combobox<string, boolean>
           inline
           items={allItemKeys}
@@ -1059,12 +1049,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
             }
           }}
         >
-          <div
-            className={cn(
-              "flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/40",
-              showSidebar && "border-l border-border/70",
-            )}
-          >
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-muted/40">
             <ComboboxSearchInput
               ref={searchInputRef}
               placeholder={gt`Search models...`}
@@ -1134,6 +1119,27 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               onTouchStart={(e) => e.stopPropagation()}
             />
 
+            {showSidebar && (
+              <ModelPickerSidebar
+                selectedInstanceId={selectedInstanceId}
+                onSelectInstance={handleSelectInstance}
+                onFocusSearch={focusSearchInput}
+                instanceEntries={sidebarInstanceEntries}
+                showFavorites
+                {...(providerRefresh.canRefresh
+                  ? { onRefresh: providerRefresh.refresh, refreshing: providerRefresh.refreshing }
+                  : {})}
+                {...(props.onAddProvider ? { onAddProvider: props.onAddProvider } : {})}
+                {...(selectableUnavailableInstanceIds ? { selectableUnavailableInstanceIds } : {})}
+                {...(lockedDisabledInstanceIds
+                  ? {
+                      disabledInstanceIds: lockedDisabledInstanceIds,
+                      getDisabledInstanceTooltip: (entry: ProviderInstanceEntry) =>
+                        gt`${{ provider: entry.displayName }} is unavailable in this thread. Start a new thread to switch providers.`,
+                    }
+                  : {})}
+              />
+            )}
             <ModelPickerList
               listRef={modelListRef}
               itemKeys={filteredItemKeys}
@@ -1233,6 +1239,13 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     jumpLabel={modelJumpLabelByKey.get(modelKey) ?? null}
                     disabledReason={disabledReason}
                     onToggleFavorite={toggleFavorite}
+                    {...(props.onInstanceModelEffortChange && !onToggleModel
+                      ? {
+                          effortChoices:
+                            props.getModelEffortChoices?.(model.instanceId, model.slug) ?? [],
+                          onPickEffort: props.onInstanceModelEffortChange,
+                        }
+                      : {})}
                   />
                 );
               }}

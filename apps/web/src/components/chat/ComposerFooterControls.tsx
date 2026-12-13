@@ -263,6 +263,18 @@ export function ComposerModelPicker({
         onMultipleModelSelectionsChange(null);
         onProviderModelSelect(instanceId, model);
       }}
+      {...(pickerProps.onInstanceModelEffortChange
+        ? {
+            onInstanceModelEffortChange: (
+              instanceId: ProviderInstanceId,
+              model: string,
+              effort: string,
+            ) => {
+              onMultipleModelSelectionsChange(null);
+              pickerProps.onInstanceModelEffortChange?.(instanceId, model, effort);
+            },
+          }
+        : {})}
     />
   );
 }

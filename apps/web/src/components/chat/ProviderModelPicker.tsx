@@ -7,7 +7,15 @@ import {
 } from "@t3tools/contracts";
 import { RegistryContext } from "@effect/atom-react";
 import { T, useGT, plural, part } from "gt-react";
-import { memo, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  memo,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { cn } from "~/lib/utils";
@@ -15,6 +23,7 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { ModelPickerContent, resolveModelPickerSelectedModel } from "./ModelPickerContent";
 import { retainedModelWhileProviderLocked } from "./ProviderModelPicker.logic";
 import { ChatGptSharingControl } from "./ChatGptSharingControl";
+import { modelEffortChoices } from "./composerProviderState";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ModelEsque, getDisplayModelName, getTriggerDisplayModelName } from "./providerIconUtils";
 import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
@@ -100,6 +109,14 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   onAddProvider?: () => void;
   getModelDisabledReason?: (instanceId: ProviderInstanceId, model: string) => string | null;
   onInstanceModelChange: (instanceId: ProviderInstanceId, model: string) => void;
+  /** Fork: picks a model at an effort level in one click; rows show effort bars when set. */
+  onInstanceModelEffortChange?: (
+    instanceId: ProviderInstanceId,
+    model: string,
+    effort: string,
+  ) => void;
+  /** Fork: the effort slider, trait chips and permissions under the list, for one selected model. */
+  footer?: ReactNode;
 }) {
   const composerFloatingLayerProps = useComposerMenuProps();
   const [uncontrolledIsMenuOpen, setUncontrolledIsMenuOpen] = useState(false);
@@ -389,7 +406,49 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               : (props.getModelDisabledReason?.(instanceId, model) ?? null)
           }
           onInstanceModelChange={handleInstanceModelChange}
+          {...(props.onInstanceModelEffortChange
+            ? {
+                onInstanceModelEffortChange: (
+                  instanceId: ProviderInstanceId,
+                  model: string,
+                  effort: string,
+                ) => {
+                  if (props.disabled) return;
+                  props.onInstanceModelEffortChange?.(instanceId, model, effort);
+                  setIsMenuOpen(false);
+                },
+                getModelEffortChoices: (instanceId: ProviderInstanceId, model: string) => {
+                  const entry = props.instanceEntries.find(
+                    (candidate) => candidate.instanceId === instanceId,
+                  );
+                  return entry ? modelEffortChoices(entry.models, model, entry.driverKind) : [];
+                },
+              }
+            : {})}
         />
+        {props.footer && props.selectedModels === undefined ? (
+          <div
+            className="grid gap-2.5 border-t border-border/70 bg-muted/40 px-3 pt-2.5 pb-3"
+            data-model-picker-footer="true"
+          >
+            <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs">
+              {activeEntry ? (
+                <ProviderInstanceIcon
+                  driverKind={activeEntry.driverKind}
+                  displayName={activeEntry.displayName}
+                  accentColor={activeEntry.accentColor}
+                  acpRegistryAgentId={activeEntry.acpRegistryAgentId}
+                  acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
+                  customLogoUrl={activeEntry.customLogoUrl}
+                  className="size-3.5"
+                  iconClassName="size-3.5"
+                />
+              ) : null}
+              <span className="min-w-0 truncate">{triggerTitle}</span>
+            </div>
+            {props.footer}
+          </div>
+        ) : null}
         {props.selectedModels === undefined ? (
           <ChatGptSharingControl provider={activeEntry?.snapshot ?? null} />
         ) : null}

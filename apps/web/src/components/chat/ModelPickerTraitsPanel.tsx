@@ -1,0 +1,453 @@
+// Fork: the model picker's bottom panel, after the redesign's picker. Effort is a slider, the
+// other traits are chips, and permissions open their own slider.
+import {
+  getDescriptorStringValue,
+  isReasoningSelect,
+  replaceDescriptorCurrentValue,
+  selectableProviderOptionChoices,
+} from "@t3tools/client-runtime/model-traits";
+import type { ProviderOptionDescriptor, RuntimeMode } from "@t3tools/contracts";
+import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
+import { T, useGT } from "gt-react";
+import {
+  BotIcon,
+  BrainIcon,
+  ChevronUpIcon,
+  FingerprintIcon,
+  type LucideIcon,
+  SlidersHorizontalIcon,
+  ZapIcon,
+} from "lucide-react";
+import { memo, type ReactNode, useRef, useState } from "react";
+import { cn } from "~/lib/utils";
+import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
+import { useComposerMenuProps } from "./composerEventScope";
+import type { RuntimeModeOption } from "./ComposerFooterControls";
+import {
+  type TraitsMenuContentProps,
+  type TraitsPersistence,
+  useTraitsControls,
+} from "./TraitsPicker";
+
+type SelectDescriptor = Extract<ProviderOptionDescriptor, { type: "select" }>;
+
+interface SliderStop {
+  id: string;
+  label: string;
+  icon?: LucideIcon;
+  disabled?: boolean;
+}
+
+// The thumb's half width plus a little air, so the end stops' labels stay inside the track.
+const STOP_INSET_PX = 16;
+
+function stopLeft(index: number, count: number) {
+  return `calc(${STOP_INSET_PX}px + (100% - ${STOP_INSET_PX * 2}px) * ${count > 1 ? index / (count - 1) : 0})`;
+}
+
+export const StepSlider = memo(function StepSlider(props: {
+  label: string;
+  stops: ReadonlyArray<SliderStop>;
+  value: string | null;
+  disabled?: boolean;
+  showLabels?: boolean;
+  onChange: (id: string) => void;
+}) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const count = props.stops.length;
+  const index = props.stops.findIndex((stop) => stop.id === props.value);
+
+  const pick = (next: number) => {
+    const stop = props.stops[next];
+    if (!stop || stop.disabled || props.disabled || next === index) return;
+    props.onChange(stop.id);
+  };
+  const stopAt = (clientX: number) => {
+    const track = trackRef.current;
+    if (!track || count === 0) return -1;
+    const rect = track.getBoundingClientRect();
+    const usable = rect.width - STOP_INSET_PX * 2;
+    const ratio = usable > 0 ? (clientX - rect.left - STOP_INSET_PX) / usable : 0;
+    return Math.min(count - 1, Math.max(0, Math.round(ratio * (count - 1))));
+  };
+  const step = (direction: 1 | -1) => {
+    for (let next = index + direction; next >= 0 && next < count; next += direction) {
+      if (!props.stops[next]?.disabled) return pick(next);
+    }
+  };
+
+  return (
+    <div className={cn("select-none", props.disabled && "opacity-60")}>
+      <div
+        ref={trackRef}
+        role="slider"
+        tabIndex={props.disabled ? -1 : 0}
+        aria-label={props.label}
+        aria-valuemin={0}
+        aria-valuemax={Math.max(0, count - 1)}
+        aria-valuenow={Math.max(0, index)}
+        aria-valuetext={props.stops[index]?.label}
+        aria-disabled={props.disabled || undefined}
+        data-model-picker-slider="true"
+        className={cn(
+          "relative h-7 touch-none rounded-full bg-foreground/6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          props.disabled ? "cursor-not-allowed" : "cursor-pointer",
+        )}
+        onPointerDown={(event) => {
+          if (props.disabled || event.button !== 0) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          pick(stopAt(event.clientX));
+        }}
+        onPointerMove={(event) => {
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) pick(stopAt(event.clientX));
+        }}
+        onKeyDown={(event) => {
+          const direction =
+            event.key === "ArrowRight" || event.key === "ArrowUp"
+              ? 1
+              : event.key === "ArrowLeft" || event.key === "ArrowDown"
+                ? -1
+                : null;
+          if (direction !== null) step(direction);
+          else if (event.key === "Home") pick(props.stops.findIndex((stop) => !stop.disabled));
+          else if (event.key === "End") pick(props.stops.findLastIndex((stop) => !stop.disabled));
+          else return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+      >
+        {index >= 0 ? (
+          <div
+            aria-hidden="true"
+            className="absolute inset-y-0 left-0 rounded-full bg-linear-to-r from-primary/5 to-primary/45 transition-[width] duration-150 ease-out"
+            style={{ width: `calc(${stopLeft(index, count)} + ${STOP_INSET_PX - 2}px)` }}
+          />
+        ) : null}
+        {props.stops.map((stop, stopIndex) => {
+          const Icon = stop.icon;
+          return (
+            <span
+              key={stop.id}
+              aria-hidden="true"
+              className={cn(
+                "absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center",
+                stop.disabled && "opacity-35",
+              )}
+              style={{ left: stopLeft(stopIndex, count) }}
+            >
+              {Icon ? (
+                <Icon
+                  className={cn(
+                    "size-3.5",
+                    stopIndex === index ? "text-transparent" : "text-muted-foreground",
+                  )}
+                />
+              ) : (
+                <span className="size-1 rounded-full bg-muted-foreground/60" />
+              )}
+            </span>
+          );
+        })}
+        {index >= 0 ? (
+          <span
+            aria-hidden="true"
+            className="absolute top-1/2 flex h-5 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-foreground text-background shadow-sm transition-[left] duration-150 ease-out"
+            style={{ left: stopLeft(index, count) }}
+          >
+            {(() => {
+              const Icon = props.stops[index]?.icon;
+              return Icon ? <Icon className="size-3" /> : null;
+            })()}
+          </span>
+        ) : null}
+      </div>
+      {props.showLabels ? (
+        <div className="relative mt-1.5 h-4" aria-hidden="true">
+          {props.stops.map((stop, stopIndex) => (
+            <button
+              key={stop.id}
+              type="button"
+              tabIndex={-1}
+              disabled={props.disabled || stop.disabled}
+              className={cn(
+                "absolute top-0 -translate-x-1/2 cursor-pointer whitespace-nowrap text-xs leading-4 transition-colors disabled:cursor-not-allowed",
+                stopIndex === index
+                  ? "font-medium text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+              style={{ left: stopLeft(stopIndex, count) }}
+              onClick={() => pick(stopIndex)}
+            >
+              {stop.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+});
+
+function traitIcon(descriptor: ProviderOptionDescriptor): LucideIcon {
+  switch (descriptor.id) {
+    case "fastMode":
+      return ZapIcon;
+    case "thinking":
+      return BrainIcon;
+    case "agent":
+      return BotIcon;
+    case "cyberAccessProgram":
+      return FingerprintIcon;
+    default:
+      return SlidersHorizontalIcon;
+  }
+}
+
+const CHIP_CLASS_NAME = "h-7 rounded-lg px-2 font-normal text-xs sm:text-xs";
+
+function BooleanTraitChip(props: {
+  descriptor: Extract<ProviderOptionDescriptor, { type: "boolean" }>;
+  onToggle: (value: boolean) => void;
+}) {
+  const on = props.descriptor.currentValue === true;
+  const Icon = traitIcon(props.descriptor);
+  return (
+    <ComposerControl
+      size="sm"
+      aria-pressed={on}
+      className={cn(CHIP_CLASS_NAME, on ? "bg-warning/15 text-warning" : "bg-foreground/6")}
+      onClick={() => props.onToggle(!on)}
+    >
+      <ComposerControlIcon icon={Icon} size="sm" />
+      <span>{props.descriptor.label}</span>
+    </ComposerControl>
+  );
+}
+
+function SelectTraitChip(props: {
+  descriptor: SelectDescriptor;
+  value: string | null;
+  currentLabel: string | null | undefined;
+  onChange: (value: string) => void;
+}) {
+  const menuProps = useComposerMenuProps();
+  const choices = selectableProviderOptionChoices(props.descriptor);
+  // A tier that is only "fast or not" reads as the redesign's Fast toggle.
+  const isFast = (option: { id: string; label: string }) =>
+    option.id === "fast" || option.label.toLowerCase() === "fast";
+  const fast = choices.length === 2 ? choices.find(isFast) : undefined;
+  const notFast = choices.find((option) => !isFast(option));
+  if (fast && notFast) {
+    const on = props.value === fast.id;
+    return (
+      <ComposerControl
+        size="sm"
+        aria-pressed={on}
+        aria-label={`${props.descriptor.label}: ${props.currentLabel ?? ""}`}
+        className={cn(CHIP_CLASS_NAME, on ? "bg-warning/15 text-warning" : "bg-foreground/6")}
+        onClick={() => props.onChange(on ? notFast.id : fast.id)}
+      >
+        <ComposerControlIcon icon={ZapIcon} size="sm" />
+        <span>{fast.label}</span>
+      </ComposerControl>
+    );
+  }
+  const Icon = traitIcon(props.descriptor);
+  const isDefault = choices.find((option) => option.id === props.value)?.isDefault === true;
+  return (
+    <Menu>
+      <MenuTrigger
+        render={
+          <ComposerControl
+            size="sm"
+            aria-label={`${props.descriptor.label}: ${props.currentLabel ?? ""}`}
+            className={cn(CHIP_CLASS_NAME, "min-w-0 max-w-40 shrink bg-foreground/6")}
+          />
+        }
+      >
+        <ComposerControlIcon icon={Icon} size="sm" />
+        <span className="min-w-0 truncate">
+          {isDefault ? props.descriptor.label : (props.currentLabel ?? props.descriptor.label)}
+        </span>
+        <ChevronUpIcon className="size-3 shrink-0 opacity-70" aria-hidden="true" />
+      </MenuTrigger>
+      <MenuPopup side="top" align="start" {...menuProps}>
+        <div className="px-2 pt-1.5 pb-1 font-medium text-muted-foreground text-xs">
+          {props.descriptor.label}
+        </div>
+        <MenuRadioGroup value={props.value ?? ""} onValueChange={props.onChange}>
+          {choices.map((option) => (
+            <MenuRadioItem key={option.id} value={option.id} closeOnClick>
+              {option.label}
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuPopup>
+    </Menu>
+  );
+}
+
+export const ModelPickerPermissionsChip = memo(function ModelPickerPermissionsChip(props: {
+  runtimeMode: RuntimeMode;
+  runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
+  onRuntimeModeChange: (mode: RuntimeMode) => void;
+}) {
+  const gt = useGT();
+  const menuProps = useComposerMenuProps();
+  const [open, setOpen] = useState(false);
+  const current =
+    props.runtimeModeOptions.find((option) => option.mode === props.runtimeMode) ??
+    props.runtimeModeOptions[0];
+  if (!current) return null;
+  const CurrentIcon = current.icon;
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <ComposerControl
+            size="sm"
+            aria-label={gt`Runtime mode`}
+            className={cn(CHIP_CLASS_NAME, "ms-auto shrink-0")}
+          />
+        }
+      >
+        <CurrentIcon className="size-3.5 shrink-0 text-success" aria-hidden="true" />
+        <span>{current.label}</span>
+        <ChevronUpIcon className="size-3 shrink-0 opacity-70" aria-hidden="true" />
+      </PopoverTrigger>
+      <PopoverPopup side="top" align="end" className="w-72" {...menuProps}>
+        <div className="grid gap-3">
+          <StepSlider
+            label={gt`Runtime mode`}
+            stops={props.runtimeModeOptions.map((option) => ({
+              id: option.mode,
+              label: option.label,
+              icon: option.icon,
+              disabled: option.disabledReason !== undefined,
+            }))}
+            value={current.mode}
+            onChange={(mode) => {
+              const option = props.runtimeModeOptions.find((candidate) => candidate.mode === mode);
+              if (option) props.onRuntimeModeChange(option.mode);
+            }}
+          />
+          <div className="grid gap-0.5">
+            <div className="font-medium text-sm">{current.label}</div>
+            <div className="text-muted-foreground text-xs">
+              {current.disabledReason ?? current.description}
+            </div>
+          </div>
+        </div>
+      </PopoverPopup>
+    </Popover>
+  );
+});
+
+export const ModelPickerTraitsPanel = memo(function ModelPickerTraitsPanel(
+  props: TraitsMenuContentProps & TraitsPersistence & { footerEnd?: ReactNode },
+) {
+  const { footerEnd, ...traitsProps } = props;
+  const gt = useGT();
+  const {
+    selected,
+    modelSelection,
+    reportedModelSelection,
+    handleSelectChange,
+    updateDescriptors,
+  } = useTraitsControls(traitsProps);
+  const {
+    descriptors,
+    selectDescriptors,
+    booleanDescriptors,
+    primarySelectDescriptor,
+    ultrathinkPromptControlled,
+    ultrathinkInBodyText,
+    modelIsUnavailable,
+  } = selected;
+  const effortDescriptor =
+    primarySelectDescriptor && isReasoningSelect(primarySelectDescriptor)
+      ? primarySelectDescriptor
+      : null;
+  const effortStops = effortDescriptor
+    ? selectableProviderOptionChoices(effortDescriptor).map((option) => ({
+        id: option.id,
+        label: option.label,
+      }))
+    : [];
+  const effortValue =
+    effortDescriptor && ultrathinkPromptControlled
+      ? "ultrathink"
+      : getDescriptorStringValue(effortDescriptor, modelSelection, reportedModelSelection);
+  const chipSelects = selectDescriptors.filter((descriptor) => descriptor !== effortDescriptor);
+
+  return (
+    <div className="grid gap-2.5">
+      {modelIsUnavailable ? null : effortDescriptor && effortStops.length > 1 ? (
+        <div className="grid gap-1">
+          <StepSlider
+            label={effortDescriptor.label}
+            stops={effortStops}
+            value={effortValue}
+            disabled={ultrathinkInBodyText}
+            showLabels
+            onChange={(value) => handleSelectChange(effortDescriptor, value)}
+          />
+          {ultrathinkInBodyText ? (
+            <p className="text-muted-foreground text-xs">
+              <T>
+                Your prompt contains &quot;ultrathink&quot; in the text. Remove it to change this
+                option.
+              </T>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="flex min-w-0 items-center gap-1.5">
+        {modelIsUnavailable
+          ? descriptors.map((descriptor) => {
+              const value = getProviderOptionCurrentLabel(
+                descriptor,
+                modelSelection,
+                reportedModelSelection,
+              );
+              return value ? (
+                <span key={descriptor.id} className="text-muted-foreground text-xs">
+                  {gt`${{ option: descriptor.label }}: ${{ value }}`}
+                </span>
+              ) : null;
+            })
+          : null}
+        {modelIsUnavailable
+          ? null
+          : booleanDescriptors.map((descriptor) => (
+              <BooleanTraitChip
+                key={descriptor.id}
+                descriptor={descriptor}
+                onToggle={(value) =>
+                  updateDescriptors(
+                    replaceDescriptorCurrentValue(descriptors, descriptor.id, value),
+                  )
+                }
+              />
+            ))}
+        {modelIsUnavailable
+          ? null
+          : chipSelects.map((descriptor) => (
+              <SelectTraitChip
+                key={descriptor.id}
+                descriptor={descriptor}
+                value={getDescriptorStringValue(descriptor, modelSelection, reportedModelSelection)}
+                currentLabel={getProviderOptionCurrentLabel(
+                  descriptor,
+                  modelSelection,
+                  reportedModelSelection,
+                )}
+                onChange={(value) => handleSelectChange(descriptor, value)}
+              />
+            ))}
+        {footerEnd}
+      </div>
+    </div>
+  );
+});

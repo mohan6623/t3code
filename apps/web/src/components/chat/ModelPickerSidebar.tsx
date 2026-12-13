@@ -1,7 +1,6 @@
 import { Toolbar } from "@base-ui/react/toolbar";
 import { type ProviderInstanceId } from "@t3tools/contracts";
-import { memo, type Dispatch, type SetStateAction, useLayoutEffect, useRef, useState } from "react";
-import { observeResize } from "~/lib/observeResize";
+import { memo, type Dispatch, type SetStateAction, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { PlusIcon, StarIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
@@ -46,10 +45,11 @@ function describeUnavailableInstance(
   );
 }
 
-const PICKER_TOOLTIP_SIDE = "left" as const;
+// Fork: the providers sit in a row under the search, as in the redesign's picker.
+const PICKER_TOOLTIP_SIDE = "top" as const;
 const PICKER_TOOLTIP_SIDE_OFFSET = 8;
 const RAIL_BUTTON_CLASS_NAME =
-  "relative isolate flex w-full cursor-pointer aspect-square items-center justify-center rounded-md transition-colors hover:bg-foreground/10 focus-visible:bg-foreground/10 focus-visible:outline-none";
+  "relative isolate flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-foreground/10 focus-visible:bg-foreground/10 focus-visible:outline-none aria-pressed:bg-primary/20 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary/40";
 
 const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
   entry: ProviderInstanceEntry;
@@ -109,24 +109,24 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
         acpRegistryIconUrl={props.entry.acpRegistryIconUrl}
         customLogoUrl={props.entry.customLogoUrl}
         showBadge={showInstanceBadge}
-        className="size-6 z-30"
-        iconClassName="size-5"
+        className="size-5 z-30"
+        iconClassName="size-4.5"
         indicatorBackground={
           props.hovered && !isDisabled
             ? "var(--muted)"
             : props.selected
-              ? "var(--background)"
-              : "color-mix(in oklab, var(--muted) 30%, transparent)"
+              ? "color-mix(in oklab, var(--primary) 20%, var(--popover))"
+              : "var(--popover)"
         }
         {...(props.entry.accentColor ? { badgeClassName: "h-3 min-w-3 px-0.5 text-5xs" } : {})}
       />
     </Toolbar.Button>
   );
 
-  const trigger = isDisabled ? <span className="relative block w-full">{button}</span> : button;
+  const trigger = isDisabled ? <span className="relative block">{button}</span> : button;
 
   return (
-    <div className="relative w-full" data-model-picker-provider={props.entry.instanceId}>
+    <div className="relative shrink-0" data-model-picker-provider={props.entry.instanceId}>
       <Tooltip>
         <TooltipTrigger render={trigger} />
         <TooltipPopup
@@ -160,59 +160,26 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
   const gt = useGT();
   const showFavorites = props.showFavorites ?? true;
   const [hoveredInstanceId, setHoveredInstanceId] = useState<ProviderInstanceId | null>(null);
-  const sidebarContentRef = useRef<HTMLDivElement>(null);
-  const [selectedIndicatorTop, setSelectedIndicatorTop] = useState<number | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the selected provider item's DOM offset to position the selection indicator
-  useLayoutEffect(() => {
-    const content = sidebarContentRef.current;
-    if (!content) {
-      return;
-    }
-    const measure = () => {
-      const selectedItem = Array.from(
-        content.querySelectorAll<HTMLElement>("[data-model-picker-provider]"),
-      ).find((item) => item.dataset.modelPickerProvider === props.selectedInstanceId);
-      setSelectedIndicatorTop(
-        selectedItem ? selectedItem.offsetTop + selectedItem.offsetHeight / 2 - 10 : null,
-      );
-    };
-    measure();
-    // Fork: re-measure when the rail resizes (providers load or the popup settles).
-    return observeResize(content, measure);
-  }, [
-    // Adding, removing or reordering providers moves the selected item, so the indicator re-measures.
-    props.instanceEntries,
-    props.selectedInstanceId,
-    showFavorites,
-  ]);
-
   return (
     <Toolbar.Root
-      className="flex w-11 shrink-0 flex-col overflow-hidden bg-muted/30"
+      className="flex shrink-0 items-center gap-1 border-b border-border/70 px-2 py-1.5"
       data-model-picker-sidebar="true"
       aria-label={m(msg("Providers"))}
-      orientation="vertical"
+      orientation="horizontal"
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        if (event.key === "ArrowRight") {
+        if (event.key === "ArrowUp" || event.key === "ArrowDown") {
           event.preventDefault();
           props.onFocusSearch();
           return;
         }
       }}
     >
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div ref={sidebarContentRef} className="relative flex min-h-full flex-col gap-1 p-1">
-          {selectedIndicatorTop !== null ? (
-            <div
-              data-model-picker-selected-indicator="true"
-              className="pointer-events-none absolute right-1 z-10 h-5 w-0.75 rounded-full bg-primary transition-[top] duration-200 ease-out forced-colors:bg-[Highlight] motion-reduce:transition-none"
-              style={{ top: selectedIndicatorTop }}
-            />
-          ) : null}
+      <div className="min-w-0 flex-1 overflow-x-auto overscroll-contain [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="relative flex items-center gap-1">
           {showFavorites ? (
             <>
-              <div className="relative w-full" data-model-picker-provider="favorites">
+              <div className="relative shrink-0" data-model-picker-provider="favorites">
                 <Tooltip>
                   <TooltipTrigger
                     render={
@@ -223,7 +190,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                         aria-label={m(msg("Favorites"))}
                         aria-pressed={props.selectedInstanceId === "favorites"}
                       >
-                        <StarIcon className="size-5 fill-current shrink-0" aria-hidden />
+                        <StarIcon className="size-4.5 fill-current shrink-0" aria-hidden />
                       </Toolbar.Button>
                     }
                   />
@@ -236,7 +203,6 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                   </TooltipPopup>
                 </Tooltip>
               </div>
-              <div className="border-b border-border/70" aria-hidden="true" />
             </>
           ) : null}
 
@@ -255,38 +221,38 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
               setHoveredInstanceId={setHoveredInstanceId}
             />
           ))}
-          {props.onRefresh ? (
-            <div className="mt-auto w-full pt-1" data-model-picker-refresh="true">
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Toolbar.Button
-                      className="flex w-full cursor-pointer aspect-square items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:bg-foreground/10 focus-visible:outline-none disabled:cursor-default"
-                      onClick={() => props.onRefresh?.()}
-                      disabled={props.refreshing === true}
-                      focusableWhenDisabled
-                      aria-busy={props.refreshing === true}
-                      aria-label={gt`Refresh providers and models`}
-                      type="button"
-                    >
-                      <RefreshIcon refreshing={props.refreshing === true} size="md" />
-                    </Toolbar.Button>
-                  }
-                />
-                <TooltipPopup
-                  side={PICKER_TOOLTIP_SIDE}
-                  sideOffset={PICKER_TOOLTIP_SIDE_OFFSET}
-                  align="center"
-                >
-                  {props.refreshing ? gt`Refreshing providers` : gt`Refresh providers and models`}
-                </TooltipPopup>
-              </Tooltip>
-            </div>
-          ) : null}
         </div>
       </div>
+      {props.onRefresh ? (
+        <div className="shrink-0" data-model-picker-refresh="true">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Toolbar.Button
+                  className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:bg-foreground/10 focus-visible:outline-none disabled:cursor-default"
+                  onClick={() => props.onRefresh?.()}
+                  disabled={props.refreshing === true}
+                  focusableWhenDisabled
+                  aria-busy={props.refreshing === true}
+                  aria-label={gt`Refresh providers and models`}
+                  type="button"
+                >
+                  <RefreshIcon refreshing={props.refreshing === true} size="md" />
+                </Toolbar.Button>
+              }
+            />
+            <TooltipPopup
+              side={PICKER_TOOLTIP_SIDE}
+              sideOffset={PICKER_TOOLTIP_SIDE_OFFSET}
+              align="center"
+            >
+              {props.refreshing ? gt`Refreshing providers` : gt`Refresh providers and models`}
+            </TooltipPopup>
+          </Tooltip>
+        </div>
+      ) : null}
       {props.onAddProvider ? (
-        <div className="shrink-0 p-1 pt-0">
+        <div className="shrink-0">
           <Tooltip>
             <TooltipTrigger
               render={
@@ -299,7 +265,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                   type="button"
                   aria-label={m(msg("Add provider"))}
                 >
-                  <PlusIcon className="size-5 shrink-0" aria-hidden />
+                  <PlusIcon className="size-4.5 shrink-0" aria-hidden />
                 </Toolbar.Button>
               }
             />

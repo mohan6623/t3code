@@ -2577,46 +2577,84 @@ code {
   }
 }
 
-/* Diagnostics-style tables: row separators only, and a scroll-fade container
-   for horizontal overflow. Cells wrap and the table fits its lane. The root
-   chat-markdown wrapping rules (overflow-wrap: anywhere) would let columns
-   shrink to single characters, so restore word-boundary wrapping: the min
-   column width is the longest word, and only wider content scrolls. */
+/* Fork: tables as the mobile app draws them: a rounded box with a full grid, a shaded
+   header, and columns as wide as their content. Cells wrap once the table fills its
+   lane. The root chat-markdown wrapping rules (overflow-wrap: anywhere) would let
+   columns shrink to single characters, so restore word-boundary wrapping: the min
+   column width is the longest word, and only wider content scrolls in the scroll-fade
+   container. Lines and shade are mixed from the text color, because a theme's border
+   color can be too close to the chat background. */
 .chat-markdown table {
-  width: 100%;
-  border-collapse: collapse;
+  --table-line: color-mix(in srgb, var(--foreground) 16%, transparent);
+  border: 1px solid var(--table-line);
+  border-radius: 0.5rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  overflow: hidden;
   overflow-wrap: normal;
   word-break: normal;
   /* One step under 15px prose. */
   font-size: 0.875rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Top-aligned so wrapped rows share a first line, and the outer columns sit
-   flush with the surrounding prose. */
+/* Top-aligned so wrapped rows share a first line. */
 .chat-markdown th,
 .chat-markdown td {
-  padding: 0.45rem 0.75rem;
+  min-width: 4rem;
+  padding: 0.4375rem 0.625rem;
   text-wrap: pretty;
   text-align: start;
   vertical-align: top;
 }
 
-.chat-markdown :is(th, td):first-child {
-  padding-inline-start: 0;
-}
-
-.chat-markdown :is(th, td):last-child {
-  padding-inline-end: 0;
-}
-
-.chat-markdown thead th {
-  border-bottom: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
-  padding-block: 0.55rem;
+.chat-markdown th {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
   font-weight: 600;
+  color: var(--contrast-foreground);
 }
 
-.chat-markdown tbody td {
-  border-bottom: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
+.chat-markdown :is(th, td):not(:last-child) {
+  border-inline-end: 1px solid var(--table-line);
+}
+
+.chat-markdown thead:not(:last-child) :is(th, td),
+.chat-markdown tr:not(:last-child) > :is(th, td),
+.chat-markdown tbody:not(:last-child) > tr > :is(th, td) {
+  border-bottom: 1px solid var(--table-line);
+}
+
+/* As wide as the table, so the copy button sits at the table's own corner. */
+.chat-markdown .chat-markdown-table-container {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.chat-markdown .chat-markdown-table-container:not(:last-child) {
+  margin-bottom: 0.875rem;
+}
+
+/* Shows on hover across the box's top edge, so the table keeps no empty row for it and
+   no header text is covered. Touch screens have no hover, so there it stays in its own
+   row under the table. */
+@media (hover: hover) {
+  .chat-markdown-table-actions {
+    position: absolute;
+    inset-block-start: -1rem;
+    inset-inline-end: 0.5rem;
+    margin: 0;
+    border-radius: var(--radius-md);
+    /* The button's dark fill is translucent; text must not show through it. */
+    background: var(--popover);
+    opacity: 0;
+  }
+
+  .chat-markdown-table-container:is(:hover, :focus-within) .chat-markdown-table-actions,
+  .chat-markdown-table-actions:has([aria-expanded="true"]) {
+    opacity: 1;
+  }
 }
 
 /* Caps a long path, URL, or chip at 24rem; text past the cap wraps. */

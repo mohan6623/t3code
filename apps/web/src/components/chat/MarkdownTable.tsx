@@ -75,19 +75,14 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
       <ScrollArea radius="none" chainVerticalScroll scrollFade className="w-full max-w-full">
         <table {...props}>{children}</table>
       </ScrollArea>
-      {/* Stays within the row's px-1: the chat lane clips sideways overflow. */}
-      <div className="mt-0.5 -mx-1 flex items-center justify-end select-none">
+      {/* Fork: index.css floats this on the table's top edge wherever the pointer can hover. */}
+      <div className="chat-markdown-table-actions mt-0.5 flex items-center justify-end select-none">
         <Menu>
           <SharedTooltipTrigger
             render={
               <MenuTrigger
                 render={
-                  <Button
-                    type="button"
-                    variant="ghost-muted"
-                    size="icon-xs"
-                    aria-label={copyLabel}
-                  />
+                  <Button type="button" variant="outline" size="icon-xs" aria-label={copyLabel} />
                 }
               />
             }

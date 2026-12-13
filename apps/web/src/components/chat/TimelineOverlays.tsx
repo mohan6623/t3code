@@ -1,7 +1,8 @@
-import { T } from "gt-react";
+import { T, useGT } from "gt-react";
 import { ChevronDownIcon, PaperclipIcon } from "lucide-react";
 
 import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function WorkspaceFileDropOverlay() {
   return (
@@ -29,28 +30,41 @@ export function ScrollToEndButton(props: {
   readonly summary: string | null;
   readonly onScrollToEnd: () => void;
 }) {
+  const gt = useGT();
+  const label = gt`Scroll to end`;
   return (
     <div
       className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-1.5"
       style={{ bottom: props.bottom }}
     >
-      <Button
-        data-scroll-to-end="true"
-        onPointerDown={(event) => event.preventDefault()}
-        onClick={props.onScrollToEnd}
-        className="pointer-events-auto"
-        size="xs"
-        variant="glass"
+      <SharedTooltipTrigger
+        render={
+          <Button
+            data-scroll-to-end="true"
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={props.onScrollToEnd}
+            className="pointer-events-auto"
+            size="icon-sm-pill"
+            variant="glass"
+            aria-label={label}
+          />
+        }
+        label={
+          props.summary === null ? (
+            label
+          ) : (
+            <span>
+              {label}
+              <span className="text-muted-foreground">
+                <span aria-hidden="true"> · </span>
+                {props.summary}
+              </span>
+            </span>
+          )
+        }
       >
-        <ChevronDownIcon className="size-3.5" />
-        <T>Scroll to end</T>
-        {props.summary === null ? null : (
-          <span className="text-muted-foreground">
-            <span aria-hidden>· </span>
-            {props.summary}
-          </span>
-        )}
-      </Button>
+        <ChevronDownIcon className="size-4" aria-hidden="true" />
+      </SharedTooltipTrigger>
     </div>
   );
 }

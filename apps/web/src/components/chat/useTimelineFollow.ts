@@ -282,10 +282,22 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     messageId:
       dispatchedUserItem?.item.type === "user_message" ? dispatchedUserItem.item.messageId : null,
   });
+  const isFirstUserMessage = (messageId: MessageId) => {
+    const firstUser = timelineEntries.find(
+      (entry): entry is Extract<TimelineEntry, { kind: "message" }> =>
+        entry.kind === "message" && entry.message.role === "user",
+    );
+    return firstUser === undefined || firstUser.message.id === messageId;
+  };
   if (!sameRunObservation(runObservation.observation, observedRun)) {
     setObservedRun(runObservation.observation);
     const startedRunAnchor = runObservation.anchorMessageId;
-    if (startedRunAnchor !== null && !anchorPending && timelineLiveFollowEnabled) {
+    if (
+      startedRunAnchor !== null &&
+      !anchorPending &&
+      timelineLiveFollowEnabled &&
+      isFirstUserMessage(startedRunAnchor)
+    ) {
       setShowScrollToBottom(false);
       setTimelineAnchor({ threadKey: activeThreadKey, messageId: startedRunAnchor });
     }
@@ -589,10 +601,14 @@ export function useTimelineFollow(input: TimelineFollowInput) {
 
   /** Arms the anchor for a message the user just sent, before its run exists. */
   const anchorNewTurn = (threadKey: string, messageId: MessageId) => {
+    // Fork: sending while scrolled up keeps the reader's position and leaves Scroll to end visible.
+    if (readFollow().mode !== "following") return;
     followStore.dispatch(visit, { type: "followEnd" });
     visitScroll().showScrollDebouncer.cancel();
     setShowScrollToBottom(false);
-    setTimelineAnchor({ threadKey, messageId });
+    if (isFirstUserMessage(messageId)) {
+      setTimelineAnchor({ threadKey, messageId });
+    }
   };
 
   return {

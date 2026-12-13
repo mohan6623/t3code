@@ -1272,17 +1272,20 @@ describe("MessagesTimeline citations", () => {
   });
 
   function CitationFollowTimeline({
-    entries,
+    entries: initialEntries,
     routeThreadKey,
     citationRequest,
+    showSendAction = false,
   }: {
     entries: Entry[];
     routeThreadKey: string;
     citationRequest: NonNullable<TimelineProps["citationRequest"]> | null;
+    showSendAction?: boolean;
   }) {
     const [staticProps] = useState(baseProps);
+    const [entries, setEntries] = useState(initialEntries);
     const listRef = useRef<LegendListRef | null>(null);
-    const [, setTimelineAnchor] = useState<{
+    const [timelineAnchor, setTimelineAnchor] = useState<{
       readonly threadKey: string | null;
       readonly messageId: MessageId | null;
     }>({ threadKey: routeThreadKey, messageId: null });
@@ -1298,11 +1301,26 @@ describe("MessagesTimeline citations", () => {
       activeActivityRun: null,
       activeRunningTurnId: null,
       timelineEntries: entries,
-      timelineAnchorMessageId: null,
+      timelineAnchorMessageId: timelineAnchor.messageId,
       setTimelineAnchor,
     });
     return (
       <div className="relative flex h-80 w-[640px] flex-col">
+        {showSendAction ? (
+          <button
+            type="button"
+            onClick={() => {
+              const id = MessageId.make("sent-while-scrolled-up");
+              follow.anchorNewTurn(routeThreadKey, id);
+              setEntries((current) => [
+                ...current,
+                message("Follow-up sent while scrolled up", {}, id),
+              ]);
+            }}
+          >
+            Send follow-up
+          </button>
+        ) : null}
         <MessagesTimeline
           {...staticProps}
           listRef={listRef}
@@ -1311,6 +1329,7 @@ describe("MessagesTimeline citations", () => {
           timelineEntries={entries}
           citationRequest={citationRequest}
           citationHistory={{ _tag: "found" }}
+          anchorMessageId={timelineAnchor.messageId}
           liveFollowEnabled={follow.timelineLiveFollowEnabled}
           onIsAtEndChange={follow.onIsAtEndChangeStable}
           onViewportAttach={follow.attachTimelineViewport}
@@ -1325,6 +1344,36 @@ describe("MessagesTimeline citations", () => {
       </div>
     );
   }
+
+  it("keeps Scroll to end visible when sending a follow-up while scrolled halfway up", async () => {
+    setup();
+    const routeThreadKey = `environment-local:thread-send-up-${Math.random().toString(36).slice(2)}`;
+    const entries = Array.from({ length: 16 }, (_, index) => [
+      message(`Question ${index}`, {}, `send-up-user-${index}`),
+      message(`Answer ${index}`, { role: "assistant" }, `send-up-assistant-${index}`),
+    ]).flat();
+    rememberTimelinePosition(
+      routeThreadKey,
+      { rowId: "entry-send-up-user-6", offsetWithinRow: 0, scrollOffset: 0, atEnd: false },
+      false,
+    );
+    await using screen = await renderElement(
+      <CitationFollowTimeline
+        entries={entries}
+        routeThreadKey={routeThreadKey}
+        citationRequest={null}
+        showSendAction
+      />,
+    );
+    const viewport = screen.container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
+    await expect.element(screen.getByRole("button", { name: "Scroll to end" })).toBeVisible();
+    const scrollTopBeforeSend = viewport.scrollTop;
+
+    await screen.getByRole("button", { name: "Send follow-up" }).click();
+
+    await expect.element(screen.getByRole("button", { name: "Scroll to end" })).toBeVisible();
+    expect(Math.abs(viewport.scrollTop - scrollTopBeforeSend)).toBeLessThanOrEqual(4);
+  });
 
   it("shows Scroll to end when opening a remembered scrolled-up thread", async () => {
     setup();

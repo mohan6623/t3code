@@ -110,6 +110,7 @@ import {
 } from "~/components/ui/menu";
 import { useBrowserDefaults } from "~/browser/browserDefaults";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { MAX_TERMINALS_PER_GROUP } from "~/types";
 import { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
 import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
 import { useTheme } from "~/hooks/useTheme";
@@ -192,6 +193,8 @@ export interface RightPanelTabsProps {
   /** Keep separate from the DOM click handler so a MouseEvent cannot become a profile id. */
   onAddBrowserInProfile: (profileId: string) => void;
   onAddTerminal: () => void;
+  /** Fork: splits this terminal tab; the panel has no toolbar for it. */
+  onSplitTerminal?: (direction: "horizontal" | "vertical", surface: RightPanelSurface) => void;
   onAddDiff: () => void;
   onAddFiles: () => void;
   onAddPullRequest: () => void;
@@ -280,6 +283,8 @@ type TabContextMenuAction =
   | "copy-path"
   | "duplicate"
   | "toggle-mute"
+  | "split-terminal"
+  | "split-terminal-vertical"
   | "close"
   | "close-selected"
   | "close-others"
@@ -1624,6 +1629,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         ),
       });
     }
+    if (surface.kind === "terminal" && props.onSplitTerminal) {
+      const disabled = surface.terminalIds.length >= MAX_TERMINALS_PER_GROUP;
+      items.push(
+        { id: "split-terminal", label: gt`Split Terminal Horizontally`, disabled },
+        { id: "split-terminal-vertical", label: gt`Split Terminal Vertically`, disabled },
+      );
+    }
     items.push(
       selectedIds.includes(surface.id)
         ? { id: "close-selected", label: gt`Close selected tabs` }
@@ -1682,6 +1694,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         }
         break;
       }
+      case "split-terminal":
+      case "split-terminal-vertical":
+        props.onActivate(surface);
+        props.onSplitTerminal?.(action === "split-terminal" ? "horizontal" : "vertical", surface);
+        break;
       case "close":
         props.onCloseSurface(surface);
         break;

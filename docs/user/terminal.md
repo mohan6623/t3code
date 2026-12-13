@@ -14,6 +14,10 @@ Example for Git Bash on Windows (PowerShell, then fully quit and reopen T3 Code)
 
 > Note: Use `bin\bash.exe`, not `git-bash.exe`. Remove with `$null` to restore the default.
 
+## Split a terminal
+
+In the terminal drawer, open the **⋯** menu and choose **Split Terminal Horizontally** or **Vertically**. In the right panel, right-click the terminal's tab. Each pane closes on its own.
+
 ## Scrollback and navigation
 
 Each terminal retains up to **5,000 lines** and **8 MiB** of scrollback on the server.

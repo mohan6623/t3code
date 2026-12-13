@@ -153,6 +153,13 @@
       "sourceUrl": "https://github.com/ryanoasis/nerd-fonts"
     },
     {
+      "bundles": ["assets", "web"],
+      "license": "OFL-1.1",
+      "name": "JetBrains Mono",
+      "noticeFile": "apps/web/src/terminal/ghostty/fonts/LICENSE-JetBrainsMono.txt",
+      "sourceUrl": "https://github.com/JetBrains/JetBrainsMono"
+    },
+    {
       "bundles": ["android", "assets", "mobile"],
       "license": "Apache-2.0",
       "name": "MesloLGS NF",

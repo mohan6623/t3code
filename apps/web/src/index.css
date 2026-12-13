@@ -2019,6 +2019,13 @@ body {
   --desktop-window-right-resize-inset: 6px;
 }
 
+/* Fork: the resize inset stays clear for the window edge, but paints as the panel beside it
+   instead of a darker strip down the window. */
+.electron-windows #root {
+  background: linear-gradient(var(--background), var(--background)) right /
+    var(--desktop-window-right-resize-inset) 100% no-repeat;
+}
+
 /* App-chrome grain. Baked into each surface's own background (behind
    content) rather than a fixed overlay on top: a full-viewport overlay
    forces the compositor to re-blend every frame any animation produces,

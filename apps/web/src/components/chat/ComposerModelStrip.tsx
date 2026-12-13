@@ -27,17 +27,15 @@ export function ComposerModelStrip({
       data-composer-model-strip-static="true"
       aria-hidden={shown ? undefined : true}
       inert={shown ? undefined : true}
-      className={cn(
-        "group-data-model-strip-transition/composer-surface:before:backdrop-blur-(--glass-blur) group-data-model-strip-transition/composer-surface:before:bg-(--chat-composer-glass-surface)/(--glass-opacity)",
-        !shown && "pointer-events-none invisible absolute inset-x-0 top-full",
-      )}
+      className={cn(!shown && "pointer-events-none invisible absolute inset-x-0 top-full")}
     >
+      {/* Fork: usage on the left and the model controls on the right, as in the redesign. */}
+      {children}
       <div
         ref={attachControlsHost}
         data-chat-resting-composer-controls-host="true"
-        className="min-w-0 flex-1"
+        className="flex min-w-0 flex-1 justify-end"
       />
-      {children}
     </ComposerSurface.ContextStrip>
   );
 }

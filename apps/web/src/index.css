@@ -1525,6 +1525,37 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --terminal-selection-background: var(--app-theme-terminal-selection-background);
 }
 
+/* Fork: the redesign's composer look. A tray holds the banners, the text card and the
+   row under it; the card is a step lighter than the tray in dark mode, white in light. */
+:root {
+  --composer-tray-fill: color-mix(in srgb, var(--foreground) 2.5%, var(--background));
+  --composer-tray-stroke: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --composer-tray-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 6px 18px rgb(0 0 0 / 5%);
+  --composer-card-fill: var(--card);
+  --composer-card-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 3px 10px rgb(0 0 0 / 4%);
+
+  @variant dark {
+    --composer-tray-fill: #191919;
+    --composer-tray-stroke: rgb(255 255 255 / 5%);
+    --composer-tray-shadow: 0 1px 2px rgb(0 0 0 / 16%), 0 3px 10px rgb(0 0 0 / 8%);
+    --composer-card-fill: linear-gradient(180deg, #202020, #1c1c1c);
+    --composer-card-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 3px 10px rgb(0 0 0 / 22%);
+  }
+}
+html[data-theme-id]:not([data-theme-id=""]) {
+  --composer-tray-fill: var(--app-theme-surface);
+  --composer-tray-stroke: var(--app-theme-toolbar-border);
+  --composer-card-fill: var(--app-theme-surface-raised);
+}
+@utility surface-composer-tray {
+  background: var(--composer-tray-fill);
+  box-shadow: var(--composer-tray-shadow);
+}
+@utility surface-composer-card {
+  background: var(--composer-card-fill);
+  box-shadow: var(--composer-card-shadow);
+}
+
 /* Theme-token dependency probes are restored synchronously, before paint. Keep
    transitions from observing the temporary sentinel color in between. */
 html[data-theme-token-probe],

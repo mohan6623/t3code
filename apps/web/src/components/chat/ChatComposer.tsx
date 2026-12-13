@@ -142,7 +142,7 @@ import { ComposerStashMenu } from "./ComposerStashMenu";
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerMenuItems } from "./useComposerMenuItems";
 import { useComposerFocusState } from "./useComposerFocusState";
-import { useComposerActionRow } from "./useComposerActionRow";
+import { revealLastTextLine, useComposerActionRow } from "./useComposerActionRow";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
 import {
   type QueuedAttachmentContextBinding,
@@ -3253,12 +3253,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     hasExpandedChrome: composerHasExpandedChrome,
     timelineOverflows,
   });
-  const expandedComposerImages = isComposerResting
-    ? standaloneComposerImages.filter((image) => pendingSnapShotIdSet.has(image.id))
-    : standaloneComposerImages;
   // Model and mode controls always live in the strip below the composer when
   // one is mounted; the composer itself only grows and shrinks around the prompt.
   const controlsInStrip = restingControlsHost !== null;
+  // Fork: with the strip, image attachments are thumbnails beside the actions in every state,
+  // so the large row above the prompt only plays a snapshot's arrival.
+  const expandedComposerImages =
+    isComposerResting || controlsInStrip
+      ? standaloneComposerImages.filter((image) => pendingSnapShotIdSet.has(image.id))
+      : standaloneComposerImages;
   const composerControlsCollapsed =
     isComposerResting || isComposerCollapsedMobile || controlsInStrip;
   // With the controls in the strip, the prompt and actions share the resting
@@ -3275,15 +3278,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         ? 80
         : 48;
   const [promptRowElement, setPromptRowElement] = useState<HTMLDivElement | null>(null);
-  const {
-    needsActionRow: promptUsesActionRow,
-    actionsReserve: promptActionsReserve,
-    attachShift: promptAttachShift,
-  } = useComposerActionRow(
-    restingLayout ? promptRowElement : null,
-    controlsInStrip && !isComposerResting,
-    floating,
-  );
+  const { needsActionRow: promptUsesActionRow, actionsReserve: promptActionsReserve } =
+    useComposerActionRow(
+      restingLayout ? promptRowElement : null,
+      controlsInStrip && !isComposerResting,
+    );
+  // Fork: an awake composer with the strip gives every line the full width; only the last
+  // line keeps clear of the actions, by moving down a line when it would run under them.
+  const promptFlowsAroundActions = controlsInStrip && !isComposerResting;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports the resting state to ChatView's ref before paint
   useLayoutEffect(() => {
     onRestingChange(isComposerResting);
@@ -3301,18 +3303,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   if (hiddenThread && isComposerModelPickerOpen) {
     setIsComposerModelPickerOpen(false);
   }
-  const collapsedComposerImagePreviews =
-    standaloneComposerImages.length > 0 ? (
-      <ComposerRestingImagePreviews
-        images={standaloneComposerImages}
-        allImages={composerImages}
-        resolvedTheme={resolvedTheme}
-        onExpandImage={onExpandImage}
-        onCopySnapshot={copyComposerSnapshotStable}
-        onSaveImageEdit={saveComposerImageEditStable}
-        onShowMore={showMoreRestingImages}
-      />
-    ) : null;
   const { active: panelAnimationsActive, durationMs: panelAnimationDurationMs } =
     usePanelAnimationSettings();
   const composerMainSurfaceRef = useComposerRestingTransition(
@@ -3331,7 +3321,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     const editor = composerMainSurfaceRef.current?.querySelector<HTMLElement>(
       '[data-testid="composer-editor"]',
     );
-    if (editor) editor.scrollTop = editor.scrollHeight;
+    // Fork: the last line with text, so a trailing empty line never blanks the resting prompt.
+    if (editor) revealLastTextLine(editor);
     // Text typed while resting can add a line, so `prompt` scrolls it back into view.
   }, [composerMainSurfaceRef, controlsInStrip, isComposerResting, prompt]);
   // Fork: collapse on scroll, which upstream removed in its composer redesign.
@@ -4697,6 +4688,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ],
   );
 
+  const collapsedComposerImagePreviews =
+    standaloneComposerImages.length > 0 ? (
+      <ComposerRestingImagePreviews
+        images={standaloneComposerImages}
+        allImages={composerImages}
+        resolvedTheme={resolvedTheme}
+        onExpandImage={onExpandImage}
+        onCopySnapshot={copyComposerSnapshotStable}
+        onSaveImageEdit={saveComposerImageEditStable}
+        onShowMore={showMoreRestingImages}
+        onRemoveImage={removeComposerImage}
+      />
+    ) : null;
   // Built outside the form's JSX so typing, which rebuilds that JSX, leaves them cached.
   const composerAttachmentMediaRow =
     !isComposerCollapsedMobile &&
@@ -5110,11 +5114,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   composerSendHeld && "opacity-65",
                   restingLayout && "flex min-w-0 gap-1",
                   controlsInStrip ? "items-end" : restingLayout && "items-center",
-                  // A longer prompt uses the full width, and the actions take
-                  // their own row below it instead of a strip down the side.
+                  // Fork: the last line moves down a line instead of running under the actions.
                   promptUsesActionRow
-                    ? "pb-10"
+                    ? "pb-8"
                     : restingLayout &&
+                        !promptFlowsAroundActions &&
                         promptActionsReserve === null &&
                         (promptActionsWidth === 112
                           ? "pr-28"
@@ -5125,9 +5129,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 // The send button changes width with its label, so the prompt
                 // keeps clear of the measured actions, not of a fixed width.
                 style={
-                  restingLayout && !promptUsesActionRow && promptActionsReserve !== null
-                    ? { paddingRight: promptActionsReserve }
-                    : undefined
+                  promptFlowsAroundActions
+                    ? { ["--composer-actions-reserve" as string]: `${promptActionsReserve ?? 0}px` }
+                    : restingLayout && promptActionsReserve !== null
+                      ? { paddingRight: promptActionsReserve }
+                      : undefined
                 }
               >
                 {previewFile ? (
@@ -5193,10 +5199,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       controlsInStrip && isComposerResting && "max-h-8 overflow-hidden",
                       floating && !isComposerResting && "max-h-32",
                       // The scrollbar of a long prompt sits at the surface edge.
-                      promptUsesActionRow && "-me-2.5 pe-2.5",
+                      promptFlowsAroundActions && "-me-2.5 pe-2.5",
                     )}
                     placeholderClassName={cn(
                       restingLayout && "flex items-center overflow-hidden whitespace-nowrap",
+                      promptFlowsAroundActions && "pe-(--composer-actions-reserve)",
                       isComposerResting && !controlsInStrip && "leading-8",
                     )}
                     onChange={onPromptChangeStable}
@@ -5266,22 +5273,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     workspaceUnavailable={isChoiceOnlyPendingQuestion}
                   />
                 </ComposerContextActionsContext>
-                {controlsInStrip ? (
-                  // Reserved in both states so the prompt never rewraps.
-                  <div
-                    data-chat-composer-preview-reserve="true"
-                    className={cn(
-                      "flex h-8 shrink-0 items-center",
-                      !isComposerResting && "invisible",
-                      // The action row never rests, so it reserves nothing.
-                      promptUsesActionRow && "pointer-events-none absolute",
-                    )}
-                  >
-                    {collapsedComposerImagePreviews}
-                  </div>
-                ) : isComposerResting ? (
-                  collapsedComposerImagePreviews
-                ) : null}
                 {showMobilePendingAnswerActions ? (
                   <div
                     data-chat-composer-mobile-pending-actions="true"
@@ -5351,18 +5342,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   }
                   className="relative flex shrink-0 flex-nowrap items-center justify-end gap-2"
                 >
+                  {/* Fork: image attachments sit beside the actions, in every composer state. */}
+                  {restingLayout ? collapsedComposerImagePreviews : null}
                   {composerAttachButton ? (
-                    <span
-                      data-chat-composer-attach="true"
-                      // On the action row the attach button slides to the
-                      // start, below the first prompt character.
-                      className="flex transition-transform duration-200 ease-out motion-reduce:transition-none"
-                      style={
-                        promptUsesActionRow
-                          ? { transform: `translateX(-${promptAttachShift}px)` }
-                          : undefined
-                      }
-                    >
+                    <span data-chat-composer-attach="true" className="flex">
                       {composerAttachButton}
                     </span>
                   ) : null}

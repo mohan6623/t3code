@@ -619,6 +619,7 @@ export function ComposerRestingImagePreviews({
   onCopySnapshot,
   onSaveImageEdit,
   onShowMore,
+  onRemoveImage,
 }: {
   readonly images: ReadonlyArray<ComposerImageAttachment>;
   readonly allImages: ReadonlyArray<ComposerImageAttachment>;
@@ -627,6 +628,8 @@ export function ComposerRestingImagePreviews({
   readonly onSaveImageEdit: (imageId: string, file: File) => Promise<EditedImage | null>;
   readonly onExpandImage: (preview: ExpandedImagePreview) => void;
   readonly onShowMore: () => void;
+  /** Fork: the thumbnails are the only view of an image while the strip is mounted. */
+  readonly onRemoveImage?: (imageId: string) => void;
 }) {
   const gt = useGT();
   const counts = getRestingComposerImagePreviewCounts(images.length);
@@ -634,55 +637,67 @@ export function ComposerRestingImagePreviews({
   return (
     <div data-chat-composer-resting-images="true" className="flex shrink-0 items-center gap-1 ps-1">
       {visibleImages.map((image) => (
-        <button
-          key={image.id}
-          type="button"
-          className="relative size-7 shrink-0 cursor-zoom-in overflow-hidden rounded-md border border-border/70 bg-muted/60"
-          aria-label={gt`Preview ${{ name: image.name }}`}
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={() => {
-            const preview = buildExpandedImagePreview(
-              allImages,
-              image.id,
-              onCopySnapshot,
-              onSaveImageEdit,
-            );
-            if (preview) onExpandImage(preview);
-          }}
-        >
-          {image.previewUrl ? (
-            <ComposerImageThumbnail
-              file={image.file}
-              alt=""
-              className="size-full object-cover"
-              fallback={
-                isHeicImageFile({ name: image.name, type: image.mimeType }) ? (
-                  <AttachmentImage
-                    name={image.name}
-                    mimeType={image.mimeType}
-                    src={image.previewUrl}
-                    alt=""
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <PierreEntryIcon
-                    pathValue={image.name}
-                    kind="file"
-                    theme={resolvedTheme}
-                    className="m-auto size-3.5"
-                  />
-                )
-              }
-            />
-          ) : (
-            <PierreEntryIcon
-              pathValue={image.name}
-              kind="file"
-              theme={resolvedTheme}
-              className="m-auto size-3.5"
-            />
-          )}
-        </button>
+        <span key={image.id} className="group/resting-image relative flex shrink-0">
+          <button
+            type="button"
+            className="relative size-7 shrink-0 cursor-zoom-in overflow-hidden rounded-md border border-border/70 bg-muted/60"
+            aria-label={gt`Preview ${{ name: image.name }}`}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => {
+              const preview = buildExpandedImagePreview(
+                allImages,
+                image.id,
+                onCopySnapshot,
+                onSaveImageEdit,
+              );
+              if (preview) onExpandImage(preview);
+            }}
+          >
+            {image.previewUrl ? (
+              <ComposerImageThumbnail
+                file={image.file}
+                alt=""
+                className="size-full object-cover"
+                fallback={
+                  isHeicImageFile({ name: image.name, type: image.mimeType }) ? (
+                    <AttachmentImage
+                      name={image.name}
+                      mimeType={image.mimeType}
+                      src={image.previewUrl}
+                      alt=""
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <PierreEntryIcon
+                      pathValue={image.name}
+                      kind="file"
+                      theme={resolvedTheme}
+                      className="m-auto size-3.5"
+                    />
+                  )
+                }
+              />
+            ) : (
+              <PierreEntryIcon
+                pathValue={image.name}
+                kind="file"
+                theme={resolvedTheme}
+                className="m-auto size-3.5"
+              />
+            )}
+          </button>
+          {onRemoveImage ? (
+            <button
+              type="button"
+              className="absolute -end-1 -top-1 flex size-3.5 cursor-pointer items-center justify-center rounded-full bg-foreground text-background opacity-0 outline-none transition-opacity group-hover/resting-image:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+              aria-label={gt`Remove ${{ name: image.name }}`}
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => onRemoveImage(image.id)}
+            >
+              <XIcon aria-hidden="true" className="size-2.5" />
+            </button>
+          ) : null}
+        </span>
       ))}
       {counts.overflowCount > 0 ? (
         <button

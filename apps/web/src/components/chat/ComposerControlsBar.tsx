@@ -23,8 +23,9 @@ import {
 import { cn } from "~/lib/utils";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { useComposerDraftStore } from "../../composerDraftStore";
+import { resolveComposerDraftKey, useComposerDraftStore } from "../../composerDraftStore";
 import {
+  renderComposerFastToggle,
   renderProviderTraitsMenuContent,
   modelOptionsWithEffort,
   renderProviderTraitsPanel,
@@ -131,7 +132,8 @@ export function ComposerControlsBar(props: {
   const applyThreadModelPick = useApplyThreadModelPick();
   const applyRouteThreadModelPick = useStableCallback(() => applyThreadModelPick(routeThreadRef));
   const setProviderModelOptions = useComposerDraftStore((store) => store.setProviderModelOptions);
-  // Fork: a row's effort bar picks the model and its effort in one click.
+  // Fork: a row's effort bar picks the model and its effort in one click, keeping the new model's
+  // own saved Fast/Cyber settings rather than copying the previous model's.
   const pickModelWithEffort = useStableCallback(
     (instanceId: ProviderInstanceId, model: string, effort: string) => {
       const entry = providerInstanceEntries.find(
@@ -140,14 +142,26 @@ export function ComposerControlsBar(props: {
       if (!entry) return;
       onProviderModelSelect(instanceId, model);
       const target = routeKind === "server" ? routeThreadRef : draftId;
+      if (!target) return;
+      const storeState = useComposerDraftStore.getState();
+      const draftKey = resolveComposerDraftKey(storeState, target);
+      const draftSelection = draftKey
+        ? storeState.draftsByThreadKey[draftKey]?.modelSelectionByProvider[instanceId]
+        : undefined;
+      const isSameShownModel = instanceId === selectedInstanceId && model === selectedModel;
+      if (!isSameShownModel && draftSelection?.model !== model) return;
+      const baseOptions = isSameShownModel
+        ? (draftSelection?.options ?? composerModelOptions?.[instanceId])
+        : (draftSelection?.options ??
+          storeState.stickyOptionsByModelByProvider[instanceId]?.[model]);
       const options = modelOptionsWithEffort(
         entry.models,
         model,
         entry.driverKind,
-        composerModelOptions?.[instanceId],
+        baseOptions,
         effort,
       );
-      if (!target || !options) return;
+      if (!options) return;
       setProviderModelOptions(target, entry.driverKind, options, {
         instanceId,
         model,
@@ -198,6 +212,10 @@ export function ComposerControlsBar(props: {
     providerTraitsPickerInput,
     modelPickerPermissionsChip,
   ) ?? <div className="flex justify-end">{modelPickerPermissionsChip}</div>;
+  const composerFastToggle = renderComposerFastToggle(providerTraitsPickerInput, {
+    size: composerControlsCollapsed ? "xs" : "sm",
+    disabled: providerCatalogPending || isSendBusy,
+  });
   const restingProviderTraitsPicker = renderProviderTraitsPicker({
     ...providerTraitsPickerInput,
     size: composerControlsCollapsed ? "xs" : "sm",
@@ -308,6 +326,7 @@ export function ComposerControlsBar(props: {
         />
       ) : null}
       {composerModelPicker}
+      {composerFastToggle}
 
       <>
         {restingBlockDefs.map((def, index) => {

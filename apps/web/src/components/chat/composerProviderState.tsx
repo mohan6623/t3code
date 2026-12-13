@@ -26,7 +26,11 @@ import type { ReactNode } from "react";
 import type { DraftId } from "../../composerDraftStore";
 import { getProviderModelCapabilities, keepsUnavailableModelOptions } from "../../providerModels";
 import type { ComposerControlSize } from "./ComposerControl";
-import { ModelPickerTraitsPanel } from "./ModelPickerTraitsPanel";
+import {
+  ComposerEffortSliderPicker,
+  ComposerFastToggle,
+  ModelPickerTraitsPanel,
+} from "./ModelPickerTraitsPanel";
 import {
   getReasoningTraitStep,
   shouldRenderTraitsControls,
@@ -282,7 +286,7 @@ function resolveTraitsControlProps(input: TraitsRenderInput) {
 }
 
 function renderTraitsControl(
-  Component: typeof TraitsMenuContent | typeof TraitsPicker,
+  Component: typeof TraitsMenuContent | typeof TraitsPicker | typeof ComposerEffortSliderPicker,
   input: TraitsRenderInput,
 ): ReactNode {
   const props = resolveTraitsControlProps(input);
@@ -308,10 +312,29 @@ export function renderProviderTraitsPanel(
   return props ? <ModelPickerTraitsPanel {...props} footerEnd={footerEnd} /> : null;
 }
 
+/** Fork: standalone ⚡ Fast button placed right after the model name in the composer. */
+export function renderComposerFastToggle(
+  input: TraitsRenderInput,
+  options?: { size?: ComposerControlSize; disabled?: boolean },
+): ReactNode {
+  const props = resolveTraitsControlProps(input);
+  if (!props) return null;
+  return (
+    <ComposerFastToggle
+      {...props}
+      {...(options?.size !== undefined ? { size: options.size } : {})}
+      {...(options?.disabled !== undefined ? { disabled: options.disabled } : {})}
+    />
+  );
+}
+
 export function renderProviderTraitsMenuContent(input: TraitsRenderInput): ReactNode {
   return renderTraitsControl(TraitsMenuContent, input);
 }
 
 export function renderProviderTraitsPicker(input: TraitsRenderInput): ReactNode {
-  return renderTraitsControl(TraitsPicker, input);
+  return renderTraitsControl(
+    input.isComposerOwned ? ComposerEffortSliderPicker : TraitsPicker,
+    input,
+  );
 }

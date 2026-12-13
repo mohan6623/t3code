@@ -10013,7 +10013,6 @@
   "97997b64983b4f64": "下一轮",
   "570979af44ad1b2d": "用户消息",
   "f7e17fa98210e03d": "松开即可添加附件",
-  "05d9e1b5134052c8": "滚动到底部",
   "c9abb1f1d73b02f5": "命令审批",
   "7b3d8a0f4282aa0f": "命令",
   "477d148a74f0ac47": "文件修改审批",
@@ -22086,17 +22085,6 @@
   "220f898230ae0297": "图表",
   "b48de61f2d729dc1": "没有匹配的机器。",
   "a25a3d807ed911d2": "每台机器记录自己最近 24 小时的数据。仅列出运行 T3 的机器。",
-  "6d947b5da33d6393": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["资源：另有 ", ["count"], " 台机器需要关注"],
-        "other": ["资源：另有 ", ["count"], " 台机器需要关注"]
-      }
-    ]
-  ],
-  "1c26d5d3549f7234": [["count"], " 台繁忙"],
   "9a73a0b2e556978f": "Right",
   "ce2227d3c5d7e5d4": "剩余",
   "7c7f12c6f3212346": "Only built-in themes show artwork, so this theme shows the version pill. Turn it on with the moon button on the theme's card.",
@@ -22151,5 +22139,11 @@
   "761b8ba641f3de1b": "图标包",
   "a95552cd507bc11a": "T3 Code（默认）",
   "f836717bf804aff8": "图标 样式 主题 图标包 synara 圆润 线条",
-  "3d3c56bb4466ac41": "终端操作"
+  "3d3c56bb4466ac41": "终端操作",
+  "3fc64ed8d8330bc9": ["Use with ", ["effort"], " effort"],
+  "af161f50dfe63d57": [["option"], ": ", ["value"]],
+  "388d8ce10447c42d": "快速模式：开",
+  "d5cab1a23ec303f2": "快速模式：关",
+  "a68d5d74846411f7": "Compact context",
+  "17b875b68b15c9d7": "滚动到底部"
 }

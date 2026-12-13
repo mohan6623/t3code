@@ -1,10 +1,24 @@
 import "~/index.css";
 
+import {
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProviderModel,
+} from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
-import { StepSlider } from "./ModelPickerTraitsPanel";
+import { Combobox, ComboboxList } from "../ui/combobox";
+import { ComposerFooterModeControls } from "./ComposerFooterControls";
+import { ModelListRow } from "./ModelListRow";
+import {
+  ComposerEffortSliderPicker,
+  ComposerFastToggle,
+  StepSlider,
+} from "./ModelPickerTraitsPanel";
+import { resolveRuntimeModeOption } from "./runtimeModeConfig";
+import { ScrollToEndButton } from "./TimelineOverlays";
 
 const stops = [
   { id: "low", label: "Low" },
@@ -12,6 +26,44 @@ const stops = [
   { id: "high", label: "High", disabled: true },
   { id: "max", label: "Max" },
 ];
+
+const codexModel: ServerProviderModel = {
+  slug: "gpt-5.4",
+  name: "GPT-5.4",
+  isCustom: false,
+  capabilities: {
+    optionDescriptors: [
+      {
+        id: "reasoningEffort",
+        label: "Reasoning",
+        type: "select",
+        options: [
+          { id: "low", label: "Low" },
+          { id: "medium", label: "Medium", isDefault: true },
+          { id: "high", label: "High" },
+        ],
+      },
+      {
+        id: "serviceTier",
+        label: "Speed",
+        type: "select",
+        options: [
+          { id: "default", label: "Standard", isDefault: true },
+          { id: "fast", label: "Fast" },
+        ],
+      },
+      {
+        id: "cyberAccessProgram",
+        label: "Cyber Access",
+        type: "select",
+        options: [
+          { id: "standard", label: "Standard", isDefault: true },
+          { id: "verified", label: "Verified" },
+        ],
+      },
+    ],
+  },
+};
 
 it("picks a level by its label, and the arrow keys skip levels that are unavailable", async () => {
   const onChange = vi.fn();
@@ -42,4 +94,130 @@ it("ignores input while disabled", async () => {
   (page.getByRole("slider", { name: "Effort" }).element() as HTMLElement).focus();
   await userEvent.keyboard("{ArrowRight}");
   expect(onChange).not.toHaveBeenCalled();
+});
+
+it("toggles Fast from the standalone lightning button and keeps Fast out of the effort slider", async () => {
+  const onModelOptionsChange = vi.fn();
+  const provider = ProviderDriverKind.make("codex");
+  const instanceId = ProviderInstanceId.make("codex");
+  await using _screen = await render(
+    <div className="flex items-center gap-1">
+      <ComposerFastToggle
+        provider={provider}
+        instanceId={instanceId}
+        models={[codexModel]}
+        model="gpt-5.4"
+        modelOptions={[{ id: "reasoningEffort", value: "medium" }]}
+        onModelOptionsChange={onModelOptionsChange}
+      />
+      <ComposerEffortSliderPicker
+        provider={provider}
+        instanceId={instanceId}
+        models={[codexModel]}
+        model="gpt-5.4"
+        modelOptions={[{ id: "reasoningEffort", value: "medium" }]}
+        isComposerOwned
+        onModelOptionsChange={onModelOptionsChange}
+      />
+    </div>,
+    { router: false },
+  );
+
+  const fastButton = page.getByRole("button", { name: "Fast mode: Off" });
+  await expect.element(fastButton).toHaveAttribute("aria-pressed", "false");
+  await fastButton.click();
+  expect(onModelOptionsChange).toHaveBeenLastCalledWith(
+    expect.arrayContaining([{ id: "serviceTier", value: "fast" }]),
+  );
+
+  const effortButton = page.getByRole("button", { name: /Medium/ });
+  await expect.element(effortButton).not.toHaveTextContent("Fast");
+  await effortButton.click();
+
+  await expect.element(page.getByRole("slider", { name: "Reasoning" })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /Cyber Access/ })).toBeVisible();
+  await page.getByText("High", { exact: true }).click();
+  expect(onModelOptionsChange).toHaveBeenLastCalledWith(
+    expect.arrayContaining([{ id: "reasoningEffort", value: "high" }]),
+  );
+});
+
+it("opens only the permissions slider from the composer mode button", async () => {
+  const onRuntimeModeChange = vi.fn();
+  const options = [
+    resolveRuntimeModeOption("approval-required"),
+    resolveRuntimeModeOption("auto-accept-edits"),
+    resolveRuntimeModeOption("full-access"),
+  ];
+  await using _screen = await render(
+    <ComposerFooterModeControls
+      runtimeMode="full-access"
+      runtimeModeOptions={options}
+      onRuntimeModeChange={onRuntimeModeChange}
+    />,
+    { router: false },
+  );
+
+  const modeTrigger = page.getByRole("button", { name: "Runtime mode" });
+  await modeTrigger.click();
+  const slider = page.getByRole("slider", { name: "Runtime mode" });
+  await expect.element(slider).toHaveAttribute("aria-valuetext", "Full access");
+  (slider.element() as HTMLElement).focus();
+  await userEvent.keyboard("{ArrowLeft}");
+  expect(onRuntimeModeChange).toHaveBeenCalledWith("auto-accept-edits");
+});
+
+it("renders Scroll to end as an icon-only round button without visible text", async () => {
+  const onScrollToEnd = vi.fn();
+  await using _screen = await render(
+    <div className="relative h-32 w-64">
+      <ScrollToEndButton bottom={8} summary="1 queued" onScrollToEnd={onScrollToEnd} />
+    </div>,
+    { router: false },
+  );
+  const button = page.getByRole("button", { name: "Scroll to end" });
+  await expect.element(button).toBeVisible();
+  expect((button.element() as HTMLElement).textContent?.trim()).toBe("");
+  await button.click();
+  expect(onScrollToEnd).toHaveBeenCalledTimes(1);
+});
+
+it("mounts model row signal effort bars only while hovered, without visible level text", async () => {
+  const onPickEffort = vi.fn();
+  const instanceId = ProviderInstanceId.make("codex");
+  const driverKind = ProviderDriverKind.make("codex");
+  await using screen = await render(
+    <Combobox open onOpenChange={() => {}}>
+      <ComboboxList>
+        <ModelListRow
+          index={0}
+          slug="gpt-5.4"
+          name="GPT-5.4"
+          instanceId={instanceId}
+          driverKind={driverKind}
+          providerDisplayName="Codex"
+          isFavorite={false}
+          isSelected={false}
+          showProvider={false}
+          onToggleFavorite={() => {}}
+          effortChoices={[
+            { id: "low", label: "Low" },
+            { id: "medium", label: "Medium" },
+            { id: "high", label: "High" },
+          ]}
+          onPickEffort={onPickEffort}
+        />
+      </ComboboxList>
+    </Combobox>,
+    { router: false },
+  );
+
+  expect(screen.container.querySelector("[data-model-effort-bars]")).toBeNull();
+  const option = page.getByRole("option", { name: /GPT-5\.4/ });
+  await option.hover();
+  const bars = screen.container.querySelector<HTMLElement>("[data-model-effort-bars]");
+  expect(bars).not.toBeNull();
+  expect(bars?.textContent?.trim()).toBe("");
+  await page.getByRole("button", { name: "Use with High effort" }).click();
+  expect(onPickEffort).toHaveBeenCalledWith(instanceId, "gpt-5.4", "high");
 });

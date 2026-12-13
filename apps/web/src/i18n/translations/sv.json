@@ -10825,7 +10825,6 @@
   "97997b64983b4f64": "Nästa omgång",
   "570979af44ad1b2d": "Användarmeddelande",
   "f7e17fa98210e03d": "Släpp filer för att bifoga",
-  "05d9e1b5134052c8": "Rulla till slutet",
   "c9abb1f1d73b02f5": "Godkännande av kommando",
   "7b3d8a0f4282aa0f": "Kommando",
   "477d148a74f0ac47": "Godkännande av filändring",
@@ -23504,17 +23503,6 @@
   "220f898230ae0297": "Diagram",
   "b48de61f2d729dc1": "Ingen dator matchar.",
   "a25a3d807ed911d2": "Varje dator sparar sina senaste 24 timmar. Bara datorer som kör T3 visas.",
-  "6d947b5da33d6393": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Resurser: ", ["count"], " annan dator behöver uppmärksamhet"],
-        "other": ["Resurser: ", ["count"], " andra datorer behöver uppmärksamhet"]
-      }
-    ]
-  ],
-  "1c26d5d3549f7234": [["count"], " belastade"],
   "9a73a0b2e556978f": "Right",
   "ce2227d3c5d7e5d4": "Kvar",
   "7c7f12c6f3212346": "Only built-in themes show artwork, so this theme shows the version pill. Turn it on with the moon button on the theme's card.",
@@ -23569,5 +23557,11 @@
   "761b8ba641f3de1b": "Ikonpaket",
   "a95552cd507bc11a": "T3 Code (standard)",
   "f836717bf804aff8": "ikoner stil tema paket synara rundade kontur",
-  "3d3c56bb4466ac41": "Terminalåtgärder"
+  "3d3c56bb4466ac41": "Terminalåtgärder",
+  "3fc64ed8d8330bc9": ["Use with ", ["effort"], " effort"],
+  "af161f50dfe63d57": [["option"], ": ", ["value"]],
+  "388d8ce10447c42d": "Snabbläge: På",
+  "d5cab1a23ec303f2": "Snabbläge: Av",
+  "a68d5d74846411f7": "Compact context",
+  "17b875b68b15c9d7": "Rulla till slutet"
 }

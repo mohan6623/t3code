@@ -594,8 +594,14 @@ function ShapesSummary({
   );
 }
 
-const SIGNAL_HEIGHTS = ["h-1", "h-1.5", "h-2", "h-2.5", "h-3"];
-const COMPACT_SIGNAL_HEIGHTS = ["h-0.5", "h-1", "h-1.5", "h-2", "h-2.5"];
+const SIGNAL_HEIGHTS = ["h-1", "h-1.5", "h-2", "h-2.5", "h-3", "h-3.5"];
+const COMPACT_SIGNAL_HEIGHTS = ["h-0.5", "h-1", "h-1.5", "h-2", "h-2.5", "h-3"];
+
+/** Fork: one phone-signal bar; the model picker's effort bars share the badge's look. */
+export function signalBarClassName(index: number, compact = false) {
+  const heights = compact ? COMPACT_SIGNAL_HEIGHTS : SIGNAL_HEIGHTS;
+  return cn("w-1.5 rounded-xs", heights[Math.min(index, heights.length - 1)]);
+}
 
 /** Phone-signal bars that grow taller left to right. */
 function SignalSummary(props: SummaryProps) {
@@ -603,9 +609,7 @@ function SignalSummary(props: SummaryProps) {
     <ShapesSummary
       {...props}
       direction="top"
-      segmentClassName={(index) =>
-        cn("w-1.5 rounded-xs", (props.compact ? COMPACT_SIGNAL_HEIGHTS : SIGNAL_HEIGHTS)[index])
-      }
+      segmentClassName={(index) => signalBarClassName(index, props.compact)}
     />
   );
 }

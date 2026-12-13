@@ -3,14 +3,15 @@ import { createModelSelection } from "@t3tools/shared/model";
 import { useGT, useMessages } from "gt-react";
 import { type ComponentProps, memo, use } from "react";
 
-import { Select, SelectItem, SelectPopup, SelectValue } from "../ui/select";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { ComposerControlIcon, ComposerSelectControl } from "./ComposerControl";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
 import { ComposerContextWindowContext } from "./composerContextWindow";
 import { useComposerMenuProps } from "./composerEventScope";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { ContextWindowMeter, ContextWindowMeterPlaceholder } from "./ContextWindowMeter";
 import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
+import { PermissionsSliderContent } from "./ModelPickerTraitsPanel";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 import { resolveRuntimeModeOption } from "./runtimeModeConfig";
 import { useComposerMenuState } from "./useComposerMenuState";
@@ -45,57 +46,33 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
     resolveRuntimeModeOption("approval-required", messages);
   const RuntimeModeIcon = runtimeModeOption.icon;
   return (
-    <>
-      <Tooltip>
-        <Select
-          open={open}
-          onOpenChange={setOpen}
-          value={props.runtimeMode}
-          onValueChange={(value) => props.onRuntimeModeChange(value!)}
-        >
-          <TooltipTrigger
+    <Popover open={open} onOpenChange={setOpen}>
+      <SharedTooltipTrigger
+        render={
+          <PopoverTrigger
             render={
-              <ComposerSelectControl
+              <ComposerControl
                 data-composer-shortcut="composer.mode"
                 size={size}
                 aria-label={gt`Runtime mode`}
               />
             }
-          >
-            <ComposerControlIcon icon={RuntimeModeIcon} size={size} />
-            <SelectValue data-composer-control-label>{runtimeModeOption.label}</SelectValue>
-          </TooltipTrigger>
-          <SelectPopup alignItemWithTrigger={false} {...composerFloatingLayerProps}>
-            <RuntimeModeLimitsRefresh />
-            {props.runtimeModeOptions.map((option) => {
-              const OptionIcon = option.icon;
-              return (
-                <SelectItem
-                  key={option.mode}
-                  value={option.mode}
-                  disabled={option.disabledReason !== undefined}
-                  hideIndicator
-                  className="min-w-64"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <div className="grid min-w-0 flex-1 gap-0.5">
-                      <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                        <OptionIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                        {option.label}
-                      </span>
-                      <span className="text-muted-foreground text-xs leading-4">
-                        {option.disabledReason ?? option.description}
-                      </span>
-                    </div>
-                  </div>
-                </SelectItem>
-              );
-            })}
-          </SelectPopup>
-        </Select>
-        <TooltipPopup side="top">{runtimeModeOption.description}</TooltipPopup>
-      </Tooltip>
-    </>
+          />
+        }
+        label={runtimeModeOption.description}
+      >
+        <ComposerControlIcon icon={RuntimeModeIcon} size={size} />
+        <span data-composer-control-label>{runtimeModeOption.label}</span>
+      </SharedTooltipTrigger>
+      <PopoverPopup side="top" align="end" className="w-72" {...composerFloatingLayerProps}>
+        <RuntimeModeLimitsRefresh />
+        <PermissionsSliderContent
+          runtimeMode={props.runtimeMode}
+          runtimeModeOptions={props.runtimeModeOptions}
+          onRuntimeModeChange={props.onRuntimeModeChange}
+        />
+      </PopoverPopup>
+    </Popover>
   );
 });
 

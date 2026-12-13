@@ -10225,7 +10225,6 @@
   "97997b64983b4f64": "다음 턴",
   "570979af44ad1b2d": "사용자 메시지",
   "f7e17fa98210e03d": "첨부하려면 파일을 놓으세요",
-  "05d9e1b5134052c8": "끝으로 스크롤",
   "c9abb1f1d73b02f5": "명령 승인",
   "7b3d8a0f4282aa0f": "명령",
   "477d148a74f0ac47": "파일 변경 승인",
@@ -22461,17 +22460,6 @@
   "220f898230ae0297": "그래프",
   "b48de61f2d729dc1": "일치하는 컴퓨터가 없습니다.",
   "a25a3d807ed911d2": "각 컴퓨터가 최근 24시간을 기록합니다. T3를 실행 중인 컴퓨터만 표시됩니다.",
-  "6d947b5da33d6393": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["리소스: 확인이 필요한 다른 컴퓨터 ", ["count"], "대"],
-        "other": ["리소스: 확인이 필요한 다른 컴퓨터 ", ["count"], "대"]
-      }
-    ]
-  ],
-  "1c26d5d3549f7234": [["count"], "대 과부하"],
   "9a73a0b2e556978f": "Right",
   "ce2227d3c5d7e5d4": "남음",
   "7c7f12c6f3212346": "Only built-in themes show artwork, so this theme shows the version pill. Turn it on with the moon button on the theme's card.",
@@ -22526,5 +22514,11 @@
   "761b8ba641f3de1b": "아이콘 팩",
   "a95552cd507bc11a": "T3 Code(기본값)",
   "f836717bf804aff8": "아이콘 스타일 테마 팩 synara 둥근 윤곽선",
-  "3d3c56bb4466ac41": "터미널 작업"
+  "3d3c56bb4466ac41": "터미널 작업",
+  "3fc64ed8d8330bc9": ["Use with ", ["effort"], " effort"],
+  "af161f50dfe63d57": [["option"], ": ", ["value"]],
+  "388d8ce10447c42d": "빠른 모드: 켜짐",
+  "d5cab1a23ec303f2": "빠른 모드: 꺼짐",
+  "a68d5d74846411f7": "Compact context",
+  "17b875b68b15c9d7": "끝으로 스크롤"
 }

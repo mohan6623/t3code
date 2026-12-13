@@ -11,47 +11,49 @@ import { cn } from "~/lib/utils";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { signalBarClassName } from "./UsageSummaryStyles";
 
-// Fork: hovering a row shows its effort levels as rising bars; a click picks the model at that level.
+// Fork: mounted only for the hovered row; reuses the usage badge's signal bars with tooltip labels.
 function EffortBars(props: {
   choices: ReadonlyArray<{ id: string; label: string }>;
   onPick: (effort: string) => void;
 }) {
   const gt = useGT();
-  const [hovered, setHovered] = useState(0);
-  const count = props.choices.length;
+  const [hovered, setHovered] = useState(-1);
   return (
     <div
-      className="hidden items-center gap-1.5 group-hover:flex group-data-highlighted:flex pointer-coarse:hidden"
+      className="flex h-4 items-end pointer-coarse:hidden"
       data-model-effort-bars="true"
-      onPointerLeave={() => setHovered(0)}
+      onPointerLeave={() => setHovered(-1)}
     >
-      <span className="text-muted-foreground text-xs">{props.choices[hovered]?.label}</span>
-      <div className="flex h-4 items-end">
-        {props.choices.map((choice, index) => (
-          <button
-            key={choice.id}
-            type="button"
-            tabIndex={-1}
-            aria-label={gt`Use with ${{ effort: choice.label }} effort`}
-            className="flex h-4 w-1.5 cursor-pointer items-end justify-center"
-            onPointerEnter={() => setHovered(index)}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              props.onPick(choice.id);
-            }}
-          >
-            <span
-              className={cn(
-                "w-0.5 rounded-full transition-colors",
-                index <= hovered ? "bg-foreground" : "bg-muted-foreground/40",
-              )}
-              style={{ height: `${4 + (count > 1 ? (index / (count - 1)) * 10 : 10)}px` }}
-            />
-          </button>
-        ))}
-      </div>
+      {props.choices.slice(0, 6).map((choice, index) => (
+        <SharedTooltipTrigger
+          key={choice.id}
+          label={choice.label}
+          render={
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label={gt`Use with ${{ effort: choice.label }} effort`}
+              className="flex h-4 w-2 cursor-pointer items-end justify-center"
+              onPointerEnter={() => setHovered(index)}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                props.onPick(choice.id);
+              }}
+            >
+              <span
+                className={cn(
+                  signalBarClassName(index),
+                  "transition-colors",
+                  index <= hovered ? "bg-foreground" : "bg-foreground/15",
+                )}
+              />
+            </button>
+          }
+        />
+      ))}
     </div>
   );
 }
@@ -80,6 +82,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
   onPickEffort?: (instanceId: ProviderInstanceId, slug: string, effort: string) => void;
 }) {
   const gt = useGT();
+  const [rowHovered, setRowHovered] = useState(false);
+  const canShowEffortBars =
+    Boolean(props.onPickEffort) && !props.disabledReason && (props.effortChoices?.length ?? 0) > 1;
   const model = {
     slug: props.slug,
     name: props.name,
@@ -93,6 +98,8 @@ export const ModelListRow = memo(function ModelListRow(props: {
       index={props.index}
       value={modelPickerModelKey(props.instanceId, props.slug)}
       disabled={Boolean(props.disabledReason)}
+      onPointerEnter={canShowEffortBars ? () => setRowHovered(true) : undefined}
+      onPointerLeave={canShowEffortBars ? () => setRowHovered(false) : undefined}
       className={cn(
         "group relative w-full !min-w-0 max-w-full cursor-pointer",
         props.disabledReason &&
@@ -147,7 +154,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        {props.onPickEffort && !props.disabledReason && (props.effortChoices?.length ?? 0) > 1 ? (
+        {rowHovered && canShowEffortBars ? (
           <EffortBars
             choices={props.effortChoices ?? []}
             onPick={(effort) => props.onPickEffort?.(props.instanceId, props.slug, effort)}

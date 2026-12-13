@@ -53,6 +53,7 @@ import {
 } from "./hooks/useSettings";
 import { syncBrowserChromeTheme } from "./hooks/useTheme";
 import { startThreadVisitedMigration } from "./hooks/useThreadVisitedMigration";
+import { applyIconPack } from "./lib/iconPack/applyIconPack";
 import { installDesktopPasteAsText } from "./lib/desktopPasteAsText";
 import { syncDocumentPinchZoomAttribute } from "./lib/pinchZoom";
 import {
@@ -144,6 +145,13 @@ function startClientAppearance(): void {
 function startFileExplorerSideSync(): void {
   const apply = () =>
     useRightPanelStore.getState().setFileSurfaceSide(getClientSettings().fileExplorerSide);
+  subscribeClientSettings(apply);
+  apply();
+}
+
+// Fork: every icon follows the "Icon pack" setting.
+function startIconPackSync(): void {
+  const apply = () => void applyIconPack(getClientSettings().iconPack);
   subscribeClientSettings(apply);
   apply();
 }
@@ -304,6 +312,7 @@ export function startAppServices(): AppRouter {
 
   startClientAppearance();
   startFileExplorerSideSync();
+  startIconPackSync();
   startI18n();
   startDocumentTitle(router);
   startHostEnvironmentLookup();

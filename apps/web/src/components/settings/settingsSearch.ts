@@ -439,6 +439,13 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    // Fork: switches every icon between Lucide and Synara's look.
+    id: "icon-pack",
+    title: msg("Icon pack"),
+    to: "/settings/appearance",
+    searchTerms: [msg("icons style theme set synara rounded outline glyphs")],
+  },
+  {
     // Fork: docks the file explorer and opened files left of the chat.
     id: "file-explorer-side",
     title: msg("File explorer side"),

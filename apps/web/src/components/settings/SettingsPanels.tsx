@@ -532,6 +532,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Diff colors`]
       : []),
     ...(settings.chatWidth !== DEFAULT_UNIFIED_SETTINGS.chatWidth ? [gt`Chat width`] : []),
+    ...(settings.iconPack !== DEFAULT_UNIFIED_SETTINGS.iconPack ? [gt`Icon pack`] : []),
     ...(settings.fileExplorerSide !== DEFAULT_UNIFIED_SETTINGS.fileExplorerSide
       ? [gt`File explorer side`]
       : []),
@@ -750,6 +751,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       appearanceContrast: DEFAULT_UNIFIED_SETTINGS.appearanceContrast,
       diffColorScheme: DEFAULT_UNIFIED_SETTINGS.diffColorScheme,
       chatWidth: DEFAULT_UNIFIED_SETTINGS.chatWidth,
+      iconPack: DEFAULT_UNIFIED_SETTINGS.iconPack,
       fileExplorerSide: DEFAULT_UNIFIED_SETTINGS.fileExplorerSide,
       htmlPreviewWidth: DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth,
       mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,

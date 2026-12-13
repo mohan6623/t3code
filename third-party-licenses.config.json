@@ -160,6 +160,13 @@
       "sourceUrl": "https://github.com/JetBrains/JetBrainsMono"
     },
     {
+      "bundles": ["web"],
+      "license": "MIT",
+      "name": "Hugeicons",
+      "noticeFile": "apps/web/src/lib/iconPack/LICENSE-Hugeicons.txt",
+      "sourceUrl": "https://hugeicons.com"
+    },
+    {
       "bundles": ["android", "assets", "mobile"],
       "license": "Apache-2.0",
       "name": "MesloLGS NF",

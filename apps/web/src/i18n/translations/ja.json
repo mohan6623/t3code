@@ -6451,7 +6451,6 @@
   "6443f220f6574402": [["path"], " をプレビュー"],
   "32fc3d65c651252d": "操作の確認",
   "ba27d9c3929e12cb": "この操作には確認が必要です。",
-  "e74139c17fab1fa1": "確認",
   "4e1e3ca19a39d805": [["environmentLabel"], " に新しいデバイスがサインインしました"],
   "eafabd7f251f7a5b": [
     [
@@ -7924,20 +7923,14 @@
   "6a3e1703658aff72": "libghostty-vt を初期化できません",
   "8b9207fb5f694c45": [["message"], "。再試行するにはターミナルを閉じて開き直してください。"],
   "75564189a4660dd1": "ターミナル内を検索",
-  "7ddf4a6c388df5f9": "単一",
-  "8439849a7c713585": "上下に分割",
-  "bceed73aed25e9b6": "左右に分割",
   "d3b0cba53b777347": [["terminal"], " を閉じる (", ["shortcut"], ")"],
   "b628586cd575faab": [["terminal"], " を閉じる"],
   "e7a3239dc21174b3": ["ターミナルを水平に分割 (グループあたり最大 ", ["max"], " 個)"],
-  "2dabec80d98ce6b2": ["ターミナルを水平に分割 (", ["shortcut"], ")"],
   "aaafb6a4f3355d07": "ターミナルを水平に分割",
   "129d1cbe6990b980": ["ターミナルを垂直に分割 (グループあたり最大 ", ["max"], " 個)"],
-  "300065c53d4e60d0": ["ターミナルを垂直に分割 (", ["shortcut"], ")"],
   "e2efa801a5814a3b": "ターミナルを垂直に分割",
   "bd22b36110d6dd8f": ["新しいターミナル (", ["shortcut"], ")"],
   "455a49ba1fb24aef": "新しいターミナル",
-  "cbbd08753f9cc234": ["ターミナルを閉じる (", ["shortcut"], ")"],
   "c058cbab7f260701": "ターミナルを閉じる",
   "9b1326a11cfe3308": "このスレッドにはまだターミナルセッションがありません。",
   "f49a87f1d9610d58": "ワークツリースレッドの開始時と、そのフォルダーの復元時に実行されます",
@@ -22691,5 +22684,13 @@
   "7648d8c2cdc53077": "composer rest resting scroll wheel conversation timeline shrink minimize",
   "43690602c2932d30": "compact compaction send button context window history resume claude",
   "1848f90490ef6426": "composer meter usage tokens circle",
-  "dd78cf0fc58f4681": "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color composer mascot runner pixel character clawd custom favorite hidden auto compact native sessions import resume"
+  "dd78cf0fc58f4681": "agents cli codex claude cursor grok fx kiro opencode antigravity google sign in sign out install subscription instances authentication api key models configuration binary path config directory codex_home shadow home endpoint arguments environment variables display name accent color composer mascot runner pixel character clawd custom favorite hidden auto compact native sessions import resume",
+  "423bf0fb5c489b8d": "確認",
+  "dda0b75fc5854fda": "削除",
+  "10befdba38464294": "アプリ全体のアイコンのスタイルを選びます。Synara のアイコンは丸みがあり、線が細めです。",
+  "7850431c84f1c29f": "アイコンパックをデフォルトに戻す",
+  "761b8ba641f3de1b": "アイコンパック",
+  "a95552cd507bc11a": "T3 Code（デフォルト）",
+  "f836717bf804aff8": "アイコン スタイル テーマ パック synara 丸い 輪郭",
+  "3d3c56bb4466ac41": "ターミナルの操作"
 }

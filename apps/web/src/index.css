@@ -1716,6 +1716,66 @@ html[data-theme-id] [data-app-sidebar] {
   }
 }
 
+/* Fork: the sidebar's edge sweeps into the top of the window and tucks away at the bottom.
+   The top curve sits outside the sidebar, so it shows only while the sidebar is on screen. */
+[data-app-sidebar][data-slot="sidebar-container"] {
+  --sidebar-curve: 20px;
+  border-bottom-right-radius: var(--sidebar-curve);
+
+  & > [data-slot="sidebar-inner"] {
+    border-bottom-right-radius: calc(var(--sidebar-curve) - 1px);
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    right: -1px;
+    bottom: 0;
+    width: var(--sidebar-curve);
+    height: var(--sidebar-curve);
+    pointer-events: none;
+    border: 0 solid;
+    border-color: inherit;
+    border-right-width: 1px;
+    border-bottom-width: 1px;
+    border-bottom-right-radius: var(--sidebar-curve);
+  }
+}
+
+[data-slot="sidebar"]:is([data-state="expanded"], [data-peek])
+  > [data-app-sidebar][data-slot="sidebar-container"] {
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 100%;
+    width: var(--sidebar-curve);
+    height: var(--sidebar-curve);
+    pointer-events: none;
+    border: 0 solid;
+    border-color: inherit;
+    border-top-width: 1px;
+    border-left-width: 1px;
+    border-top-left-radius: var(--sidebar-curve);
+    /* The spread paints sidebar colour in the corner the arc leaves; the clip drops the rest. */
+    box-shadow: 0 0 0 var(--sidebar-curve) var(--sidebar);
+    clip-path: inset(0);
+  }
+
+  & .sidebar-stage-backdrop {
+    right: calc(var(--sidebar-curve) * -1);
+    mask:
+      linear-gradient(to bottom, black 55%, transparent 92%) left /
+        calc(100% - var(--sidebar-curve) + 0.75px) 100% no-repeat,
+      radial-gradient(
+          circle at 100% 100%,
+          transparent calc(var(--sidebar-curve) - 0.25px),
+          black calc(var(--sidebar-curve) + 0.25px)
+        )
+        right top / var(--sidebar-curve) var(--sidebar-curve) no-repeat;
+  }
+}
+
 /* T3 Chat's panel divider is deliberately pink, and its resize affordance
    keeps that color while hovered. Do not neutralize this branded edge. */
 html[data-theme-id="t3-chat"] [data-app-sidebar] {

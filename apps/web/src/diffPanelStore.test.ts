@@ -156,14 +156,16 @@ describe("diffPanelStore", () => {
     useDiffPanelStore.getState().selectRepository(THREAD_REF, "api");
     useDiffPanelStore.getState().selectBranchBaseRef(THREAD_REF, "origin/develop");
     useDiffPanelStore.getState().selectRepository(THREAD_REF, "api");
-    expect(
-      selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, THREAD_REF),
-    ).toEqual({ kind: "branch", baseRef: "origin/develop" });
+    expect(selectThreadDiffPanelSelection(useDiffPanelStore.getState(), THREAD_REF)).toEqual({
+      kind: "branch",
+      baseRef: "origin/develop",
+    });
 
     useDiffPanelStore.getState().selectRepository(THREAD_REF, "web");
-    expect(
-      selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, THREAD_REF),
-    ).toEqual({ kind: "branch", baseRef: null });
+    expect(selectThreadDiffPanelSelection(useDiffPanelStore.getState(), THREAD_REF)).toEqual({
+      kind: "branch",
+      baseRef: null,
+    });
   });
 
   it("keeps a thread's Git repository until another checkout is chosen or the thread is removed", () => {

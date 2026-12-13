@@ -183,11 +183,15 @@ export function ThreadDetailsBlocks(props: {
                     : `${group}-${runs.slice(0, index).filter((other) => other[0]!.group === group).length}`
                 }
                 data-thread-details-unit
+                data-thread-details-unit-card={group !== null || undefined}
                 // A unit hides when its blocks render nothing; a divider follows only a unit that shows.
+                // Fork: as in the redesign, grouped rows sit on a raised card inside the tray, and
+                // the rest sit on the tray with dividers between them.
                 className={cn(
                   "not-has-[[data-thread-details-block]:not(:empty)]:hidden",
-                  (group !== "versionControl" || props.density === "full") &&
-                    "border-border/65 [[data-thread-details-unit]:has([data-thread-details-block]:not(:empty))~&]:border-t",
+                  group !== null
+                    ? "mb-1 rounded-xl surface-composer-card last:mb-0"
+                    : "border-border/65 [[data-thread-details-unit]:not([data-thread-details-unit-card]):has([data-thread-details-block]:not(:empty))~&]:border-t",
                 )}
               >
                 {group === null ? (

@@ -5010,6 +5010,11 @@ export default function ChatView(props: ChatViewProps) {
                     contextWindow: activeContextWindow,
                   }}
                   taskList={detailsTaskList}
+                  // Fork: the Context row's Compact button runs the composer's compaction.
+                  onCompactContext={
+                    detailsThreadId === activeThreadId ? onComposerCompactContextStable : undefined
+                  }
+                  compactDisabledReason={compactDisabledReason}
                 />
 
                 <PullRequestThreadDialogHost

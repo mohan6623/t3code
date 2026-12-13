@@ -2,6 +2,8 @@ const DIALOG_BACKDROP_BASE_CLASS =
   "fixed inset-0 z-50 transition-all duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0";
 
 const DIALOG_BACKDROP_CLASS = `dialog-backdrop ${DIALOG_BACKDROP_BASE_CLASS}`;
+// Fork: a question keeps the app behind it readable, so it dims without blurring.
+const DIALOG_ALERT_BACKDROP_CLASS = `alert-dialog-backdrop ${DIALOG_BACKDROP_BASE_CLASS}`;
 const DIALOG_MEDIA_BACKDROP_CLASS = `${DIALOG_BACKDROP_BASE_CLASS} bg-black/75 backdrop-blur-none`;
 
 const DIALOG_POPUP_BASE_CLASS =
@@ -14,6 +16,7 @@ const DIALOG_MOBILE_SHEET_CLASS =
   "max-sm:max-w-none max-sm:rounded-none max-sm:border-x-0 max-sm:border-t max-sm:border-b-0 max-sm:opacity-[calc(1-min(var(--nested-dialogs),1))] max-sm:data-ending-style:translate-y-4 max-sm:data-starting-style:translate-y-4";
 
 export {
+  DIALOG_ALERT_BACKDROP_CLASS,
   DIALOG_BACKDROP_CLASS,
   DIALOG_MEDIA_BACKDROP_CLASS,
   DIALOG_MOBILE_SHEET_CLASS,

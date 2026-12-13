@@ -3,7 +3,7 @@ import { useRender } from "@base-ui/react/use-render";
 
 import { cn } from "~/lib/utils";
 import {
-  DIALOG_BACKDROP_CLASS,
+  DIALOG_ALERT_BACKDROP_CLASS,
   DIALOG_MOBILE_SHEET_CLASS,
   DIALOG_POPUP_CLASS,
 } from "~/components/ui/dialog-styles";
@@ -29,7 +29,7 @@ function AlertDialogBackdrop({ className, ...props }: AlertDialogPrimitive.Backd
   return (
     <AlertDialogPrimitive.Backdrop
       forceRender
-      className={cn(DIALOG_BACKDROP_CLASS, className)}
+      className={cn(DIALOG_ALERT_BACKDROP_CLASS, className)}
       data-slot="alert-dialog-backdrop"
       {...props}
     />
@@ -51,10 +51,12 @@ function AlertDialogViewport({ className, ...props }: AlertDialogPrimitive.Viewp
 
 function AlertDialogPopup({
   className,
+  size = "default",
   bottomStickOnMobile = true,
   portalContainer,
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
+  size?: "default" | "sm";
   bottomStickOnMobile?: boolean;
   portalContainer?: AlertDialogPrimitive.Portal.Props["container"];
 }) {
@@ -66,7 +68,8 @@ function AlertDialogPopup({
       <AlertDialogPrimitive.Popup
         className={cn(
           DIALOG_POPUP_CLASS,
-          "row-start-2 max-h-full max-w-lg text-popover-foreground",
+          "alert-dialog-surface row-start-2 max-h-full text-popover-foreground",
+          size === "sm" ? "max-w-sm" : "max-w-md",
           bottomStickOnMobile && DIALOG_MOBILE_SHEET_CLASS,
           className,
         )}
@@ -93,7 +96,7 @@ function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">)
   return (
     <div
       className={cn(
-        "flex min-h-0 flex-col gap-2 p-6 text-center max-sm:pb-4 sm:text-left",
+        "flex min-h-0 flex-col gap-1.5 px-6 pt-5 pb-5 text-center sm:text-left",
         className,
       )}
       data-slot="alert-dialog-header"
@@ -104,7 +107,7 @@ function AlertDialogHeader({ className, ...props }: React.ComponentProps<"div">)
 
 function AlertDialogFooter({
   className,
-  variant = "default",
+  variant = "bare",
   ...props
 }: React.ComponentProps<"div"> & {
   variant?: "default" | "bare";
@@ -114,7 +117,7 @@ function AlertDialogFooter({
       className={cn(
         "flex flex-col-reverse gap-2 px-6 sm:flex-row sm:flex-wrap sm:justify-end sm:rounded-b-[calc(var(--radius-2xl)-1px)]",
         variant === "default" && "border-t bg-muted/72 py-4",
-        variant === "bare" && "pb-6",
+        variant === "bare" && "pb-5",
         className,
       )}
       data-slot="alert-dialog-footer"
@@ -126,7 +129,7 @@ function AlertDialogFooter({
 function AlertDialogTitle({ className, ...props }: AlertDialogPrimitive.Title.Props) {
   return (
     <AlertDialogPrimitive.Title
-      className={cn("wrap-anywhere shrink-0 font-semibold text-xl leading-snug", className)}
+      className={cn("wrap-anywhere shrink-0 font-semibold text-base leading-snug", className)}
       data-slot="alert-dialog-title"
       {...props}
     />
@@ -137,7 +140,7 @@ function AlertDialogDescription({ className, ...props }: AlertDialogPrimitive.De
   return (
     <AlertDialogPrimitive.Description
       className={cn(
-        "wrap-anywhere max-h-[min(24rem,60dvh)] min-h-0 overflow-y-auto overscroll-contain text-muted-foreground text-sm select-text",
+        "wrap-anywhere max-h-[min(24rem,60dvh)] min-h-0 overflow-y-auto overscroll-contain text-pretty text-muted-foreground text-sm select-text",
         className,
       )}
       data-slot="alert-dialog-description"

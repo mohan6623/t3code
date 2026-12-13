@@ -507,7 +507,11 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 
 @utility dialog-glass {
-  background: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
+  background: color-mix(
+    in srgb,
+    var(--dialog-surface, var(--background)) var(--glass-opacity),
+    transparent
+  );
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
   border-color: color-mix(
@@ -541,6 +545,21 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   @variant dark {
     background: color-mix(in srgb, var(--background) 64%, transparent);
   }
+}
+
+@utility alert-dialog-backdrop {
+  background: rgb(0 0 0 / 24%);
+
+  @variant dark {
+    background: rgb(0 0 0 / 48%);
+  }
+}
+
+/* Without a blurred backdrop the question needs a raised surface of its own. The safe answer
+   takes focus on open, so its ring is neutral. */
+@utility alert-dialog-surface {
+  --dialog-surface: var(--popover);
+  --contrast-ring: color-mix(in srgb, var(--foreground) 40%, transparent);
 }
 
 @utility dropdown-glass {

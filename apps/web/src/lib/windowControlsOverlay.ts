@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { isElectron } from "~/env";
 
 import { isMacPlatform, isWindowsPlatform } from "./utils";
+import { WINDOW_FILLS_SCREEN_CLASS_NAME, windowFillsScreen } from "./windowFillsScreen";
 
 const WCO_CLASS_NAME = "wco";
 const ELECTRON_CLASS_NAME = "electron";
@@ -86,17 +87,6 @@ function getElectronPlatformClassNames(
     ? [ELECTRON_CLASS_NAME, ELECTRON_WINDOWS_CLASS_NAME]
     : [ELECTRON_CLASS_NAME];
 }
-
-/** Fork: whether the window is maximized or full screen. Windows reports a maximized one as larger than its screen. */
-export function windowFillsScreen(
-  view: Pick<Window, "outerWidth" | "outerHeight"> & {
-    readonly screen: Pick<Screen, "availWidth" | "availHeight">;
-  },
-): boolean {
-  return view.outerWidth >= view.screen.availWidth && view.outerHeight >= view.screen.availHeight;
-}
-
-export const WINDOW_FILLS_SCREEN_CLASS_NAME = "window-fills-screen";
 
 function syncWindowFillsScreenClass(view: Window, root: HTMLElement): () => void {
   const update = () =>

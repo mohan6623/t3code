@@ -4,7 +4,7 @@ import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { create } from "zustand";
 
 import { isElectron } from "./env";
-import { WINDOW_FILLS_SCREEN_CLASS_NAME, windowFillsScreen } from "./lib/windowControlsOverlay";
+import { WINDOW_FILLS_SCREEN_CLASS_NAME, windowFillsScreen } from "./lib/windowFillsScreen";
 import { readAppliedThemeCss, subscribeThemeCss } from "./themeCss";
 
 export interface ThreadPopout {

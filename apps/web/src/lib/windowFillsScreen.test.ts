@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { windowFillsScreen } from "./windowControlsOverlay";
+import { windowFillsScreen } from "./windowFillsScreen";
 
 const screen = { availWidth: 1536, availHeight: 816 };
 

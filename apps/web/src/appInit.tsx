@@ -103,6 +103,9 @@ function startClientAppearance(): void {
     if (previous?.htmlPreviewWidth !== settings.htmlPreviewWidth) {
       root.dataset.htmlPreviewWidth = settings.htmlPreviewWidth;
     }
+    if (previous?.boxedTablesEnabled !== settings.boxedTablesEnabled) {
+      root.dataset.chatTables = settings.boxedTablesEnabled ? "boxed" : "lines";
+    }
     if (previous?.appearanceContrast !== settings.appearanceContrast) {
       applyAppearanceContrast(root, settings.appearanceContrast);
     }

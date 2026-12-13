@@ -23834,5 +23834,9 @@
   "388d8ce10447c42d": "Mode rapide : Activé",
   "d5cab1a23ec303f2": "Mode rapide : Désactivé",
   "a68d5d74846411f7": "Compact context",
-  "17b875b68b15c9d7": "Faire défiler jusqu’à la fin"
+  "17b875b68b15c9d7": "Faire défiler jusqu’à la fin",
+  "b5e4f753af7c100a": "Afficher les tableaux d’une discussion dans un cadre avec une grille et un en-tête ombré. Si désactivé, seules des lignes séparent les rangées.",
+  "4af244198a123b85": "Rétablir les tableaux encadrés par défaut",
+  "5b043ec5a26307a0": "Tableaux encadrés",
+  "89c97378ded8aef2": "tableau grille lignes bordure cadre en-tête markdown style"
 }

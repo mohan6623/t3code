@@ -351,6 +351,31 @@ export function AppearanceSettingsPanel() {
             </div>
           }
         />
+        <SettingsRow
+          {...searchableSetting("boxed-tables")}
+          description={gt`Draw tables in a chat as a box with a grid and a shaded header. Off shows only lines between rows.`}
+          resetAction={
+            settings.boxedTablesEnabled !== DEFAULT_UNIFIED_SETTINGS.boxedTablesEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset boxed tables to default`}
+                onClick={() =>
+                  updateSettings({
+                    boxedTablesEnabled: DEFAULT_UNIFIED_SETTINGS.boxedTablesEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.boxedTablesEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ boxedTablesEnabled: Boolean(checked) })
+              }
+              aria-label={gt`Boxed tables`}
+            />
+          }
+        />
         <ThreadDetailsItemsRow />
         <SidebarRowLayoutRow />
         <SettingsRow

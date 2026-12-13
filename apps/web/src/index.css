@@ -2578,70 +2578,115 @@ code {
   }
 }
 
-/* Fork: tables as the mobile app draws them: a rounded box with a full grid, a shaded
-   header, and columns as wide as their content. Cells wrap once the table fills its
-   lane. The root chat-markdown wrapping rules (overflow-wrap: anywhere) would let
-   columns shrink to single characters, so restore word-boundary wrapping: the min
-   column width is the longest word, and only wider content scrolls in the scroll-fade
-   container. Lines and shade are mixed from the text color, because a theme's border
-   color can be too close to the chat background. */
+/* Cells wrap once the table fills its lane. The root chat-markdown wrapping rules
+   (overflow-wrap: anywhere) would let columns shrink to single characters, so restore
+   word-boundary wrapping: the min column width is the longest word, and only wider
+   content scrolls in the scroll-fade container. */
 .chat-markdown table {
-  --table-line: color-mix(in srgb, var(--foreground) 16%, transparent);
-  border: 1px solid var(--table-line);
-  border-radius: 0.5rem;
-  border-collapse: separate;
-  border-spacing: 0;
-  overflow: hidden;
   overflow-wrap: normal;
   word-break: normal;
   /* One step under 15px prose. */
   font-size: 0.875rem;
-  line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
 
 /* Top-aligned so wrapped rows share a first line. */
-.chat-markdown th,
-.chat-markdown td {
-  min-width: 4rem;
-  padding: 0.4375rem 0.625rem;
+.chat-markdown :is(th, td) {
   text-wrap: pretty;
   text-align: start;
   vertical-align: top;
 }
 
 .chat-markdown th {
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
   font-weight: 600;
-  color: var(--contrast-foreground);
 }
 
-.chat-markdown :is(th, td):not(:last-child) {
-  border-inline-end: 1px solid var(--table-line);
-}
-
-.chat-markdown thead:not(:last-child) :is(th, td),
-.chat-markdown tr:not(:last-child) > :is(th, td),
-.chat-markdown tbody:not(:last-child) > tr > :is(th, td) {
-  border-bottom: 1px solid var(--table-line);
-}
-
-/* As wide as the table, so the copy button sits at the table's own corner. */
-.chat-markdown .chat-markdown-table-container {
+.chat-markdown-table-container {
   position: relative;
-  width: fit-content;
-  max-width: 100%;
 }
 
-.chat-markdown .chat-markdown-table-container:not(:last-child) {
-  margin-bottom: 0.875rem;
+/* Fork: the boxed style, as the mobile app draws tables: a rounded box with a full grid, a
+   shaded header, and columns as wide as their content. Lines and shade are mixed from the
+   text color, because a theme's border color can be too close to the chat background. */
+:root:not([data-chat-tables="lines"]) .chat-markdown {
+  --table-line: color-mix(in srgb, var(--foreground) 16%, transparent);
+  --table-header: color-mix(in srgb, var(--foreground) 7%, var(--background));
+
+  table {
+    border: 1px solid var(--table-line);
+    border-radius: 0.5rem;
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: hidden;
+    line-height: 1.5;
+  }
+
+  :is(th, td) {
+    min-width: 4rem;
+    padding: 0.4375rem 0.625rem;
+  }
+
+  th {
+    background: color-mix(in srgb, var(--foreground) 7%, transparent);
+    color: var(--contrast-foreground);
+  }
+
+  :is(th, td):not(:last-child) {
+    border-inline-end: 1px solid var(--table-line);
+  }
+
+  thead:not(:last-child) :is(th, td),
+  tr:not(:last-child) > :is(th, td),
+  tbody:not(:last-child) > tr > :is(th, td) {
+    border-bottom: 1px solid var(--table-line);
+  }
+
+  /* As wide as the table, so the copy button sits at the table's own corner. */
+  .chat-markdown-table-container {
+    width: fit-content;
+    max-width: 100%;
+  }
+
+  .chat-markdown-table-container:not(:last-child) {
+    margin-bottom: 0.875rem;
+  }
 }
 
-/* The header row's end holds the copy button. Right-aligned cells keep the same space, so
-   their values stay in line with the header. */
-.chat-markdown-table-container th:last-child,
-.chat-markdown-table-container :is(td:last-child[align="right"], td:last-child[style*="right"]) {
-  padding-inline-end: 2.25rem;
+/* Upstream's style, for the Boxed tables setting when off: row separators only, with the
+   outer columns flush with the surrounding prose. */
+:root[data-chat-tables="lines"] .chat-markdown {
+  --table-header: var(--background);
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  :is(th, td) {
+    border-bottom: 1px solid color-mix(in srgb, var(--contrast-border) 60%, transparent);
+    padding: 0.45rem 0.75rem;
+  }
+
+  thead th {
+    padding-block: 0.55rem;
+  }
+
+  :is(th, td):first-child {
+    padding-inline-start: 0;
+  }
+
+  :is(th, td):last-child {
+    padding-inline-end: 0;
+  }
+}
+
+/* Fork: the header row's end holds the copy button, so a table keeps no empty row for it.
+   Right-aligned cells keep the same space, so their values stay in line with the header. */
+:root .chat-markdown .chat-markdown-table-container {
+  th:last-child,
+  td:last-child:is([align="right"], [style*="right"]) {
+    padding-inline-end: 2.25rem;
+  }
 }
 
 .chat-markdown-table-actions {
@@ -2649,8 +2694,8 @@ code {
   inset-block-start: 0.375rem;
   inset-inline-end: 0.375rem;
   border-radius: var(--radius-md);
-  /* The header's shade without its transparency, for a wide table's text passing beneath. */
-  background: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  /* Opaque, for a wide table's text passing beneath. */
+  background: var(--table-header);
 }
 
 @media (hover: hover) {

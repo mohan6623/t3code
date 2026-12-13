@@ -65,6 +65,29 @@ const codexModel: ServerProviderModel = {
   },
 };
 
+it.each([
+  { value: "low", shown: ["Low", "persistent"] },
+  { value: "high", shown: ["Low", "High", "persistent"] },
+  { value: "ultra", shown: ["Low", "Ultra"] },
+  { value: "persistent", shown: ["Low", "persistent"] },
+])("names only levels that fit when there are many, at $value", async ({ value, shown }) => {
+  const many = ["Low", "Medium", "High", "Extra High", "Max", "Ultra", "persistent"].map(
+    (label) => ({ id: label.toLowerCase(), label }),
+  );
+  await using screen = await render(
+    <div style={{ width: 300 }}>
+      <StepSlider label="Effort" stops={many} value={value} showLabels onChange={() => {}} />
+    </div>,
+  );
+
+  const track = screen.container.querySelector('[role="slider"]')!.getBoundingClientRect();
+  const labels = [...screen.container.querySelectorAll("button")];
+  expect(labels.map((label) => label.textContent)).toEqual(shown);
+  const boxes = labels.map((label) => label.getBoundingClientRect());
+  expect(boxes.every((box) => box.left >= track.left && box.right <= track.right)).toBe(true);
+  expect(boxes.every((box, i) => i === 0 || box.left > boxes[i - 1]!.right)).toBe(true);
+});
+
 it("picks a level by its label, and the arrow keys skip levels that are unavailable", async () => {
   const onChange = vi.fn();
   await using _screen = await render(

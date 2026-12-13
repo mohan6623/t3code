@@ -23726,5 +23726,9 @@
   "388d8ce10447c42d": "Modo rápido: Activado",
   "d5cab1a23ec303f2": "Modo rápido: Desactivado",
   "a68d5d74846411f7": "Compact context",
-  "17b875b68b15c9d7": "Desplazarse al final"
+  "17b875b68b15c9d7": "Desplazarse al final",
+  "b5e4f753af7c100a": "Muestra las tablas del chat en un recuadro con cuadrícula y encabezado sombreado. Si se desactiva, solo hay líneas entre filas.",
+  "4af244198a123b85": "Restablecer tablas con recuadro al valor predeterminado",
+  "5b043ec5a26307a0": "Tablas con recuadro",
+  "89c97378ded8aef2": "tabla cuadrícula líneas borde recuadro encabezado markdown estilo"
 }

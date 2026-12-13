@@ -23422,5 +23422,9 @@
   "388d8ce10447c42d": "Fast mode: On",
   "d5cab1a23ec303f2": "Fast mode: Off",
   "a68d5d74846411f7": "Compact context",
-  "17b875b68b15c9d7": "Scroll to end"
+  "17b875b68b15c9d7": "Scroll to end",
+  "b5e4f753af7c100a": "Draw tables in a chat as a box with a grid and a shaded header. Off shows only lines between rows.",
+  "4af244198a123b85": "Reset boxed tables to default",
+  "5b043ec5a26307a0": "Boxed tables",
+  "89c97378ded8aef2": "table grid lines border box header markdown style"
 }

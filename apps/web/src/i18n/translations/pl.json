@@ -25378,5 +25378,9 @@
   "388d8ce10447c42d": "Tryb szybki: Wł.",
   "d5cab1a23ec303f2": "Tryb szybki: Wył.",
   "a68d5d74846411f7": "Compact context",
-  "17b875b68b15c9d7": "Przewiń na koniec"
+  "17b875b68b15c9d7": "Przewiń na koniec",
+  "b5e4f753af7c100a": "Wyświetlaj tabele na czacie w ramce z siatką i cieniowanym nagłówkiem. Po wyłączeniu widać tylko linie między wierszami.",
+  "4af244198a123b85": "Przywróć domyślne ustawienie tabel w ramce",
+  "5b043ec5a26307a0": "Tabele w ramce",
+  "89c97378ded8aef2": "tabela siatka linie obramowanie ramka nagłówek markdown styl"
 }

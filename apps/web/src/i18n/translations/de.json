@@ -23793,5 +23793,9 @@
   "388d8ce10447c42d": "Schnellmodus: Ein",
   "d5cab1a23ec303f2": "Schnellmodus: Aus",
   "a68d5d74846411f7": "Compact context",
-  "17b875b68b15c9d7": "Zum Ende scrollen"
+  "17b875b68b15c9d7": "Zum Ende scrollen",
+  "b5e4f753af7c100a": "Tabellen im Chat als Kasten mit Gitter und schattierter Kopfzeile darstellen. Wenn aus, erscheinen nur Linien zwischen den Zeilen.",
+  "4af244198a123b85": "Tabellen mit Rahmen auf Standard zurücksetzen",
+  "5b043ec5a26307a0": "Tabellen mit Rahmen",
+  "89c97378ded8aef2": "Tabelle Gitter Linien Rahmen Kasten Kopfzeile Markdown Stil"
 }

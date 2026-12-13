@@ -53,6 +53,16 @@ function stopLeft(index: number, count: number) {
   return `calc(${STOP_INSET_PX}px + (100% - ${STOP_INSET_PX * 2}px) * ${count > 1 ? index / (count - 1) : 0})`;
 }
 
+// More names than this run into each other at the panel's width.
+const MAX_STOP_LABELS = 5;
+
+/** With many stops, names the current one, and each end unless the current name would touch it. */
+function showsStopLabel(stopIndex: number, index: number, count: number) {
+  if (count <= MAX_STOP_LABELS || stopIndex === index) return true;
+  if (stopIndex === 0) return index < 0 || index > 1;
+  return stopIndex === count - 1 && index < count - 2;
+}
+
 export const StepSlider = memo(function StepSlider(props: {
   label: string;
   stops: ReadonlyArray<SliderStop>;
@@ -171,24 +181,31 @@ export const StepSlider = memo(function StepSlider(props: {
       </div>
       {props.showLabels ? (
         <div className="relative mt-1.5 h-4" aria-hidden="true">
-          {props.stops.map((stop, stopIndex) => (
-            <button
-              key={stop.id}
-              type="button"
-              tabIndex={-1}
-              disabled={props.disabled || stop.disabled}
-              className={cn(
-                "absolute top-0 -translate-x-1/2 cursor-pointer whitespace-nowrap text-xs leading-4 transition-colors disabled:cursor-not-allowed",
-                stopIndex === index
-                  ? "font-medium text-foreground"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-              style={{ left: stopLeft(stopIndex, count) }}
-              onClick={() => pick(stopIndex)}
-            >
-              {stop.label}
-            </button>
-          ))}
+          {props.stops.map((stop, stopIndex) => {
+            if (!showsStopLabel(stopIndex, index, count)) return null;
+            // A long end name, such as "persistent", grows inward instead of past the panel.
+            const atStart = count > MAX_STOP_LABELS && stopIndex === 0;
+            const atEnd = count > MAX_STOP_LABELS && stopIndex === count - 1;
+            return (
+              <button
+                key={stop.id}
+                type="button"
+                tabIndex={-1}
+                disabled={props.disabled || stop.disabled}
+                className={cn(
+                  "absolute top-0 cursor-pointer whitespace-nowrap text-xs leading-4 transition-colors first-letter:uppercase disabled:cursor-not-allowed",
+                  atStart ? "left-2" : atEnd ? "right-2" : "-translate-x-1/2",
+                  stopIndex === index
+                    ? "font-medium text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                style={atStart || atEnd ? undefined : { left: stopLeft(stopIndex, count) }}
+                onClick={() => pick(stopIndex)}
+              >
+                {stop.label}
+              </button>
+            );
+          })}
         </div>
       ) : null}
     </div>

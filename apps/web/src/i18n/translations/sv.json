@@ -23563,5 +23563,9 @@
   "388d8ce10447c42d": "Snabbläge: På",
   "d5cab1a23ec303f2": "Snabbläge: Av",
   "a68d5d74846411f7": "Compact context",
-  "17b875b68b15c9d7": "Rulla till slutet"
+  "17b875b68b15c9d7": "Rulla till slutet",
+  "b5e4f753af7c100a": "Visa tabeller i chatten som en ruta med rutnät och skuggad rubrikrad. Av visar bara linjer mellan raderna.",
+  "4af244198a123b85": "Återställ tabeller med ram till standard",
+  "5b043ec5a26307a0": "Tabeller med ram",
+  "89c97378ded8aef2": "tabell rutnät linjer kantlinje ruta rubrik markdown stil"
 }

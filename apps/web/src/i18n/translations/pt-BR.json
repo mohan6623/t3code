@@ -23735,5 +23735,9 @@
   "388d8ce10447c42d": "Modo rápido: Ativado",
   "d5cab1a23ec303f2": "Modo rápido: Desativado",
   "a68d5d74846411f7": "Compact context",
-  "17b875b68b15c9d7": "Rolar até o fim"
+  "17b875b68b15c9d7": "Rolar até o fim",
+  "b5e4f753af7c100a": "Mostra as tabelas do chat em uma caixa com grade e cabeçalho sombreado. Desativado, mostra apenas linhas entre as linhas da tabela.",
+  "4af244198a123b85": "Restaurar tabelas em caixa para o padrão",
+  "5b043ec5a26307a0": "Tabelas em caixa",
+  "89c97378ded8aef2": "tabela grade linhas borda caixa cabeçalho markdown estilo"
 }

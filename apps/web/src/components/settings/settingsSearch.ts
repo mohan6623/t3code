@@ -419,6 +419,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("wide full width inline page render chart dashboard artifact centered")],
   },
   {
+    id: "boxed-tables",
+    title: msg("Boxed tables"),
+    to: "/settings/appearance",
+    searchTerms: [msg("table grid lines border box header markdown style")],
+  },
+  {
     id: "thread-details-items",
     title: msg("Thread details"),
     to: "/settings/appearance",

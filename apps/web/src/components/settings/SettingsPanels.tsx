@@ -539,6 +539,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.htmlPreviewWidth !== DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth
       ? [gt`HTML preview width`]
       : []),
+    ...(settings.boxedTablesEnabled !== DEFAULT_UNIFIED_SETTINGS.boxedTablesEnabled
+      ? [gt`Boxed tables`]
+      : []),
     ...(settings.mathRenderingEnabled !== DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled
       ? [gt`Render math`]
       : []),
@@ -754,6 +757,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       iconPack: DEFAULT_UNIFIED_SETTINGS.iconPack,
       fileExplorerSide: DEFAULT_UNIFIED_SETTINGS.fileExplorerSide,
       htmlPreviewWidth: DEFAULT_UNIFIED_SETTINGS.htmlPreviewWidth,
+      boxedTablesEnabled: DEFAULT_UNIFIED_SETTINGS.boxedTablesEnabled,
       mathRenderingEnabled: DEFAULT_UNIFIED_SETTINGS.mathRenderingEnabled,
       language: DEFAULT_UNIFIED_SETTINGS.language,
       usageLimitsShowUsed: DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed,

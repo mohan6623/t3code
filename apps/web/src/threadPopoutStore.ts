@@ -4,6 +4,7 @@ import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { create } from "zustand";
 
 import { isElectron } from "./env";
+import { WINDOW_FILLS_SCREEN_CLASS_NAME, windowFillsScreen } from "./lib/windowControlsOverlay";
 import { readAppliedThemeCss, subscribeThemeCss } from "./themeCss";
 
 export interface ThreadPopout {
@@ -138,8 +139,9 @@ function windowControlsOverlayOf(view: Window | null): WindowControlsOverlay | u
 }
 
 /**
- * Copies this page's styles and root attributes into `child`, and keeps them current. The `wco`
- * class is the child's own: each window reports whether its native buttons cover its page.
+ * Copies this page's styles and root attributes into `child`, and keeps them current. Two classes
+ * are the child's own: `wco`, as each window reports whether its native buttons cover its page,
+ * and whether the window fills its screen.
  */
 function mirrorDocumentStyles(child: Document): () => void {
   const copies = new Map<Node, Node>();
@@ -170,6 +172,10 @@ function mirrorDocumentStyles(child: Document): () => void {
       child.documentElement.setAttribute(name, source.getAttribute(name) ?? "");
     }
     child.documentElement.classList.toggle("wco", overlay?.visible === true);
+    child.documentElement.classList.toggle(
+      WINDOW_FILLS_SCREEN_CLASS_NAME,
+      child.defaultView !== null && windowFillsScreen(child.defaultView),
+    );
   };
   syncHead();
   syncRoot();
@@ -185,10 +191,12 @@ function mirrorDocumentStyles(child: Document): () => void {
   const rootObserver = new MutationObserver(syncRoot);
   rootObserver.observe(document.documentElement, { attributes: true });
   overlay?.addEventListener("geometrychange", syncRoot);
+  view?.addEventListener("resize", syncRoot);
   return () => {
     headObserver.disconnect();
     rootObserver.disconnect();
     overlay?.removeEventListener("geometrychange", syncRoot);
+    view?.removeEventListener("resize", syncRoot);
     stopThemeCss();
   };
 }

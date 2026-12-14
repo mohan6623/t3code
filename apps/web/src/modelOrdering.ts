@@ -32,6 +32,34 @@ function byTrueFirst<T>(predicate: (item: T) => boolean): Order.Order<T> {
   return Order.mapInput(Order.flip(Order.Boolean), predicate);
 }
 
+/** Fork: `keys` with `active` moved to where `over` sits. */
+export function moveModelKey(
+  keys: ReadonlyArray<string>,
+  active: string,
+  over: string,
+): ReadonlyArray<string> {
+  const from = keys.indexOf(active);
+  const to = keys.indexOf(over);
+  if (from < 0 || to < 0 || from === to) return keys;
+  const next = keys.filter((_, index) => index !== from);
+  next.splice(to, 0, active);
+  return next;
+}
+
+/** Fork: puts `arranged` into the places its items hold in `all`. Items not shown keep theirs. */
+export function refillArrangedItems<T>(
+  all: ReadonlyArray<T>,
+  arranged: ReadonlyArray<T>,
+  keyOf: (item: T) => string,
+): T[] {
+  const arrangedKeys = new Set(arranged.map(keyOf));
+  const queue = arranged.values();
+  const filled = all.map((item) =>
+    arrangedKeys.has(keyOf(item)) ? (queue.next().value ?? item) : item,
+  );
+  return [...filled, ...queue];
+}
+
 export function sortModelsForProviderInstance<T extends ModelSlugItem>(
   models: ReadonlyArray<T>,
   options?: {
@@ -61,6 +89,8 @@ export function sortProviderModelItems<T extends ProviderModelItem>(
     readonly favoriteModelKeys?: ReadonlySet<string> | ReadonlyArray<string>;
     readonly groupFavorites?: boolean;
     readonly instanceOrder?: ReadonlyArray<ProviderInstanceId>;
+    /** Fork: `providerModelKey`s in the order the user dragged them into; it beats the rest. */
+    readonly arrangedKeys?: ReadonlyArray<string>;
   },
 ): T[] {
   const favoriteModelKeys = toSet(options?.favoriteModelKeys);
@@ -70,7 +100,9 @@ export function sortProviderModelItems<T extends ProviderModelItem>(
   const originalOrder = rankByValue(
     Arr.map(items, (item) => providerModelKey(item.instanceId, item.slug)),
   );
+  const arranged = rankByValue(options?.arrangedKeys ?? []);
   const orders: Array<Order.Order<T>> = [
+    byOptionalRank((item) => arranged.get(providerModelKey(item.instanceId, item.slug))),
     ...(options?.groupFavorites === true
       ? [
           byTrueFirst<T>((item) =>

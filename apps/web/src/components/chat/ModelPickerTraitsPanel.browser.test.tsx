@@ -14,12 +14,9 @@ import { render } from "../../../test/render";
 import { Combobox, ComboboxList } from "../ui/combobox";
 import { ComposerFooterModeControls } from "./ComposerFooterControls";
 import { ModelListRow } from "./ModelListRow";
-import {
-  ComposerEffortSliderPicker,
-  ComposerFastToggle,
-  StepSlider,
-} from "./ModelPickerTraitsPanel";
+import { ComposerEffortSliderPicker, ComposerFastToggle } from "./ModelPickerTraitsPanel";
 import { resolveRuntimeModeOption } from "./runtimeModeConfig";
+import { StepSlider } from "./StepSlider";
 import { ScrollToEndButton } from "./TimelineOverlays";
 
 const stops = [
@@ -68,12 +65,12 @@ const codexModel: ServerProviderModel = {
 };
 
 it.each([
-  { value: "low", shown: ["Low", "persistent"] },
-  { value: "high", shown: ["Low", "High", "persistent"] },
-  { value: "ultra", shown: ["Low", "Ultra"] },
-  { value: "persistent", shown: ["Low", "persistent"] },
-])("names only levels that fit when there are many, at $value", async ({ value, shown }) => {
-  const many = ["Low", "Medium", "High", "Extra High", "Max", "Ultra", "persistent"].map(
+  { value: "low", extra: [], shown: ["Low", "Medium", "High", "xHigh", "Max", "Persistent"] },
+  { value: "ultra", extra: [], shown: ["Low", "Medium", "High", "xHigh", "Max", "Ultra"] },
+  { value: "low", extra: ["Minimal"], shown: ["Low", "Persistent"] },
+  { value: "high", extra: ["Minimal"], shown: ["Minimal", "High", "Persistent"] },
+])("names only levels that fit when there are many, at $value", async ({ value, extra, shown }) => {
+  const many = [...extra, "Low", "Medium", "High", "xHigh", "Max", "Ultra", "Persistent"].map(
     (label) => ({ id: label.toLowerCase(), label }),
   );
   await using screen = await render(
@@ -108,6 +105,57 @@ it("picks a level by its label, and the arrow keys skip levels that are unavaila
   await userEvent.keyboard("{Home}");
   expect(onChange).toHaveBeenLastCalledWith("low");
   expect(onChange).toHaveBeenCalledTimes(3);
+});
+
+it("follows the pointer between levels and picks only on release", async () => {
+  const onChange = vi.fn();
+  const onPreview = vi.fn();
+  await using _screen = await render(
+    <div style={{ width: 300 }}>
+      <StepSlider
+        label="Effort"
+        stops={stops}
+        value="low"
+        showLabels
+        onPreview={onPreview}
+        onChange={onChange}
+      />
+    </div>,
+    { router: false },
+  );
+  const slider = page.getByRole("slider", { name: "Effort" });
+  const track = slider.element() as HTMLElement;
+  const thumb = track.querySelector<HTMLElement>('[data-step-slider-thumb="true"]')!;
+  const fill = track.querySelector<HTMLElement>('[data-step-slider-fill="true"]')!;
+  const box = track.getBoundingClientRect();
+  const drag = (type: string, x: number) =>
+    track.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        pointerId: 1,
+        button: 0,
+        clientX: box.left + x,
+        clientY: box.top + 12,
+      }),
+    );
+  // A synthetic pointer cannot be captured.
+  track.setPointerCapture = () => {};
+  drag("pointerdown", 12);
+  drag("pointermove", 80);
+  await expect.element(slider).toHaveAttribute("aria-valuetext", "Medium");
+  const thumbBox = thumb.getBoundingClientRect();
+  expect(thumbBox.left + thumbBox.width / 2 - box.left).toBeCloseTo(80, 0);
+  // The fill wraps the thumb with the gap the track leaves above and below it.
+  const gap = (box.height - thumbBox.height) / 2;
+  expect(fill.getBoundingClientRect().right - thumbBox.right).toBeCloseTo(gap, 0);
+  expect(onPreview).toHaveBeenLastCalledWith("medium");
+  expect(onChange).not.toHaveBeenCalled();
+
+  // "high" is disabled, so letting go near it lands on the closest level that is not.
+  drag("pointermove", 215);
+  drag("pointerup", 215);
+  expect(onChange.mock.calls).toEqual([["max"]]);
+  expect(onPreview).toHaveBeenLastCalledWith(null);
 });
 
 it("ignores input while disabled", async () => {

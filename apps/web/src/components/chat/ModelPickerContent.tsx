@@ -25,9 +25,24 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useRef,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type TouchEvent as ReactTouchEvent,
   type RefObject,
 } from "react";
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { ChevronRightIcon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { ModelListRow } from "./ModelListRow";
@@ -56,15 +71,11 @@ import { registerModelPickerContent } from "../../modelPickerVisibility";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
-import {
-  modelPickerJumpCommandForIndex,
-  modelPickerJumpIndexFromCommand,
-  resolveShortcutCommand,
-  shortcutLabelForCommand,
-} from "../../keybindings";
+import { modelPickerJumpIndexFromCommand, resolveShortcutCommand } from "../../keybindings";
 import {
   useEnvironmentModelPreferences,
   useToggleEnvironmentModelFavorite,
+  useUpdateEnvironmentModelPreferences,
 } from "~/hooks/useSettings";
 import { announce } from "~/lib/announce";
 import { cn } from "~/lib/utils";
@@ -77,7 +88,12 @@ import {
   isProviderInstancePickerVisible,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
-import { providerModelKey, sortProviderModelItems } from "../../modelOrdering";
+import {
+  moveModelKey,
+  providerModelKey,
+  refillArrangedItems,
+  sortProviderModelItems,
+} from "../../modelOrdering";
 import { hasRuntimeModelCatalog } from "../../providerModels";
 
 type ModelPickerItem = {
@@ -177,37 +193,17 @@ function adjacentModelPickerProvider(input: {
   ]!;
 }
 
-const EMPTY_MODEL_JUMP_LABELS = new Map<string, string>();
-const MODEL_LIST_ESTIMATED_ITEM_SIZE = 52;
+const MODEL_LIST_ESTIMATED_ITEM_SIZE = 28;
 // Rendered heights in `--spacing` units. Chrome is the list padding, plus a 1px border.
-const ROW_UNITS = 8;
+const ROW_UNITS = 7;
 const ROW_SEPARATOR_UNITS = 0.5;
 const LIST_CHROME_UNITS = 5;
-// Fork: the top row, provider tabs or the search field (py-1.5 around size-8, plus its border).
-const TABS_UNITS = 11.25;
+// Fork: the top row, provider tabs or the search field (py-1 around size-7, plus its border).
+const TABS_UNITS = 9.25;
+const MAX_HEIGHT_UNITS = 72;
 
 function ModelListSeparator() {
   return <div className="h-0.5" />;
-}
-
-function modelJumpLabelsByKey(
-  modelKeys: ReadonlyArray<string>,
-  keybindings: ResolvedKeybindingsConfig,
-  terminalOpen: boolean,
-): ReadonlyMap<string, string> {
-  const shortcutLabelOptions = {
-    platform: navigator.platform,
-    context: { terminalFocus: false, terminalOpen, modelPickerOpen: true },
-  };
-  const mapping = new Map<string, string>();
-  for (const [index, modelKey] of modelKeys.entries()) {
-    const command = modelPickerJumpCommandForIndex(index);
-    const label = command && shortcutLabelForCommand(keybindings, command, shortcutLabelOptions);
-    if (label) {
-      mapping.set(modelKey, label);
-    }
-  }
-  return mapping.size > 0 ? mapping : EMPTY_MODEL_JUMP_LABELS;
 }
 
 function ModelPickerProviderNotices({
@@ -281,14 +277,51 @@ function ModelPickerProviderNotices({
   );
 }
 
+/** Fork: hold a row, then drag it up or down. A plain click still picks the model. */
+function ArrangeableRow(props: { id: string; disabled: boolean; children: ReactNode }) {
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: props.id,
+    disabled: props.disabled,
+  });
+  // dnd-kit skips presses that are already prevented, and the picker prevents them to keep focus
+  // in the search. The capture phase comes first.
+  const press = (event: ReactPointerEvent | ReactTouchEvent) => {
+    if (event.target instanceof Element && event.target.closest("button")) return;
+    if (event.type === "touchstart") listeners?.onTouchStart?.(event);
+    // A touch goes to the touch sensor, which holds off scrolling while it drags.
+    else if ("pointerType" in event && event.pointerType !== "touch") {
+      listeners?.onPointerDown?.(event);
+    }
+  };
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn(
+        "select-none",
+        isDragging && "relative z-10 rounded-sm bg-popover shadow-md ring-1 ring-border",
+      )}
+      data-dragging={isDragging || undefined}
+      onPointerDownCapture={press}
+      onTouchStartCapture={press}
+    >
+      {props.children}
+    </div>
+  );
+}
+
+const HOLD_TO_DRAG = { delay: 180, tolerance: 6 };
+
 function ModelPickerList({
   listRef,
   itemKeys,
+  onArrange,
   extraData,
   renderItem,
 }: {
   listRef: RefObject<LegendListRef | null>;
   itemKeys: ReadonlyArray<string>;
+  onArrange: (active: string, over: string) => void;
   extraData: unknown;
   renderItem: (props: { item: string; index: number }) => ReactNode;
 }) {
@@ -301,6 +334,18 @@ function ModelPickerList({
     setShowBottomScrollFade(!metrics.isAtEnd);
   };
   const scrollRef = useLegendListRef(listRef, updateScrollFades);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: HOLD_TO_DRAG }),
+    useSensor(TouchSensor, { activationConstraint: HOLD_TO_DRAG }),
+  );
+  const dragged = useRef(false);
+  // The option picks its model on release, which a drop must not do.
+  const swallowDrop = (event: ReactMouseEvent) => {
+    if (dragged.current) event.stopPropagation();
+  };
+  const handleDragEnd = ({ active, over }: DragEndEvent) => {
+    if (over && over.id !== active.id) onArrange(String(active.id), String(over.id));
+  };
 
   return (
     <div
@@ -308,31 +353,49 @@ function ModelPickerList({
         "relative min-h-0 overflow-hidden pr-px",
         itemKeys.length > 0 ? "flex-1" : "h-0",
       )}
+      onPointerDownCapture={() => {
+        dragged.current = false;
+      }}
+      onMouseUpCapture={swallowDrop}
+      onClickCapture={swallowDrop}
     >
-      <ComboboxListVirtualized>
-        <LegendList<string>
-          ref={scrollRef}
-          data={itemKeys}
-          extraData={extraData}
-          keyExtractor={(modelKey) => modelKey}
-          renderItem={renderItem}
-          estimatedItemSize={MODEL_LIST_ESTIMATED_ITEM_SIZE}
-          drawDistance={480}
-          recycleItems
-          contentContainerClassName="pl-2 pr-px"
-          ItemSeparatorComponent={ModelListSeparator}
-          onLayout={updateScrollFades}
-          onScroll={updateScrollFades}
-          onReady={updateScrollFades}
-          className={cn(
-            "scrollbar-gutter-stable h-full overflow-x-hidden overscroll-y-contain py-1.5 [&::-webkit-scrollbar-track]:my-2",
-            getVirtualizedScrollFadeClassName({
-              top: showTopScrollFade,
-              bottom: showBottomScrollFade,
-            }),
-          )}
-        />
-      </ComboboxListVirtualized>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
+        onDragStart={() => {
+          dragged.current = true;
+        }}
+        onDragEnd={handleDragEnd}
+      >
+        <SortableContext items={[...itemKeys]} strategy={verticalListSortingStrategy}>
+          <ComboboxListVirtualized>
+            <LegendList<string>
+              ref={scrollRef}
+              data={itemKeys}
+              extraData={extraData}
+              keyExtractor={(modelKey) => modelKey}
+              renderItem={renderItem}
+              estimatedItemSize={MODEL_LIST_ESTIMATED_ITEM_SIZE}
+              drawDistance={480}
+              recycleItems
+              // Each row's holder clips its paint, which would hide a row while a drag moves it.
+              contentContainerClassName="pl-1.5 pr-px *:*:contain-none! *:*:has-data-dragging:z-10"
+              ItemSeparatorComponent={ModelListSeparator}
+              onLayout={updateScrollFades}
+              onScroll={updateScrollFades}
+              onReady={updateScrollFades}
+              className={cn(
+                "scrollbar-gutter-stable h-full overflow-x-hidden overscroll-y-contain py-1.5 [&::-webkit-scrollbar-track]:my-2",
+                getVirtualizedScrollFadeClassName({
+                  top: showTopScrollFade,
+                  bottom: showBottomScrollFade,
+                }),
+              )}
+            />
+          </ComboboxListVirtualized>
+        </SortableContext>
+      </DndContext>
     </div>
   );
 }
@@ -401,6 +464,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     instanceId: ProviderInstanceId,
     model: string,
   ) => ReadonlyArray<{ id: string; label: string }>;
+  getModelEffort?: (instanceId: ProviderInstanceId, model: string) => string | null;
   /** The owning popup moves focus here when it opens (its `initialFocus`). */
   searchInputRef: RefObject<HTMLInputElement | null>;
   onAddProvider?: () => void;
@@ -427,7 +491,14 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes this picker's mount to global keydown handlers
   useLayoutEffect(() => registerModelPickerContent(view.document), [view]);
   const highlightedModelKeyRef = useRef<string | null>(null);
-  const { favorites } = useEnvironmentModelPreferences(props.environmentId);
+  const { favorites, providerModelPreferences } = useEnvironmentModelPreferences(
+    props.environmentId,
+  );
+  const savePreferences = useUpdateEnvironmentModelPreferences(props.environmentId);
+  // Holds a dropped row in place until the saved order comes back from the server.
+  const [arrangedByTab, setArrangedByTab] = useState(
+    () => new Map<ProviderInstanceId | "favorites", ReadonlyArray<string>>(),
+  );
   const activeEntry = props.instanceEntries.find(
     (entry) => entry.instanceId === props.activeInstanceId,
   );
@@ -708,6 +779,13 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   })();
   // Inside one provider's tab the provider line repeats the selected rail icon on every row.
   const rowsMixProviders = isSearching || selectedInstanceId === "favorites";
+  // Fork: a row's logo already says which provider it is, unless two accounts share that logo.
+  const driversWithSeveralAccounts = new Set(
+    instanceEntries
+      .filter(isProviderInstancePickerVisible)
+      .map((entry) => entry.driverKind)
+      .filter((driver, index, drivers) => drivers.indexOf(driver) !== index),
+  );
   const lockedDisabledInstanceIds = (() => {
     if (!isLocked) {
       return undefined;
@@ -744,7 +822,6 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     setSearchOpen(false);
     focusSearchInput();
   };
-  const instanceOrder = instanceEntries.map((entry) => entry.instanceId);
 
   const filteredModels = (() => {
     let result = flatModels;
@@ -779,7 +856,14 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     return sortProviderModelItems(result, {
       favoriteModelKeys: favoritesSet,
       groupFavorites: selectedInstanceId !== "favorites",
-      instanceOrder: selectedInstanceId === "favorites" ? instanceOrder : [],
+      // Fork: rows stand where the user dragged them. Favorites start in the order they were starred.
+      arrangedKeys:
+        arrangedByTab.get(selectedInstanceId) ??
+        (selectedInstanceId === "favorites"
+          ? favorites.map((favorite) => providerModelKey(favorite.provider, favorite.model))
+          : (providerModelPreferences[selectedInstanceId]?.modelOrder ?? []).map((model) =>
+              providerModelKey(selectedInstanceId, model),
+            )),
     });
   })();
 
@@ -853,6 +937,53 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       ...(legacySection.isExpanded ? legacySection.legacyModels : []),
     ];
   })();
+
+  const arrangeModel = (activeKey: string, overKey: string) => {
+    const modelByKey = new Map(
+      filteredModels.map((model) => [modelPickerModelKey(model.instanceId, model.slug), model]),
+    );
+    const active = modelByKey.get(activeKey);
+    const over = modelByKey.get(overKey);
+    if (!active || !over) return;
+    // A heading's models and the older models keep to their own part of the list.
+    const sectionOf = (model: ModelPickerItem) =>
+      legacySection
+        ? String(legacySection.legacyModels.includes(model))
+        : subProviderSections
+          ? (model.subProvider ?? "")
+          : "";
+    if (sectionOf(active) !== sectionOf(over)) return;
+    const models = moveModelKey([...modelByKey.keys()], activeKey, overKey).map((key) =>
+      modelByKey.get(key)!,
+    );
+    const tab = selectedInstanceId;
+    setArrangedByTab((current) =>
+      new Map(current).set(
+        tab,
+        models.map((model) => providerModelKey(model.instanceId, model.slug)),
+      ),
+    );
+    if (tab === "favorites") {
+      void savePreferences({
+        favorites: refillArrangedItems(
+          favorites,
+          models.map((model) => ({ provider: model.instanceId, model: model.slug })),
+          (favorite) => providerModelKey(favorite.provider, favorite.model),
+        ),
+      });
+      return;
+    }
+    void savePreferences({
+      setProviderModelOrder: {
+        provider: tab,
+        modelOrder: refillArrangedItems(
+          providerModelPreferences[tab]?.modelOrder ?? [],
+          models.map((model) => model.slug),
+          (slug) => slug,
+        ),
+      },
+    });
+  };
 
   const selectedEntry =
     selectedInstanceId === "favorites" ? undefined : entryByInstanceId.get(selectedInstanceId);
@@ -928,14 +1059,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       ),
     ))();
 
-  const modelJumpLabelByKey = modelJumpLabelsByKey(
-    modelJumpModelKeys,
-    keybindings,
-    props.terminalOpen,
-  );
   const modelListExtraData = {
     favoritesSet,
-    modelJumpLabelByKey,
     activeModelKey,
     selectedModelKeySet,
   };
@@ -1003,12 +1128,12 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       <WindowKeyDownListener onKeyDown={onWindowKeyDown} />
       <div
         ref={pickerContentRef}
-        className="relative flex max-h-97.75 w-screen max-w-90 flex-col overflow-hidden"
+        className="relative flex max-h-72 w-screen max-w-80 flex-col overflow-hidden"
         style={
           isSearching
             ? { height: searchHeight }
             : {
-                minHeight: `min(calc(var(--spacing) * ${tallestTabUnits + LIST_CHROME_UNITS + TABS_UNITS} + 1px), calc(var(--spacing) * 97.75))`,
+                minHeight: `min(calc(var(--spacing) * ${tallestTabUnits + LIST_CHROME_UNITS + TABS_UNITS} + 1px), calc(var(--spacing) * ${MAX_HEIGHT_UNITS}))`,
               }
         }
         data-model-picker-content="true"
@@ -1064,7 +1189,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               className={
                 showSidebar
                   ? "sr-only"
-                  : "flex shrink-0 items-center gap-1 border-b border-border/70 px-2 py-1.5"
+                  : "flex shrink-0 items-center gap-1 border-b border-border/70 px-1.5 py-1"
               }
               data-model-picker-search={showSidebar ? "collapsed" : "open"}
             >
@@ -1145,7 +1270,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               {hasProviderTabs && !showSidebar ? (
                 <Button
                   variant="ghost-muted"
-                  size="icon-sm"
+                  size="icon-xs"
                   aria-label={gt`Close search`}
                   onClick={closeSearch}
                 >
@@ -1156,12 +1281,14 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
 
             {showSidebar && (
               <ModelPickerSidebar
+                searchInputRef={searchInputRef}
                 selectedInstanceId={selectedInstanceId}
                 onSelectInstance={handleSelectInstance}
                 onFocusSearch={focusSearchInput}
                 onOpenSearch={() => {
                   setSearchOpen(true);
-                  focusSearchInput();
+                  // The menu that asked unmounts with this row, and drops focus as it goes.
+                  view.requestAnimationFrame(focusSearchInput);
                 }}
                 instanceEntries={sidebarInstanceEntries}
                 showFavorites
@@ -1182,6 +1309,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
             <ModelPickerList
               listRef={modelListRef}
               itemKeys={filteredItemKeys}
+              onArrange={arrangeModel}
               extraData={modelListExtraData}
               renderItem={({ item: modelKey, index }) => {
                 if (legacySection?.key === modelKey) {
@@ -1193,7 +1321,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                       aria-expanded={legacySection.isExpanded}
                       className="group w-full cursor-pointer"
                     >
-                      <span className="text-sm leading-snug text-muted-foreground group-hover:text-foreground group-data-highlighted:text-foreground">
+                      <span className="text-muted-foreground text-sm leading-snug sm:text-xs group-hover:text-foreground group-data-highlighted:text-foreground">
                         {legacySection.isExpanded
                           ? gt({ context: "collapses the list of older models" })`Show less`
                           : gt({ context: "expands the list of older models" })`Show more`}
@@ -1215,7 +1343,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     >
                       <div className="min-w-0 flex-1 text-left">
                         <div className="flex min-w-0 items-center gap-2">
-                          <div className="min-w-0 truncate text-sm font-normal leading-snug">
+                          <div className="min-w-0 truncate text-sm font-normal leading-snug sm:text-xs">
                             {subProviderSection.name}
                           </div>
                           {unavailable ? (
@@ -1224,7 +1352,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                             </Badge>
                           ) : null}
                         </div>
-                        <div className="mt-1 text-xs font-normal leading-snug text-muted-foreground">
+                        <div className="mt-0.5 text-2xs font-normal leading-snug text-muted-foreground">
                           {subProviderSection.unavailableReason ??
                             gt`${plural(
                               { count: subProviderSection.models.length },
@@ -1253,39 +1381,43 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 const disabledReason =
                   getModelDisabledReason?.(model.instanceId, model.slug) ?? null;
                 return (
-                  <ModelListRow
-                    key={modelKey}
-                    index={index}
-                    slug={model.slug}
-                    name={model.name}
-                    subProvider={model.subProvider}
-                    instanceId={model.instanceId}
-                    driverKind={model.driverKind}
-                    providerDisplayName={model.instanceDisplayName}
-                    providerAccentColor={model.instanceAccentColor}
-                    acpRegistryAgentId={model.acpRegistryAgentId}
-                    acpRegistryIconUrl={model.acpRegistryIconUrl}
-                    customLogoUrl={model.customLogoUrl}
-                    isFavorite={favoritesSet.has(providerModelKey(model.instanceId, model.slug))}
-                    isSelected={
-                      selectedModelKeys !== undefined
-                        ? selectedModelKeySet.has(modelKey)
-                        : modelKey === activeModelKey
-                    }
-                    showProvider={rowsMixProviders || Boolean(model.subProvider)}
-                    showNewBadge={model.badge === "new"}
-                    unavailable={model.isUnavailable === true}
-                    jumpLabel={modelJumpLabelByKey.get(modelKey) ?? null}
-                    disabledReason={disabledReason}
-                    onToggleFavorite={toggleFavorite}
-                    {...(props.onInstanceModelEffortChange && !onToggleModel
-                      ? {
-                          effortChoices:
-                            props.getModelEffortChoices?.(model.instanceId, model.slug) ?? [],
-                          onPickEffort: props.onInstanceModelEffortChange,
-                        }
-                      : {})}
-                  />
+                  <ArrangeableRow key={modelKey} id={modelKey} disabled={isSearching}>
+                    <ModelListRow
+                      index={index}
+                      slug={model.slug}
+                      name={model.name}
+                      subProvider={model.subProvider}
+                      instanceId={model.instanceId}
+                      driverKind={model.driverKind}
+                      providerDisplayName={model.instanceDisplayName}
+                      providerAccentColor={model.instanceAccentColor}
+                      acpRegistryAgentId={model.acpRegistryAgentId}
+                      acpRegistryIconUrl={model.acpRegistryIconUrl}
+                      customLogoUrl={model.customLogoUrl}
+                      isFavorite={favoritesSet.has(providerModelKey(model.instanceId, model.slug))}
+                      isSelected={
+                        selectedModelKeys !== undefined
+                          ? selectedModelKeySet.has(modelKey)
+                          : modelKey === activeModelKey
+                      }
+                      showProvider={
+                        Boolean(model.subProvider) ||
+                        (rowsMixProviders && driversWithSeveralAccounts.has(model.driverKind))
+                      }
+                      showNewBadge={model.badge === "new"}
+                      unavailable={model.isUnavailable === true}
+                      disabledReason={disabledReason}
+                      onToggleFavorite={toggleFavorite}
+                      {...(props.onInstanceModelEffortChange && !onToggleModel
+                        ? {
+                            effortChoices:
+                              props.getModelEffortChoices?.(model.instanceId, model.slug) ?? [],
+                            effort: props.getModelEffort?.(model.instanceId, model.slug) ?? null,
+                            onPickEffort: props.onInstanceModelEffortChange,
+                          }
+                        : {})}
+                    />
+                  </ArrangeableRow>
                 );
               }}
             />

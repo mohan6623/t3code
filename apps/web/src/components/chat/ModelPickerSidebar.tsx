@@ -1,9 +1,10 @@
 import { Toolbar } from "@base-ui/react/toolbar";
 import { type ProviderInstanceId } from "@t3tools/contracts";
-import { memo, type Dispatch, type SetStateAction, useState } from "react";
+import { memo, type Dispatch, type RefObject, type SetStateAction, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
-import { PlusIcon, SearchIcon, StarIcon } from "lucide-react";
+import { EllipsisIcon, PlusIcon, RefreshCwIcon, SearchIcon, StarIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import { RefreshIcon } from "../ui/refresh-icon";
@@ -49,7 +50,7 @@ function describeUnavailableInstance(
 const PICKER_TOOLTIP_SIDE = "top" as const;
 const PICKER_TOOLTIP_SIDE_OFFSET = 8;
 const RAIL_BUTTON_CLASS_NAME =
-  "relative isolate flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-foreground/10 focus-visible:bg-foreground/10 focus-visible:outline-none aria-pressed:bg-primary/20 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary/40";
+  "relative isolate flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-foreground/10 focus-visible:bg-foreground/10 focus-visible:outline-none aria-pressed:bg-primary/20 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary/40";
 
 const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
   entry: ProviderInstanceEntry;
@@ -109,8 +110,8 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
         acpRegistryIconUrl={props.entry.acpRegistryIconUrl}
         customLogoUrl={props.entry.customLogoUrl}
         showBadge={showInstanceBadge}
-        className="size-5 z-30"
-        iconClassName="size-4.5"
+        className="size-4.5 z-30"
+        iconClassName="size-4"
         indicatorBackground={
           props.hovered && !isDisabled
             ? "var(--muted)"
@@ -145,6 +146,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
   selectedInstanceId: ProviderInstanceId | "favorites";
   onSelectInstance: (instanceId: ProviderInstanceId | "favorites") => void;
   onFocusSearch: () => void;
+  searchInputRef: RefObject<HTMLInputElement | null>;
   /** Fork: swaps this row for the search field. */
   onOpenSearch: () => void;
   instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
@@ -155,7 +157,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
   /** Fork: re-asks every provider for its status and models. */
   onRefresh?: () => void;
   refreshing?: boolean;
-  /** Pins an Add provider action under the scrolling provider list. */
+  /** Opens provider setup. */
   onAddProvider?: () => void;
 }) {
   const m = useMessages();
@@ -164,7 +166,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
   const [hoveredInstanceId, setHoveredInstanceId] = useState<ProviderInstanceId | null>(null);
   return (
     <Toolbar.Root
-      className="flex shrink-0 items-center gap-1 border-b border-border/70 px-2 py-1.5"
+      className="flex shrink-0 items-center gap-1 border-b border-border/70 px-1.5 py-1"
       data-model-picker-sidebar="true"
       aria-label={m(msg("Providers"))}
       orientation="horizontal"
@@ -192,7 +194,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                         aria-label={m(msg("Favorites"))}
                         aria-pressed={props.selectedInstanceId === "favorites"}
                       >
-                        <StarIcon className="size-4.5 fill-current shrink-0" aria-hidden />
+                        <StarIcon className="size-4 fill-current shrink-0" aria-hidden />
                       </Toolbar.Button>
                     }
                   />
@@ -225,88 +227,47 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
           ))}
         </div>
       </div>
-      <div className="shrink-0">
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Toolbar.Button
-                className={cn(
-                  RAIL_BUTTON_CLASS_NAME,
-                  "text-muted-foreground hover:text-foreground focus-visible:text-foreground",
-                )}
-                onClick={props.onOpenSearch}
-                type="button"
-                aria-label={gt`Search models`}
-              >
-                <SearchIcon className="size-4 shrink-0" aria-hidden />
-              </Toolbar.Button>
-            }
-          />
-          <TooltipPopup
-            side={PICKER_TOOLTIP_SIDE}
-            sideOffset={PICKER_TOOLTIP_SIDE_OFFSET}
-            align="center"
-          >
+      <Menu>
+        <MenuTrigger
+          render={
+            <Toolbar.Button
+              className={cn(
+                RAIL_BUTTON_CLASS_NAME,
+                "text-muted-foreground hover:text-foreground focus-visible:text-foreground data-popup-open:bg-foreground/10 data-popup-open:text-foreground",
+              )}
+              type="button"
+              aria-label={gt`More actions`}
+              aria-busy={props.refreshing === true}
+              data-model-picker-more="true"
+            />
+          }
+        >
+          {props.refreshing ? (
+            <RefreshIcon refreshing size="sm" />
+          ) : (
+            <EllipsisIcon className="size-4 shrink-0" aria-hidden />
+          )}
+        </MenuTrigger>
+        {/* Focus goes back to the hidden search field, which is what typing in the picker needs. */}
+        <MenuPopup align="end" finalFocus={props.searchInputRef}>
+          <MenuItem onClick={props.onOpenSearch}>
+            <SearchIcon aria-hidden />
             {gt`Search models`}
-          </TooltipPopup>
-        </Tooltip>
-      </div>
-      {props.onRefresh ? (
-        <div className="shrink-0" data-model-picker-refresh="true">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Toolbar.Button
-                  className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:bg-foreground/10 focus-visible:outline-none disabled:cursor-default"
-                  onClick={() => props.onRefresh?.()}
-                  disabled={props.refreshing === true}
-                  focusableWhenDisabled
-                  aria-busy={props.refreshing === true}
-                  aria-label={gt`Refresh providers and models`}
-                  type="button"
-                >
-                  <RefreshIcon refreshing={props.refreshing === true} size="md" />
-                </Toolbar.Button>
-              }
-            />
-            <TooltipPopup
-              side={PICKER_TOOLTIP_SIDE}
-              sideOffset={PICKER_TOOLTIP_SIDE_OFFSET}
-              align="center"
-            >
-              {props.refreshing ? gt`Refreshing providers` : gt`Refresh providers and models`}
-            </TooltipPopup>
-          </Tooltip>
-        </div>
-      ) : null}
-      {props.onAddProvider ? (
-        <div className="shrink-0">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Toolbar.Button
-                  className={cn(
-                    RAIL_BUTTON_CLASS_NAME,
-                    "text-muted-foreground hover:text-foreground focus-visible:text-foreground",
-                  )}
-                  onClick={props.onAddProvider}
-                  type="button"
-                  aria-label={m(msg("Add provider"))}
-                >
-                  <PlusIcon className="size-4.5 shrink-0" aria-hidden />
-                </Toolbar.Button>
-              }
-            />
-            <TooltipPopup
-              side={PICKER_TOOLTIP_SIDE}
-              sideOffset={PICKER_TOOLTIP_SIDE_OFFSET}
-              align="center"
-            >
+          </MenuItem>
+          {props.onRefresh ? (
+            <MenuItem disabled={props.refreshing === true} onClick={() => props.onRefresh?.()}>
+              <RefreshCwIcon aria-hidden />
+              {gt`Refresh providers and models`}
+            </MenuItem>
+          ) : null}
+          {props.onAddProvider ? (
+            <MenuItem onClick={props.onAddProvider}>
+              <PlusIcon aria-hidden />
               <T>Add provider</T>
-            </TooltipPopup>
-          </Tooltip>
-        </div>
-      ) : null}
+            </MenuItem>
+          ) : null}
+        </MenuPopup>
+      </Menu>
     </Toolbar.Root>
   );
 });

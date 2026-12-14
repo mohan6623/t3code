@@ -31,6 +31,7 @@ import { ModelEsque, getDisplayModelName, getTriggerDisplayModelName } from "./p
 import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
 import { ComposerControl, type ComposerControlSize } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
+import { useStillAnchor } from "./useStillAnchor";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -117,6 +118,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     model: string,
     effort: string,
   ) => void;
+  /** Fork: the effort a model would run at, lit on its row's bars. */
+  getModelEffort?: (instanceId: ProviderInstanceId, model: string) => string | null;
   /** Fork: the effort slider, trait chips and permissions under the list, for one selected model. */
   footer?: ReactNode;
 }) {
@@ -175,6 +178,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const showInstanceBadge =
     activeEntry !== null && shouldShowInstanceBadge(activeEntry, props.instanceEntries);
 
+  const { triggerRef, anchor } = useStillAnchor(isMenuOpen);
   const setIsMenuOpen = (open: boolean) => {
     props.onOpenChange?.(open);
     if (props.open === undefined) {
@@ -255,6 +259,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       <PopoverTrigger
         render={
           <ComposerControl
+            ref={triggerRef}
             aria-label={
               props.triggerAriaLabel ?? props.triggerLabel ?? allModelNames ?? triggerLabel
             }
@@ -351,6 +356,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         }}
         initialFocus={isCoarsePointer ? popupRef : searchInputRef}
         align="start"
+        anchor={anchor}
         // Opens above the composer and slides over it when vertical space is short, matching upstream
         // docked picker placement instead of jumping sideways to the top of the viewport.
         {...(props.isComposerOwned
@@ -428,18 +434,20 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                     ? visibleEffortChoices(
                         modelEffortChoices(entry.models, model, entry.driverKind),
                         hiddenEffortLevels,
+                        props.getModelEffort?.(instanceId, model),
                       )
                     : [];
                 },
+                ...(props.getModelEffort ? { getModelEffort: props.getModelEffort } : {}),
               }
             : {})}
         />
         {props.footer && props.selectedModels === undefined ? (
           <div
-            className="grid gap-2.5 border-t border-border/70 bg-muted/40 px-3 pt-2.5 pb-3"
+            className="grid gap-2 border-t border-border/70 bg-muted/40 px-2.5 pt-2 pb-2.5"
             data-model-picker-footer="true"
           >
-            <div className="flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs">
+            <div className="flex min-w-0 items-center gap-1.5 text-2xs text-muted-foreground">
               {activeEntry ? (
                 <ProviderInstanceIcon
                   driverKind={activeEntry.driverKind}
@@ -448,8 +456,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                   acpRegistryAgentId={activeEntry.acpRegistryAgentId}
                   acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
                   customLogoUrl={activeEntry.customLogoUrl}
-                  className="size-3.5"
-                  iconClassName="size-3.5"
+                  className="size-3"
+                  iconClassName="size-3"
                 />
               ) : null}
               <span className="min-w-0 truncate">{triggerTitle}</span>

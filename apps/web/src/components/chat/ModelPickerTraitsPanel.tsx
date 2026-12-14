@@ -20,7 +20,7 @@ import {
   SlidersHorizontalIcon,
   ZapIcon,
 } from "lucide-react";
-import { memo, type ReactNode, useRef, useState } from "react";
+import { type CSSProperties, memo, type ReactNode, useState } from "react";
 import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../ui/menu";
@@ -29,8 +29,9 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ComposerControl, ComposerControlIcon, type ComposerControlSize } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
 import { EffortLevelsMenuItems } from "./EffortLevelsMenu";
-import { visibleEffortChoices } from "./effortLevels";
+import { effortLevelLabel, visibleEffortChoices, withShortEffortLabels } from "./effortLevels";
 import type { resolveRuntimeModeOption } from "./runtimeModeConfig";
+import { RUNTIME_MODE_HUES, StepSlider } from "./StepSlider";
 import {
   TraitsPicker,
   type TraitsMenuContentProps,
@@ -38,182 +39,10 @@ import {
   useTraitsControls,
 } from "./TraitsPicker";
 import { useComposerMenuState } from "./useComposerMenuState";
+import { useStillAnchor } from "./useStillAnchor";
 
 type RuntimeModeOption = ReturnType<typeof resolveRuntimeModeOption>;
 type SelectDescriptor = Extract<ProviderOptionDescriptor, { type: "select" }>;
-
-interface SliderStop {
-  id: string;
-  label: string;
-  icon?: LucideIcon;
-  disabled?: boolean;
-}
-
-// The thumb's half width plus a little air, so the end stops' labels stay inside the track.
-const STOP_INSET_PX = 16;
-
-function stopLeft(index: number, count: number) {
-  return `calc(${STOP_INSET_PX}px + (100% - ${STOP_INSET_PX * 2}px) * ${count > 1 ? index / (count - 1) : 0})`;
-}
-
-// More names than this run into each other at the panel's width.
-const MAX_STOP_LABELS = 5;
-
-/** With many stops, names the current one, and each end unless the current name would touch it. */
-function showsStopLabel(stopIndex: number, index: number, count: number) {
-  if (count <= MAX_STOP_LABELS || stopIndex === index) return true;
-  if (stopIndex === 0) return index < 0 || index > 1;
-  return stopIndex === count - 1 && index < count - 2;
-}
-
-export const StepSlider = memo(function StepSlider(props: {
-  label: string;
-  stops: ReadonlyArray<SliderStop>;
-  value: string | null;
-  disabled?: boolean;
-  showLabels?: boolean;
-  onChange: (id: string) => void;
-}) {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const count = props.stops.length;
-  const index = props.stops.findIndex((stop) => stop.id === props.value);
-
-  const pick = (next: number) => {
-    const stop = props.stops[next];
-    if (!stop || stop.disabled || props.disabled || next === index) return;
-    props.onChange(stop.id);
-  };
-  const stopAt = (clientX: number) => {
-    const track = trackRef.current;
-    if (!track || count === 0) return -1;
-    const rect = track.getBoundingClientRect();
-    const usable = rect.width - STOP_INSET_PX * 2;
-    const ratio = usable > 0 ? (clientX - rect.left - STOP_INSET_PX) / usable : 0;
-    return Math.min(count - 1, Math.max(0, Math.round(ratio * (count - 1))));
-  };
-  const step = (direction: 1 | -1) => {
-    for (let next = index + direction; next >= 0 && next < count; next += direction) {
-      if (!props.stops[next]?.disabled) return pick(next);
-    }
-  };
-
-  return (
-    <div className={cn("select-none", props.disabled && "opacity-60")}>
-      <div
-        ref={trackRef}
-        role="slider"
-        tabIndex={props.disabled ? -1 : 0}
-        aria-label={props.label}
-        aria-valuemin={0}
-        aria-valuemax={Math.max(0, count - 1)}
-        aria-valuenow={Math.max(0, index)}
-        aria-valuetext={props.stops[index]?.label}
-        aria-disabled={props.disabled || undefined}
-        data-model-picker-slider="true"
-        className={cn(
-          "relative h-7 touch-none rounded-full bg-foreground/6 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          props.disabled ? "cursor-not-allowed" : "cursor-pointer",
-        )}
-        onPointerDown={(event) => {
-          if (props.disabled || event.button !== 0) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          pick(stopAt(event.clientX));
-        }}
-        onPointerMove={(event) => {
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) pick(stopAt(event.clientX));
-        }}
-        onKeyDown={(event) => {
-          const direction =
-            event.key === "ArrowRight" || event.key === "ArrowUp"
-              ? 1
-              : event.key === "ArrowLeft" || event.key === "ArrowDown"
-                ? -1
-                : null;
-          if (direction !== null) step(direction);
-          else if (event.key === "Home") pick(props.stops.findIndex((stop) => !stop.disabled));
-          else if (event.key === "End") pick(props.stops.findLastIndex((stop) => !stop.disabled));
-          else return;
-          event.preventDefault();
-          event.stopPropagation();
-        }}
-      >
-        {index >= 0 ? (
-          <div
-            aria-hidden="true"
-            className="absolute inset-y-0 left-0 rounded-full bg-linear-to-r from-primary/5 to-primary/45 transition-[width] duration-150 ease-out"
-            style={{ width: `calc(${stopLeft(index, count)} + ${STOP_INSET_PX - 2}px)` }}
-          />
-        ) : null}
-        {props.stops.map((stop, stopIndex) => {
-          const Icon = stop.icon;
-          return (
-            <span
-              key={stop.id}
-              aria-hidden="true"
-              className={cn(
-                "absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center",
-                stop.disabled && "opacity-35",
-              )}
-              style={{ left: stopLeft(stopIndex, count) }}
-            >
-              {Icon ? (
-                <Icon
-                  className={cn(
-                    "size-3.5",
-                    stopIndex === index ? "text-transparent" : "text-muted-foreground",
-                  )}
-                />
-              ) : (
-                <span className="size-1 rounded-full bg-muted-foreground/60" />
-              )}
-            </span>
-          );
-        })}
-        {index >= 0 ? (
-          <span
-            aria-hidden="true"
-            className="absolute top-1/2 flex h-5 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-foreground text-background shadow-sm transition-[left] duration-150 ease-out"
-            style={{ left: stopLeft(index, count) }}
-          >
-            {(() => {
-              const Icon = props.stops[index]?.icon;
-              return Icon ? <Icon className="size-3" /> : null;
-            })()}
-          </span>
-        ) : null}
-      </div>
-      {props.showLabels ? (
-        <div className="relative mt-1.5 h-4" aria-hidden="true">
-          {props.stops.map((stop, stopIndex) => {
-            if (!showsStopLabel(stopIndex, index, count)) return null;
-            // A long end name, such as "persistent", grows inward instead of past the panel.
-            const atStart = stopIndex === 0;
-            const atEnd = stopIndex === count - 1;
-            return (
-              <button
-                key={stop.id}
-                type="button"
-                tabIndex={-1}
-                disabled={props.disabled || stop.disabled}
-                className={cn(
-                  "absolute top-0 cursor-pointer whitespace-nowrap text-xs leading-4 transition-colors first-letter:uppercase disabled:cursor-not-allowed",
-                  atStart ? "left-2" : atEnd ? "right-2" : "-translate-x-1/2",
-                  stopIndex === index
-                    ? "font-medium text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-                style={atStart || atEnd ? undefined : { left: stopLeft(stopIndex, count) }}
-                onClick={() => pick(stopIndex)}
-              >
-                {stop.label}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-    </div>
-  );
-});
 
 /** The effort slider, without the levels hidden in Settings. Right-click picks which levels show. */
 const EffortSlider = memo(function EffortSlider(props: {
@@ -236,7 +65,9 @@ const EffortSlider = memo(function EffortSlider(props: {
     >
       <StepSlider
         label={props.label}
-        stops={visibleEffortChoices(props.choices, hiddenEffortLevels, props.value)}
+        stops={visibleEffortChoices(props.choices, hiddenEffortLevels, props.value).map(
+          (choice) => ({ id: choice.id, label: effortLevelLabel(choice) }),
+        )}
         value={props.value}
         disabled={props.lockedByPrompt}
         showLabels
@@ -285,7 +116,7 @@ function traitIcon(descriptor: ProviderOptionDescriptor): LucideIcon {
   }
 }
 
-const CHIP_CLASS_NAME = "h-7 rounded-lg px-2 font-normal text-xs sm:text-xs";
+const CHIP_CLASS_NAME = "h-6 rounded-md px-1.5 font-normal text-xs sm:h-6 sm:text-xs";
 
 function isFastChoice(option: { id: string; label: string }) {
   return option.id === "fast" || option.label.toLowerCase() === "fast";
@@ -435,12 +266,14 @@ export const PermissionsSliderContent = memo(function PermissionsSliderContent(p
   onRuntimeModeChange: (mode: RuntimeMode) => void;
 }) {
   const gt = useGT();
+  const [previewMode, setPreviewMode] = useState<string | null>(null);
   const current =
     props.runtimeModeOptions.find((option) => option.mode === props.runtimeMode) ??
     props.runtimeModeOptions[0];
   if (!current) return null;
+  const shownMode = previewMode ?? current.mode;
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-2.5">
       <StepSlider
         label={gt`Runtime mode`}
         stops={props.runtimeModeOptions.map((option) => ({
@@ -450,20 +283,50 @@ export const PermissionsSliderContent = memo(function PermissionsSliderContent(p
           disabled: option.disabledReason !== undefined,
         }))}
         value={current.mode}
+        onPreview={setPreviewMode}
         onChange={(mode) => {
           const option = props.runtimeModeOptions.find((candidate) => candidate.mode === mode);
           if (option) props.onRuntimeModeChange(option.mode);
         }}
       />
-      <div className="grid gap-0.5">
-        <div className="font-medium text-sm">{current.label}</div>
-        <div className="text-muted-foreground text-xs">
-          {current.disabledReason ?? current.description}
-        </div>
+      {/* Every mode's text takes the same cell, so the popup keeps the tallest one's height. */}
+      <div className="grid px-1">
+        {props.runtimeModeOptions.map((option) => (
+          <div
+            key={option.mode}
+            aria-hidden={option.mode !== shownMode}
+            className={cn(
+              "col-start-1 row-start-1 grid content-start gap-0.5",
+              option.mode !== shownMode && "invisible",
+            )}
+          >
+            <div className="font-medium text-xs">{option.label}</div>
+            <div className="text-2xs text-muted-foreground">
+              {option.disabledReason ?? option.description}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
 });
+
+/** The mode's icon in the colour its slider stop has. */
+export function RuntimeModeIcon(props: { option: RuntimeModeOption; className?: string }) {
+  const Icon = props.option.icon;
+  return (
+    <Icon
+      data-composer-control-icon
+      className={cn("shrink-0 text-(--runtime-mode-color)", props.className)}
+      style={
+        {
+          "--runtime-mode-color": `oklch(var(--runtime-mode-lightness) 0.14 ${RUNTIME_MODE_HUES[props.option.mode]})`,
+        } as CSSProperties
+      }
+      aria-hidden="true"
+    />
+  );
+}
 
 export const ModelPickerPermissionsChip = memo(function ModelPickerPermissionsChip(props: {
   runtimeMode: RuntimeMode;
@@ -473,27 +336,28 @@ export const ModelPickerPermissionsChip = memo(function ModelPickerPermissionsCh
   const gt = useGT();
   const menuProps = useComposerMenuProps();
   const [open, setOpen] = useState(false);
+  const { triggerRef, anchor } = useStillAnchor(open);
   const current =
     props.runtimeModeOptions.find((option) => option.mode === props.runtimeMode) ??
     props.runtimeModeOptions[0];
   if (!current) return null;
-  const CurrentIcon = current.icon;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         render={
           <ComposerControl
+            ref={triggerRef}
             size="sm"
             aria-label={gt`Runtime mode`}
             className={cn(CHIP_CLASS_NAME, "ms-auto shrink-0")}
           />
         }
       >
-        <CurrentIcon className="size-3.5 shrink-0 text-success" aria-hidden="true" />
+        <RuntimeModeIcon option={current} className="size-3.5" />
         <span>{current.label}</span>
         <ChevronUpIcon className="size-3 shrink-0 opacity-70" aria-hidden="true" />
       </PopoverTrigger>
-      <PopoverPopup side="top" align="end" className="w-72" {...menuProps}>
+      <PopoverPopup side="top" align="end" anchor={anchor} className="w-64" {...menuProps}>
         <PermissionsSliderContent
           runtimeMode={props.runtimeMode}
           runtimeModeOptions={props.runtimeModeOptions}
@@ -536,9 +400,11 @@ export const ModelPickerTraitsPanel = memo(function ModelPickerTraitsPanel(
       : getDescriptorStringValue(effortDescriptor, modelSelection, reportedModelSelection);
   const chipSelects = selectDescriptors.filter((descriptor) => descriptor !== effortDescriptor);
 
+  const showsSlider = !modelIsUnavailable && effortDescriptor !== null && effortChoices.length > 1;
+
   return (
-    <div className="grid gap-2.5">
-      {modelIsUnavailable ? null : effortDescriptor && effortChoices.length > 1 ? (
+    <div className="grid gap-2">
+      {showsSlider && effortDescriptor ? (
         <EffortSlider
           label={effortDescriptor.label}
           choices={effortChoices}
@@ -547,7 +413,13 @@ export const ModelPickerTraitsPanel = memo(function ModelPickerTraitsPanel(
           onChange={(value) => handleSelectChange(effortDescriptor, value)}
         />
       ) : null}
-      <div className="flex min-w-0 items-center gap-1.5">
+      <div
+        className={cn(
+          "flex min-w-0 items-center gap-1.5",
+          // Reaches the popup's edges past its padding, so it reads as a divider.
+          showsSlider && "-mx-2.5 border-t border-border/70 px-2.5 pt-2",
+        )}
+      >
         {modelIsUnavailable
           ? descriptors.map((descriptor) => {
               const value = getProviderOptionCurrentLabel(
@@ -682,6 +554,7 @@ export const ComposerEffortSliderPicker = memo(function ComposerEffortSliderPick
   const resolve = useMessages();
   const composerFloatingLayerProps = useComposerMenuProps();
   const [open, setOpen] = useComposerMenuState(hidden || disabled);
+  const { triggerRef, anchor } = useStillAnchor(open);
   const hiddenEffortLevels = useClientSettings((settings) => settings.hiddenEffortLevels);
   const {
     selected,
@@ -729,7 +602,7 @@ export const ComposerEffortSliderPicker = memo(function ComposerEffortSliderPick
 
   const { label: triggerLabel } = buildTraitsTriggerDisplay(
     {
-      descriptors: visibleDescriptors,
+      descriptors: visibleDescriptors.map(withShortEffortLabels),
       primarySelectDescriptorId: primarySelectDescriptor?.id ?? null,
       ultrathinkPromptControlled,
       modelSelection,
@@ -756,6 +629,7 @@ export const ComposerEffortSliderPicker = memo(function ComposerEffortSliderPick
           <PopoverTrigger
             render={
               <ComposerControl
+                ref={triggerRef}
                 disabled={disabled}
                 aria-label={triggerLabel}
                 data-composer-shortcut={isComposerOwned ? "composer.effort" : undefined}
@@ -791,10 +665,11 @@ export const ComposerEffortSliderPicker = memo(function ComposerEffortSliderPick
       <PopoverPopup
         side="top"
         align="start"
+        anchor={anchor}
         className={
           visibleEffortChoices(effortChoices, hiddenEffortLevels, effortValue).length >= 5
-            ? "w-84"
-            : "w-72"
+            ? "w-80"
+            : "w-68"
         }
         {...(isComposerOwned ? composerFloatingLayerProps : {})}
       >

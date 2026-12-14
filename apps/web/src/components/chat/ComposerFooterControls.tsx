@@ -5,16 +5,17 @@ import { type ComponentProps, memo, use } from "react";
 
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
+import { ComposerControl } from "./ComposerControl";
 import { ComposerContextWindowContext } from "./composerContextWindow";
 import { useComposerMenuProps } from "./composerEventScope";
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { ContextWindowMeter, ContextWindowMeterPlaceholder } from "./ContextWindowMeter";
 import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
-import { PermissionsSliderContent } from "./ModelPickerTraitsPanel";
+import { PermissionsSliderContent, RuntimeModeIcon } from "./ModelPickerTraitsPanel";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 import { resolveRuntimeModeOption } from "./runtimeModeConfig";
 import { useComposerMenuState } from "./useComposerMenuState";
+import { useStillAnchor } from "./useStillAnchor";
 import {
   RuntimeModeLimitsTargetContext,
   useProviderRuntimeModeLimits,
@@ -44,7 +45,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
   const runtimeModeOption =
     props.runtimeModeOptions.find((option) => option.mode === props.runtimeMode) ??
     resolveRuntimeModeOption("approval-required", messages);
-  const RuntimeModeIcon = runtimeModeOption.icon;
+  const { triggerRef, anchor } = useStillAnchor(open);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <SharedTooltipTrigger
@@ -52,6 +53,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
           <PopoverTrigger
             render={
               <ComposerControl
+                ref={triggerRef}
                 data-composer-shortcut="composer.mode"
                 size={size}
                 aria-label={gt`Runtime mode`}
@@ -61,10 +63,19 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
         }
         label={runtimeModeOption.description}
       >
-        <ComposerControlIcon icon={RuntimeModeIcon} size={size} />
+        <RuntimeModeIcon
+          option={runtimeModeOption}
+          className={size === "xs" ? "size-3" : "size-4"}
+        />
         <span data-composer-control-label>{runtimeModeOption.label}</span>
       </SharedTooltipTrigger>
-      <PopoverPopup side="top" align="end" className="w-72" {...composerFloatingLayerProps}>
+      <PopoverPopup
+        side="top"
+        align="end"
+        anchor={anchor}
+        className="w-64"
+        {...composerFloatingLayerProps}
+      >
         <RuntimeModeLimitsRefresh />
         <PermissionsSliderContent
           runtimeMode={props.runtimeMode}

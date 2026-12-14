@@ -339,6 +339,68 @@ describe("pools", () => {
     expect(collectLimitAccounts(input)).toHaveLength(1);
   });
 
+  it("merges Antigravity sign-ins without an e-mail by the moment their weekly quota resets", () => {
+    const antigravity = (email: string | undefined, gemini: string, other?: string) =>
+      provider({
+        driver: ProviderDriverKind.make("antigravity"),
+        instanceId: ProviderInstanceId.make("antigravity"),
+        auth: { status: "authenticated", ...(email ? { email } : {}) },
+        usageLimits: {
+          checkedAt,
+          windows: [
+            { ...weekly, id: "gemini-weekly", usedPercent: 10, resetsAt: gemini },
+            // An untouched group has no reset, and says nothing about the account.
+            {
+              id: "3p-weekly",
+              kind: "weekly",
+              label: "Claude and GPT",
+              usedPercent: other ? 5 : 0,
+              ...(other ? { resetsAt: other } : {}),
+            },
+          ],
+        },
+      });
+    const accountsOf = (...providers: ReadonlyArray<ReturnType<typeof provider>>) =>
+      collectLimitAccounts(
+        new Map(
+          providers.map((entry, index) => [
+            EnvironmentId.make(`env-${index}`),
+            {
+              entry: { target: { label: `Machine ${index}` } },
+              serverConfig: { providers: [entry] },
+            },
+          ]),
+        ),
+      );
+    const reset = "2026-09-06T12:00:07Z";
+    expect(
+      accountsOf(
+        antigravity("me@example.com", reset),
+        antigravity(undefined, reset, "2026-09-08T01:00:00Z"),
+        antigravity("ME@example.com", reset),
+      ).map((account) => account.environments.length),
+    ).toEqual([3]);
+    expect(accountsOf(antigravity(undefined, reset), antigravity(undefined, reset))).toHaveLength(
+      1,
+    );
+    // Two named accounts, another reset, or one group that disagrees stay apart.
+    expect(
+      accountsOf(antigravity("me@example.com", reset), antigravity("you@example.com", reset)),
+    ).toHaveLength(2);
+    expect(
+      accountsOf(
+        antigravity("me@example.com", reset),
+        antigravity(undefined, "2026-09-06T12:05:00Z"),
+      ),
+    ).toHaveLength(2);
+    expect(
+      accountsOf(
+        antigravity("me@example.com", reset, "2026-09-09T01:00:00Z"),
+        antigravity(undefined, reset, "2026-09-08T01:00:00Z"),
+      ),
+    ).toHaveLength(2);
+  });
+
   it("takes windows from a fresher hub read but credits and redeem from the native instance", () => {
     const native = provider({
       driver: claude,

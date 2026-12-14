@@ -102,6 +102,25 @@ export function modelEffortChoices(
   return descriptor ? selectableProviderOptionChoices(descriptor) : [];
 }
 
+/** Fork: the effort level `model` would run at with `modelOptions`. */
+export function modelEffortValue(
+  models: ReadonlyArray<ServerProviderModel>,
+  model: string,
+  provider: ProviderDriverKind,
+  modelOptions: ReadonlyArray<ProviderOptionSelection> | null | undefined,
+) {
+  const { caps, selections } = resolveComposerOptionSelections(
+    models,
+    model,
+    provider,
+    modelOptions,
+    undefined,
+  );
+  const descriptor = getProviderOptionDescriptors({ caps, selections }).find(isReasoningSelect);
+  const value = descriptor && getProviderOptionCurrentValue(descriptor);
+  return typeof value === "string" ? value : null;
+}
+
 /** Fork: `model`'s options with its effort set to `effort`, keeping the other traits the composer holds. */
 export function modelOptionsWithEffort(
   models: ReadonlyArray<ServerProviderModel>,

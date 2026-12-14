@@ -3,7 +3,7 @@ import {
   isReasoningSelect,
   selectableProviderOptionChoices,
 } from "@t3tools/client-runtime/model-traits";
-import type { ServerProviderModel } from "@t3tools/contracts";
+import type { ProviderOptionDescriptor, ServerProviderModel } from "@t3tools/contracts";
 
 export interface EffortLevel {
   readonly id: string;
@@ -28,6 +28,23 @@ const LEVEL_ORDER = [
 function levelRank(id: string) {
   const rank = LEVEL_ORDER.indexOf(id.toLowerCase());
   return rank < 0 ? LEVEL_ORDER.length : rank;
+}
+
+/** Providers write "Extra High" and "persistent"; the composer has room for neither, nor a mix of cases. */
+export function effortLevelLabel(level: EffortLevel) {
+  if (level.id.toLowerCase() === "xhigh") return "xHigh";
+  return level.label.charAt(0).toUpperCase() + level.label.slice(1);
+}
+
+/** `descriptor` with its effort levels under their composer names. Other traits pass through. */
+export function withShortEffortLabels(
+  descriptor: ProviderOptionDescriptor,
+): ProviderOptionDescriptor {
+  if (descriptor.type !== "select" || !isReasoningSelect(descriptor)) return descriptor;
+  return {
+    ...descriptor,
+    options: descriptor.options.map((option) => ({ ...option, label: effortLevelLabel(option) })),
+  };
 }
 
 /** Every level `models` offer, once each, weakest first. */

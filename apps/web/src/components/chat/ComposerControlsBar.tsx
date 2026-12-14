@@ -24,7 +24,11 @@ import { cn } from "~/lib/utils";
 import { useApplyThreadModelPick } from "./useApplyThreadModelPick";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { resolveComposerDraftKey, useComposerDraftStore } from "../../composerDraftStore";
-import { modelOptionsWithEffort, renderProviderTraitsMenuContent } from "./composerProviderState";
+import {
+  modelEffortValue,
+  modelOptionsWithEffort,
+  renderProviderTraitsMenuContent,
+} from "./composerProviderState";
 import {
   renderComposerFastToggle,
   renderComposerTraitsPicker,
@@ -131,6 +135,16 @@ export function ComposerControlsBar(props: {
   const applyThreadModelPick = useApplyThreadModelPick();
   const applyRouteThreadModelPick = useStableCallback(() => applyThreadModelPick(routeThreadRef));
   const setProviderModelOptions = useComposerDraftStore((store) => store.setProviderModelOptions);
+  // Fork: the level each row's effort bars show as lit.
+  const getModelEffort = (instanceId: ProviderInstanceId, model: string) => {
+    const entry = providerInstanceEntries.find((candidate) => candidate.instanceId === instanceId);
+    if (!entry) return null;
+    const options =
+      instanceId === selectedInstanceId && model === selectedModel
+        ? composerModelOptions?.[instanceId]
+        : useComposerDraftStore.getState().stickyOptionsByModelByProvider[instanceId]?.[model];
+    return modelEffortValue(entry.models, model, entry.driverKind, options);
+  };
   // Fork: a row's effort bar picks the model and its effort in one click, keeping the new model's
   // own saved Fast/Cyber settings rather than copying the previous model's.
   const pickModelWithEffort = useStableCallback(
@@ -294,6 +308,7 @@ export function ComposerControlsBar(props: {
       onOpenChange={onModelPickerOpenChange}
       footer={modelPickerFooter}
       onInstanceModelEffortChange={pickModelWithEffort}
+      getModelEffort={getModelEffort}
       getModelDisabledReason={getModelDisabledReason}
       onOpenProviderSetup={onOpenProviderSetup}
       {...(onAddProvider ? { onAddProvider } : {})}

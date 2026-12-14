@@ -136,8 +136,7 @@ export function ThreadDetailsCard({
     <div
       className={cn(
         // Fork: the redesign's tray, the same surface as the composer's.
-        "relative isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl p-1 surface-composer-tray",
-        "after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded-[inherit] after:border after:border-(--composer-tray-stroke)",
+        "relative isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-xl p-1 surface-details-tray",
         inPopup && "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
       )}
       style={placement && !inPopup ? { maxHeight: height } : undefined}

@@ -190,7 +190,7 @@ export function ThreadDetailsBlocks(props: {
                 className={cn(
                   "not-has-[[data-thread-details-block]:not(:empty)]:hidden",
                   group !== null
-                    ? "mb-1 rounded-xl surface-composer-card last:mb-0"
+                    ? "mb-1 rounded-lg surface-composer-card last:mb-0"
                     : "border-border/65 [[data-thread-details-unit]:not([data-thread-details-unit-card]):has([data-thread-details-block]:not(:empty))~&]:border-t",
                 )}
               >

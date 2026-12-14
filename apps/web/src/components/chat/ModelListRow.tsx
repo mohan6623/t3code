@@ -6,8 +6,8 @@ import { getDisplayModelName, getProviderRowLabel } from "./providerIconUtils";
 import { ComboboxItem } from "../ui/combobox";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
-import { Kbd } from "../ui/kbd";
 import { cn } from "~/lib/utils";
+import { effortLevelLabel } from "./effortLevels";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -16,10 +16,13 @@ import { signalBarClassName } from "./UsageSummaryStyles";
 // Fork: mounted only for the hovered row; reuses the usage badge's signal bars with tooltip labels.
 function EffortBars(props: {
   choices: ReadonlyArray<{ id: string; label: string }>;
+  value: string | null;
   onPick: (effort: string) => void;
 }) {
   const gt = useGT();
   const [hovered, setHovered] = useState(-1);
+  const lit =
+    hovered >= 0 ? hovered : props.choices.findIndex((choice) => choice.id === props.value);
   return (
     <div
       className="flex h-4 items-end pointer-coarse:hidden"
@@ -29,12 +32,12 @@ function EffortBars(props: {
       {props.choices.slice(0, 6).map((choice, index) => (
         <SharedTooltipTrigger
           key={choice.id}
-          label={choice.label}
+          label={effortLevelLabel(choice)}
           render={
             <button
               type="button"
               tabIndex={-1}
-              aria-label={gt`Use with ${{ effort: choice.label }} effort`}
+              aria-label={gt`Use with ${{ effort: effortLevelLabel(choice) }} effort`}
               className="flex h-4 w-2 cursor-pointer items-end justify-center"
               onPointerEnter={() => setHovered(index)}
               onPointerDown={(event) => event.stopPropagation()}
@@ -47,7 +50,7 @@ function EffortBars(props: {
                 className={cn(
                   signalBarClassName(index),
                   "transition-colors",
-                  index <= hovered ? "bg-foreground" : "bg-foreground/15",
+                  index <= lit ? "bg-foreground" : "bg-foreground/15",
                 )}
               />
             </button>
@@ -75,10 +78,10 @@ export const ModelListRow = memo(function ModelListRow(props: {
   showProvider: boolean;
   showNewBadge?: boolean;
   unavailable?: boolean;
-  jumpLabel?: string | null;
   disabledReason?: string | null;
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
   effortChoices?: ReadonlyArray<{ id: string; label: string }>;
+  effort?: string | null;
   onPickEffort?: (instanceId: ProviderInstanceId, slug: string, effort: string) => void;
 }) {
   const gt = useGT();
@@ -114,13 +117,13 @@ export const ModelListRow = memo(function ModelListRow(props: {
         acpRegistryAgentId={props.acpRegistryAgentId}
         acpRegistryIconUrl={props.acpRegistryIconUrl}
         customLogoUrl={props.customLogoUrl}
-        className="size-4 shrink-0 self-start mt-0.5 text-muted-foreground"
-        iconClassName="size-4"
+        className="size-3.5 shrink-0 text-muted-foreground"
+        iconClassName="size-3.5"
       />
       <div className="min-w-0 flex-1 text-left">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1.5">
           <div
-            className="min-w-0 truncate text-sm font-normal leading-snug"
+            className="min-w-0 truncate text-sm font-normal leading-snug sm:text-xs"
             // Names the row in full on hover only when it is cut off.
             onPointerEnter={(event) => {
               const name = event.currentTarget;
@@ -129,7 +132,12 @@ export const ModelListRow = memo(function ModelListRow(props: {
           >
             {getDisplayModelName(model)}
           </div>
-          {props.isSelected ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
+          {props.showProvider ? (
+            <span className="min-w-0 shrink-2 truncate text-2xs text-muted-foreground">
+              {providerLabel}
+            </span>
+          ) : null}
+          {props.isSelected ? <CheckIcon className="size-3 shrink-0" aria-hidden="true" /> : null}
           {props.showNewBadge ? (
             <span
               className="shrink-0 rounded border border-update/35 bg-update/15 px-0.5 py-px text-3xs font-bold uppercase leading-none tracking-wide text-update-foreground"
@@ -144,19 +152,14 @@ export const ModelListRow = memo(function ModelListRow(props: {
             </Badge>
           ) : null}
         </div>
-        {props.showProvider && (
-          <div className="mt-1 flex items-center gap-1.5">
-            <span className="truncate text-xs font-normal leading-snug text-muted-foreground/70">
-              {providerLabel}
-            </span>
-          </div>
-        )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      {/* The buttons reach into the row's padding, so they do not make it taller. */}
+      <div className="-my-1 flex shrink-0 items-center gap-1">
         {rowHovered && canShowEffortBars ? (
           <EffortBars
             choices={props.effortChoices ?? []}
+            value={props.effort ?? null}
             onPick={(effort) => props.onPickEffort?.(props.instanceId, props.slug, effort)}
           />
         ) : null}
@@ -177,10 +180,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
             >
               <StarIcon
                 className={cn(
-                  "size-3.5 sm:size-3",
-                  props.isFavorite
-                    ? "fill-current text-warning"
-                    : "opacity-0 group-hover:opacity-100 group-data-highlighted:opacity-100 in-focus-visible:opacity-100 pointer-coarse:opacity-100",
+                  "size-3",
+                  "opacity-0 group-hover:opacity-100 group-data-highlighted:opacity-100 in-focus-visible:opacity-100 pointer-coarse:opacity-100",
+                  props.isFavorite && "fill-current text-warning",
                 )}
               />
             </Button>
@@ -188,7 +190,6 @@ export const ModelListRow = memo(function ModelListRow(props: {
           label={props.isFavorite ? gt`Remove from favorites` : gt`Add to favorites`}
           align="center"
         />
-        {props.jumpLabel ? <Kbd>{props.jumpLabel}</Kbd> : null}
       </div>
     </ComboboxItem>
   );

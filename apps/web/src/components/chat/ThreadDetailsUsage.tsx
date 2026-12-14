@@ -17,10 +17,12 @@ import {
 } from "@t3tools/shared/usageLimits";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
-import { Minimize2Icon } from "lucide-react";
+import { GaugeIcon, type LucideIcon, Minimize2Icon, TimerIcon } from "lucide-react";
 import { msg, useGT, useMessages } from "gt-react";
+import * as Schema from "effect/Schema";
 import { useId, useState, type ReactNode } from "react";
 
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useEnvironmentScope } from "../../state/session";
@@ -37,10 +39,13 @@ import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
+  foldLimitRows,
+  limitTone,
   nextPoolReset,
   poolSources,
   resolveThreadDetailsLimits,
   resolveThreadHttpQuotas,
+  type UsageTone,
 } from "./ThreadDetailsUsage.logic";
 
 const PACE_LABEL: Record<LimitPace, string> = {
@@ -57,14 +62,6 @@ export interface ThreadDetailsUsageInput {
   readonly contextWindow: ContextWindowSnapshot | null;
 }
 
-export type UsageTone = "error" | "warning" | null;
-
-function limitTone(left: number): UsageTone {
-  if (left <= 10) return "error";
-  if (left <= 20) return "warning";
-  return null;
-}
-
 /** The selected provider's limit windows. Each row reads as room left and opens the usage page. */
 export function ThreadDetailsUsage({
   environmentId,
@@ -74,6 +71,12 @@ export function ThreadDetailsUsage({
   sources,
 }: Omit<ThreadDetailsUsageInput, "contextWindow"> & { readonly environmentId: EnvironmentId }) {
   const gt = useGT();
+  // The redesign's key, so both versions of the app fold alike.
+  const [folded, setFolded] = useLocalStorage(
+    "thread-details:collapsed:Other limits",
+    true,
+    Schema.Boolean,
+  );
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
   const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);
@@ -89,16 +92,27 @@ export function ThreadDetailsUsage({
 
   // Fork: the redesign's limits: the provider, then a tile per window with the share left.
   if (resolved?.kind === "pool" || (instanceWindows !== null && instanceWindows.length > 0)) {
-    const tiles = [
+    const rows = [
       ...(resolved?.kind === "pool"
-        ? resolved.windows.map((window) => <PoolRow key={window.id} window={window} now={now} />)
-        : (instanceWindows ?? []).map((window) => (
-            <LimitRow key={window.id} window={window} now={now} />
-          ))),
-      ...quotas.map(({ key, accountLabel, window }) => (
-        <LimitRow key={key} window={window} now={now} accountLabel={accountLabel} />
-      )),
+        ? resolved.windows.map((window) => ({
+            window: {
+              id: window.id,
+              kind: window.kind,
+              label: window.label,
+              usedPercent: 100 - window.remainingPercent,
+            },
+            tile: <PoolRow key={window.id} window={window} now={now} />,
+          }))
+        : (instanceWindows ?? []).map((window) => ({
+            window,
+            tile: <LimitRow key={window.id} window={window} now={now} />,
+          }))),
+      ...quotas.map(({ key, accountLabel, window }) => ({
+        window,
+        tile: <LimitRow key={key} window={window} now={now} accountLabel={accountLabel} />,
+      })),
     ];
+    const fold = foldLimitRows(rows, provider?.driver, model);
     const providerLabel =
       provider?.displayName?.trim() || gt({ context: "usage limits row label" })`Limits`;
     return (
@@ -121,7 +135,20 @@ export function ThreadDetailsUsage({
           <span className="min-w-0 truncate">{providerLabel}</span>
           <span className="ms-auto shrink-0">{gt({ context: "remaining usage" })`Left`}</span>
         </div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 ps-1">{tiles}</div>
+        <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 ps-1">
+          {(folded ? fold.shown : rows).map((row) => row.tile)}
+        </div>
+        {fold.hidden.length > 0 ? (
+          <Button
+            size="micro"
+            variant="ghost-muted"
+            aria-expanded={!folded}
+            onClick={() => setFolded(!folded)}
+            className="ms-1"
+          >
+            {folded ? gt`Show ${{ count: fold.hidden.length }} more` : gt`Show fewer`}
+          </Button>
+        ) : null}
       </ThreadDetailsSection>
     );
   }
@@ -168,6 +195,7 @@ function InstanceRows({
     return (
       <UsageRow
         label={gt({ context: "usage limits row label" })`Limits`}
+        icon={TimerIcon}
         fill={null}
         tone={null}
         value={gt`Unavailable`}
@@ -198,7 +226,8 @@ function UsageAccessRow({
   return (
     <>
       <div className="col-span-3 grid h-6 grid-cols-subgrid items-center px-2.5">
-        <span className="text-muted-foreground">
+        <span className="flex items-center gap-2.5 text-foreground/85">
+          <TimerIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           {gt({ context: "usage limits row label" })`Limits`}
         </span>
         <span className="col-span-2 text-end">
@@ -265,6 +294,7 @@ export function ThreadDetailsContext({
         <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
           <UsageRow
             label={gt({ context: "context window row label" })`Context`}
+            icon={GaugeIcon}
             fill={used}
             tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
             muted
@@ -318,7 +348,7 @@ export function ThreadDetailsContext({
               render={
                 <Button
                   size="icon-xs"
-                  variant="ghost-muted"
+                  variant="secondary"
                   className="me-1"
                   aria-label={gt`Compact context`}
                   aria-disabled={compactUnavailableReason ? true : undefined}
@@ -486,7 +516,7 @@ function LimitTile({
         <span className="min-w-0 truncate text-foreground/85">{label}</span>
         <span
           className={cn(
-            "shrink-0 font-medium tabular-nums",
+            "shrink-0 tabular-nums",
             tone === "error"
               ? "text-error-foreground"
               : tone === "warning"
@@ -515,6 +545,7 @@ function LimitTile({
 /** One label, hairline, and value row; the whole row opens the details tooltip. With `opensUsage` it links to the usage page. */
 export function UsageRow({
   label,
+  icon: Icon,
   fill,
   tone,
   tick = null,
@@ -526,6 +557,7 @@ export function UsageRow({
   opensUsage = false,
 }: {
   readonly label: string;
+  readonly icon?: LucideIcon;
   /** Bar fill from 0 to 100. Null hides the bar. */
   readonly fill: number | null;
   readonly tone: UsageTone;
@@ -568,8 +600,9 @@ export function UsageRow({
           )
         }
       >
-        <span className="max-w-28 truncate text-muted-foreground group-hover:text-foreground">
-          {label}
+        <span className="flex max-w-28 min-w-0 items-center gap-2.5 text-foreground/85 group-hover:text-foreground">
+          {Icon ? <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden /> : null}
+          <span className="min-w-0 truncate">{label}</span>
         </span>
         {fill !== null ? (
           <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20 forced-colors:outline">
@@ -601,15 +634,13 @@ export function UsageRow({
         <span
           className={cn(
             // Text-only rows span the bar column so they never widen the shared value column.
-            "text-end font-medium whitespace-nowrap tabular-nums",
+            "text-end whitespace-nowrap tabular-nums",
             fill === null && "col-span-2",
             tone === "error"
               ? "text-error-foreground"
               : tone === "warning"
                 ? "text-warning-foreground"
-                : fill === null
-                  ? "text-muted-foreground"
-                  : "text-foreground/80",
+                : "text-muted-foreground",
           )}
         >
           {value}

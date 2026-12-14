@@ -1,3 +1,5 @@
+import "~/index.css";
+
 import {
   ProviderDriverKind,
   ProviderInstanceId,
@@ -97,12 +99,13 @@ it("folds the search into the provider row until it is opened or typed into", as
   await page.getByRole("button", { name: "Choose model" }).click();
   const search = page.getByPlaceholder("Search models...");
   const providers = page.getByRole("toolbar", { name: "Providers" });
-  const openSearch = page.getByRole("button", { name: "Search models", exact: true });
   await expect.element(search).toHaveFocus();
   await expect.element(providers).toBeVisible();
 
-  await openSearch.click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Search models" }).click();
   await expect.element(providers).not.toBeInTheDocument();
+  await expect.element(search).toHaveFocus();
   await page.getByRole("button", { name: "Close search" }).click();
   await expect.element(providers).toBeVisible();
   await expect.element(search).toHaveFocus();
@@ -114,4 +117,50 @@ it("folds the search into the provider row until it is opened or typed into", as
   await expect.element(providers).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(search).not.toBeInTheDocument();
+});
+
+it("moves a model that is held and dragged, without picking it", async () => {
+  await using screen = await render(<Picker />);
+  await page.getByRole("button", { name: "Choose model" }).click();
+  const names = () =>
+    [...document.querySelectorAll('[role="option"]')]
+      .toSorted((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+      .map((row) => row.textContent);
+  await expect.element(page.getByRole("option", { name: /Original model/ })).toBeVisible();
+  await expect.poll(names).toEqual(["Original model", "Target model"]);
+
+  const row = page.getByRole("option", { name: /Target model/ }).element();
+  const from = row.getBoundingClientRect();
+  const pointer = (type: string, target: EventTarget, y: number) =>
+    target.dispatchEvent(
+      new PointerEvent(type, {
+        pointerId: 1,
+        isPrimary: true,
+        pointerType: "mouse",
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        clientX: from.left + 40,
+        clientY: y,
+      }),
+    );
+  pointer("pointerdown", row, from.top + 10);
+  const held = () => document.querySelector("[data-dragging]");
+  await expect.poll(() => held()?.textContent).toBe("Target model");
+  pointer("pointermove", document, from.top - 25);
+  await expect
+    .poll(() => held()!.getBoundingClientRect().top - from.top)
+    .toBeLessThan(-from.height / 2);
+  await act(() => {
+    pointer("pointerup", document, from.top - 25);
+    held()!
+      .querySelector('[role="option"]')!
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  });
+
+  await expect.poll(names).toEqual(["Target model", "Original model"]);
+  await expect
+    .element(screen.getByRole("status", { name: "Selected model" }))
+    .toHaveTextContent("original");
+  await expect.element(page.getByRole("toolbar", { name: "Providers" })).toBeVisible();
 });

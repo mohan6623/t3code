@@ -7,7 +7,7 @@ import {
 } from "../../hooks/useSettings";
 import { useEnvironmentProviders } from "../../state/environments";
 import { MenuCheckboxItem, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator } from "../ui/menu";
-import { collectEffortLevels } from "./effortLevels";
+import { collectEffortLevels, effortLevelLabel } from "./effortLevels";
 
 /** Every effort level the connected providers offer, weakest first. */
 export function useEffortLevels() {
@@ -47,7 +47,7 @@ export function EffortLevelsMenuItems() {
                 });
               }}
             >
-              <span className="inline-block first-letter:uppercase">{level.label}</span>
+              {effortLevelLabel(level)}
             </MenuCheckboxItem>
           );
         })}

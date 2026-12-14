@@ -246,8 +246,45 @@ const nativeReport = (provider: ServerProvider): AccountReport => ({
   usageLimits: provider.usageLimits,
 });
 
+/** How far apart two reads of one reset may be. Reads of one account agree to the second. */
+const SAME_RESET_MS = 5_000;
+
+/**
+ * Fork: whether two Antigravity reports read one account's quota. Its CLI keeps some sign-ins in
+ * the system keyring, where no e-mail is readable. A weekly window starts at that account's first
+ * use, so accounts that share a reset to the second, in every group both have started, are one.
+ */
+function sharesAntigravityQuota(left: AccountReport, right: AccountReport): boolean {
+  const resets = (report: AccountReport) =>
+    new Map(
+      (report.usageLimits?.windows ?? []).flatMap((window) =>
+        window.kind === "weekly" && window.resetsAt
+          ? [[window.id, Date.parse(window.resetsAt)] as const]
+          : [],
+      ),
+    );
+  const rightResets = resets(right);
+  const shared = [...resets(left)].flatMap(([id, at]) => {
+    const other = rightResets.get(id);
+    return other === undefined ? [] : [Math.abs(at - other) <= SAME_RESET_MS];
+  });
+  return shared.length > 0 && shared.every(Boolean);
+}
+
 // Include every enabled login, even unreadable workspaces.
-function accountKeyResolver(reports: Iterable<AccountReport>) {
+function accountKeyResolver(allReports: Iterable<AccountReport>) {
+  const reports = [...allReports];
+  const antigravityReports = reports.filter((report) => report.driver === "antigravity");
+  const unnamedKey = (report: AccountReport): string | null => {
+    if (report.driver !== "antigravity") return null;
+    const matches = antigravityReports.filter((other) => sharesAntigravityQuota(report, other));
+    const named = matches.find((other) => accountKey(other.driver, other.email, other.usageLimits));
+    if (named) return accountKey(named.driver, named.email, named.usageLimits);
+    const reset = matches[0]?.usageLimits?.windows.find(
+      (window) => window.kind === "weekly" && window.resetsAt,
+    );
+    return matches.length > 1 && reset ? `antigravity:quota:${reset.id}:${reset.resetsAt}` : null;
+  };
   const workspaces = new Map<string, Set<string>>();
   for (const report of reports) {
     const key = accountKey(report.driver, report.email, report.usageLimits);
@@ -256,7 +293,7 @@ function accountKeyResolver(reports: Iterable<AccountReport>) {
     }
   }
   return (report: AccountReport): string | null => {
-    const key = accountKey(report.driver, report.email, report.usageLimits);
+    const key = accountKey(report.driver, report.email, report.usageLimits) ?? unnamedKey(report);
     if (!key) return null;
     if (report.workspaceId) return `${key}:${report.workspaceId}`;
     const known = workspaces.get(key);

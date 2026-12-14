@@ -1588,6 +1588,43 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --composer-tray-stroke: var(--app-theme-toolbar-border);
   --composer-card-fill: var(--app-theme-surface-raised);
 }
+/* Fork: the thread details card is one step flatter than the composer, as in the redesign. Its
+   rim sits outside the fill, so it blends with the page instead of lightening the card. */
+:root:not([data-theme-id]:not([data-theme-id=""])) [data-thread-details-card] {
+  --foreground: #18181b;
+  --composer-tray-fill: linear-gradient(180deg, #fefefe, #fafafa);
+  --composer-tray-stroke: #00000008;
+  --composer-tray-shadow: 0 1px 2px #00000010, 0 2px 8px #0000000e;
+  --composer-card-fill: linear-gradient(180deg, #ffffff, #fafafa);
+  --composer-card-shadow: 0 1px 2px #00000010, 0 2px 5px #0000000b;
+}
+:root {
+  @variant dark {
+    &:not([data-theme-id]:not([data-theme-id=""])) [data-thread-details-card] {
+      --foreground: #f5f5f5;
+      --muted-foreground: #a3a3a3;
+      --composer-tray-fill: linear-gradient(180deg, #1c1c1c, #191919);
+      --composer-tray-stroke: #ffffff0d;
+      --composer-tray-shadow: 0 1px 2px #0000004d, 0 2px 8px #00000027;
+      --composer-card-fill: linear-gradient(180deg, #202020, #1c1c1c);
+      --composer-card-shadow: 0 1px 2px #0000004d, 0 2px 5px #0000001f;
+    }
+  }
+}
+@utility surface-details-tray {
+  border: 1px solid var(--composer-tray-stroke);
+  background: var(--composer-tray-fill) padding-box;
+  box-shadow: var(--composer-tray-shadow);
+}
+/* Fork: the dock under the composer, drawn smaller than the composer it hangs from. Its sizes
+   follow these variables; CSS zoom would break the width measuring that folds its labels. */
+@utility composer-dock-scale {
+  --spacing: 0.2125rem;
+  --text-xs: 0.6875rem;
+  --text-sm: 0.6875rem;
+  --text-2xs: 0.59375rem;
+  --text-3xs: 0.5625rem;
+}
 @utility surface-composer-tray {
   background: var(--composer-tray-fill);
   box-shadow: var(--composer-tray-shadow);
@@ -1595,6 +1632,70 @@ html[data-theme-id]:not([data-theme-id=""]) {
 @utility surface-composer-card {
   background: var(--composer-card-fill);
   box-shadow: var(--composer-card-shadow);
+}
+
+/* Fork: the model picker's slider (StepSlider.tsx). The ratio and hue are registered numbers, so
+   a snap animates both and the fill, thumb and colour stay in step; a drag sets them directly. */
+@property --step-slider-ratio {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@property --step-slider-hue {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 250;
+}
+.step-slider {
+  --step-slider-inset: calc(var(--spacing) * 3);
+  --step-slider-x: calc(
+    var(--step-slider-inset) + (100% - var(--step-slider-inset) * 2) * var(--step-slider-ratio)
+  );
+  --step-slider-tint: oklch(0.8 0.075 var(--step-slider-hue));
+  --step-slider-tint-start: oklch(0.93 0.02 var(--step-slider-hue));
+  --step-slider-outline: oklch(0.45 0.04 var(--step-slider-hue) / 22%);
+  transition:
+    --step-slider-ratio 220ms var(--ease-drawer),
+    --step-slider-hue 220ms var(--ease-drawer);
+  @variant dark {
+    --step-slider-tint: oklch(0.38 0.065 var(--step-slider-hue));
+    --step-slider-tint-start: oklch(0.26 0.015 var(--step-slider-hue));
+    --step-slider-outline: oklch(0.85 0.04 var(--step-slider-hue) / 16%);
+  }
+  &[data-dragging] {
+    transition: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+:root {
+  --runtime-mode-lightness: 0.55;
+
+  @variant dark {
+    --runtime-mode-lightness: 0.74;
+  }
+}
+.step-slider-track {
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 4%, transparent);
+}
+.step-slider-fill {
+  width: calc(var(--step-slider-x) + var(--step-slider-inset));
+  background: linear-gradient(to right, var(--step-slider-tint-start), var(--step-slider-tint));
+  box-shadow: inset 0 0 0 1px var(--step-slider-outline);
+}
+.step-slider-stop {
+  left: calc(
+    var(--step-slider-inset) + (100% - var(--step-slider-inset) * 2) * var(--step-slider-stop)
+  );
+}
+.step-slider-thumb {
+  left: var(--step-slider-x);
+  border-radius: calc(var(--spacing) * 1.9);
+  background: white;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+  color: oklch(0.52 0.15 var(--step-slider-hue));
 }
 
 /* Theme-token dependency probes are restored synchronously, before paint. Keep

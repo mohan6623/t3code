@@ -459,12 +459,6 @@ export function shouldShowThreadJumpHintsForModifiers(
   return false;
 }
 
-export function modelPickerJumpCommandForIndex(
-  index: number,
-): ModelPickerJumpKeybindingCommand | null {
-  return MODEL_PICKER_JUMP_KEYBINDING_COMMANDS[index] ?? null;
-}
-
 export function modelPickerJumpIndexFromCommand(command: string): number | null {
   const index = MODEL_PICKER_JUMP_KEYBINDING_COMMANDS.indexOf(
     command as ModelPickerJumpKeybindingCommand,
@@ -617,6 +611,20 @@ export function isTerminalFindShortcut(
   return isMacPlatform(platform)
     ? event.metaKey && !event.ctrlKey && !event.shiftKey
     : event.ctrlKey && event.shiftKey && !event.metaKey;
+}
+
+/** Mod+G steps an open find bar to the next match and Mod+Shift+G to the previous one. */
+export function findStepFromShortcut(
+  event: ShortcutEventLike,
+  platform = navigator.platform,
+): 1 | -1 | null {
+  if (event.type !== undefined && event.type !== "keydown") return null;
+  if (event.altKey || !resolveEventKeys(event).has("g")) return null;
+  const mod = isMacPlatform(platform)
+    ? event.metaKey && !event.ctrlKey
+    : event.ctrlKey && !event.metaKey;
+  if (!mod) return null;
+  return event.shiftKey ? -1 : 1;
 }
 
 export function terminalDeleteShortcutData(

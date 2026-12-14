@@ -3,7 +3,6 @@ import {
   type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderUsageLimits,
-  type ServerProviderUsageWindow,
   type UsageLimitSourceSnapshots,
 } from "@t3tools/contracts";
 import {
@@ -15,12 +14,12 @@ import {
   instanceHubs,
   sortUsageWindows,
   type LimitPoolWindow,
-  remainingPercent,
 } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 
 export type ThreadDetailsLimits =
   | { readonly kind: "instance"; readonly limits: ServerProviderUsageLimits }
+  | { readonly kind: "stale" }
   | { readonly kind: "pool"; readonly windows: readonly LimitPoolWindow[] };
 
 // collectLimitAccounts keys its input by environment; the card reads one, so any id serves.
@@ -117,10 +116,15 @@ function hubPool(
     ],
   ]);
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
-  return pools.length > 0 ? { kind: "pool", windows: pools.flatMap(displayLimitWindows) } : null;
+  const windows = pools
+    .flatMap(displayLimitWindows)
+    .flatMap((window) =>
+      window.currentMembers.length ? [{ ...window, members: window.currentMembers }] : [],
+    );
+  return windows.length > 0 ? { kind: "pool", windows } : { kind: "stale" };
 }
 
-export function poolSources(window: LimitPoolWindow) {
+export function poolSources(window: Pick<LimitPoolWindow, "members">) {
   const hubs = window.members.flatMap(({ account }) =>
     account.environments.length === 0 && account.sourceLabel ? [account.sourceLabel] : [],
   );
@@ -129,57 +133,3 @@ export function poolSources(window: LimitPoolWindow) {
 }
 
 export type UsageTone = "error" | "warning" | null;
-
-export function limitTone(left: number): UsageTone {
-  if (left <= 10) return "error";
-  if (left <= 20) return "warning";
-  return null;
-}
-
-type FoldedWindow = Pick<ServerProviderUsageWindow, "id" | "kind" | "label" | "usedPercent">;
-
-/** Whether a window meters the model, or null when its data cannot say. */
-function windowMetersModel(
-  driver: ServerProvider["driver"] | undefined,
-  window: FoldedWindow,
-  model: string | null,
-): boolean | null {
-  if (model === null) return null;
-  if (driver === "claudeAgent" && window.id.startsWith("seven_day_")) {
-    const scope = window.id.slice("seven_day_".length);
-    return `_${model.toLowerCase().replace(/[^a-z0-9]+/g, "_")}_`.includes(`_${scope}_`);
-  }
-  return true;
-}
-
-/**
- * Fork: the redesign's fold. Before "Show N more" come the limits metering the thread's model
- * when the windows say, else the two nearest their limit, one per period. A limit that is
- * running low always shows.
- */
-export function foldLimitRows<Row extends { readonly window: FoldedWindow }>(
-  rows: readonly Row[],
-  driver: ServerProvider["driver"] | undefined,
-  model: string | null,
-) {
-  const meters = rows.map((row) => windowMetersModel(driver, row.window, model));
-  const known = !meters.includes(null) && meters.includes(true);
-  const nearest = rows.toSorted(
-    (left, right) => remainingPercent(left.window) - remainingPercent(right.window),
-  );
-  const perPeriod = nearest.filter(
-    (row, index) => nearest.findIndex((other) => other.window.kind === row.window.kind) === index,
-  );
-  const kept = new Set(
-    known
-      ? rows.filter((_, index) => meters[index])
-      : [...perPeriod, ...nearest.filter((row) => !perPeriod.includes(row))].slice(0, 2),
-  );
-  for (const row of rows) {
-    if (limitTone(remainingPercent(row.window)) !== null) kept.add(row);
-  }
-  return {
-    shown: rows.filter((row) => kept.has(row)),
-    hidden: rows.filter((row) => !kept.has(row)),
-  };
-}

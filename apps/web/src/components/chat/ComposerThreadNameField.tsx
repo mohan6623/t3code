@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { PencilLineIcon } from "lucide-react";
 import { memo, useRef } from "react";
 
@@ -13,11 +14,17 @@ export const ComposerThreadNameField = memo(function ComposerThreadNameField(pro
   onNameChange: (name: string) => void;
   onSubmit: () => void;
 }) {
+  const gt = useGT();
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
     <ComposerBanner.Attachment>
-      <ComposerBanner.Root density="comfortable" data-composer-thread-name="true">
+      <ComposerBanner.Root
+        density="comfortable"
+        // Fork: the pencil starts where the prompt's text and the dock's first icon start.
+        className="ps-2.5"
+        data-composer-thread-name="true"
+      >
         <ComposerBanner.Row>
           <ComposerBanner.Icon>
             <PencilLineIcon />
@@ -25,8 +32,8 @@ export const ComposerThreadNameField = memo(function ComposerThreadNameField(pro
           <ComposerBanner.Content>
             <input
               ref={inputRef}
-              aria-label="Thread name"
-              placeholder="Thread name (optional)"
+              aria-label={gt`Thread name`}
+              placeholder={gt`Thread name (optional)`}
               value={props.name}
               onChange={(event) => props.onNameChange(event.target.value)}
               onKeyDown={(event) => {
@@ -41,7 +48,7 @@ export const ComposerThreadNameField = memo(function ComposerThreadNameField(pro
           {props.name ? (
             <ComposerBanner.Actions>
               <ComposerBanner.Dismiss
-                aria-label="Clear thread name"
+                aria-label={gt`Clear thread name`}
                 onClick={() => {
                   props.onNameChange("");
                   inputRef.current?.focus();

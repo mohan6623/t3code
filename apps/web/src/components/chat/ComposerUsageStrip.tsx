@@ -33,6 +33,7 @@ import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import {
   BADGE_STYLES,
   Bar,
+  COMPACT_FIGURE,
   USAGE_SUMMARY_STYLES,
   UsageSummary,
   UsageSummaryStyle,
@@ -463,10 +464,7 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
           <button
             type="button"
             aria-label={gt`${{ provider: providerName(provider) }} usage limits`}
-            className={cn(
-              "flex min-w-0 shrink items-center gap-1.5 overflow-hidden rounded-md px-1.5 text-xs text-muted-foreground/80 tabular-nums hover:bg-muted/50 hover:text-foreground",
-              splitRows ? "min-h-6" : "py-0.5",
-            )}
+            className="flex h-6 min-w-0 shrink items-center gap-1.5 overflow-hidden rounded-md px-1.75 text-xs text-muted-foreground/80 tabular-nums hover:bg-muted/50 hover:text-foreground"
           />
         }
       >
@@ -477,10 +475,10 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
           displayName={providerName(provider)}
           accentColor={provider.accentColor}
           showBadge
-          className="size-3.5"
+          className="me-1 size-3.5"
           iconClassName="size-3.5"
           indicatorBackground="color-mix(in srgb, var(--chat-composer-glass-surface) var(--glass-opacity), transparent)"
-          badgeClassName="-right-1 -bottom-1 h-3 min-w-3 px-0.5 text-5xs shadow-none"
+          badgeClassName="-right-1.5 -bottom-1 h-2 min-w-2 px-px text-5xs shadow-none"
         />
         {!limits ? (
           <span
@@ -490,11 +488,11 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
             )}
           >
             {problem ? <TriangleAlertIcon aria-hidden className="size-3" /> : null}
-            {problem ?? gt`No limits`}
+            <span className={COMPACT_FIGURE}>{problem ?? gt`No limits`}</span>
           </span>
-        ) : splitRows && BADGE_STYLES.has(summaryStyle) ? (
+        ) : splitRows ? (
           <UsageSummary
-            style={summaryStyle}
+            style={BADGE_STYLES.has(summaryStyle) ? summaryStyle : "bars"}
             windows={rows}
             color={color}
             inUse={false}
@@ -503,14 +501,8 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
           />
         ) : (
           <>
-            {/* One bar per limit. On one line the thin pair sits on the digits, which ride low
-                in the line box; in rows each bar lines up with its own figures. */}
-            <span
-              className={cn(
-                "flex w-10 shrink-0 flex-col",
-                splitRows ? "gap-1.5" : "translate-y-px gap-0.5",
-              )}
-            >
+            {/* One bar per limit, centred as a pair on the figures beside them. */}
+            <span className="flex w-10 shrink-0 flex-col gap-0.5">
               {rows.map((window) => (
                 <Bar key={window.id} percent={window.usedPercent} color={color} />
               ))}
@@ -518,29 +510,9 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
             {/* The figures fold away when the dock runs short of room (see DOCK_FOLD_ORDER). */}
             <span
               data-strip-fold="figures"
-              className={cn(
-                "flex max-w-60 min-w-0 shrink-0 overflow-hidden transition-opacity duration-180 ease-drawer group-data-[fold-figures]/composer-context:max-w-0 group-data-[fold-figures]/composer-context:opacity-0 motion-reduce:transition-none",
-                splitRows && "text-2xs leading-3",
-              )}
+              className="flex h-6 max-w-60 min-w-0 shrink-0 items-center overflow-hidden transition-opacity duration-180 ease-drawer group-data-[fold-figures]/composer-context:max-w-0 group-data-[fold-figures]/composer-context:opacity-0 motion-reduce:transition-none"
             >
-              {splitRows ? (
-                <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-                  <span className="flex shrink-0 flex-col text-end">
-                    {rows.map((window) => (
-                      <span key={window.id}>{clampPercent(window.usedPercent)}%</span>
-                    ))}
-                  </span>
-                  {rowResets.some((reset) => reset !== null) ? (
-                    <span className="flex shrink-0 flex-col">
-                      {rows.map((window, index) => (
-                        <span key={window.id}>{rowResets[index] ?? "\u00a0"}</span>
-                      ))}
-                    </span>
-                  ) : null}
-                </span>
-              ) : (
-                <span className="shrink-0 whitespace-nowrap">{summary}</span>
-              )}
+              <span className={cn("shrink-0 whitespace-nowrap", COMPACT_FIGURE)}>{summary}</span>
             </span>
           </>
         )}
@@ -548,7 +520,7 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
           // Fork: the timer is the first part of the badge to hide (see DOCK_FOLD_ORDER).
           <span
             data-strip-fold="timer"
-            className="flex max-w-12 shrink-0 overflow-hidden transition-opacity duration-180 ease-drawer group-data-[fold-timer]/composer-context:max-w-0 group-data-[fold-timer]/composer-context:opacity-0 motion-reduce:transition-none"
+            className="flex h-6 max-w-12 shrink-0 items-center overflow-hidden transition-opacity duration-180 ease-drawer group-data-[fold-timer]/composer-context:max-w-0 group-data-[fold-timer]/composer-context:opacity-0 motion-reduce:transition-none"
           >
             <span
               className={cn(
@@ -557,7 +529,7 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
               )}
             >
               <TimerIcon className="size-3" aria-hidden />
-              {formatCacheMinutes(cacheMinutes)}
+              <span className={COMPACT_FIGURE}>{formatCacheMinutes(cacheMinutes)}</span>
             </span>
           </span>
         ) : null}

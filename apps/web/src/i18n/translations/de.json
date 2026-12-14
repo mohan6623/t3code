@@ -24038,5 +24038,8 @@
   ],
   "1d39176684bf17b3": "Die Skill-Anweisungen konnten nicht eingefügt werden. Wähle eine vollständige, lesbare lokale Skill-Datei.",
   "215ec8bfe5df602c": "Die Skill-Anweisungen werden noch in diese Nachricht eingefügt.",
-  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen."
+  "3f03e263cdc77407": "Sende erneut, sobald sie im Entwurf erscheinen.",
+  "9eaa2e0f79d7d599": "Thread-Name",
+  "2bd5d80bb7c668c9": "Thread-Name (optional)",
+  "aaefb1839efbbd8d": "Thread-Namen löschen"
 }

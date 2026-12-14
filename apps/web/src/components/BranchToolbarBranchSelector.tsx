@@ -1031,6 +1031,8 @@ export function BranchToolbarBranchSelector({
                 "size-3 shrink-0",
                 displayMode === "panel" && THREAD_DETAILS_PANEL_ICON_CLASS,
               )}
+              // Fork: keeps the gap the dock's other icons have; a bare icon pulls its label in.
+              data-composer-control-icon={displayMode === "panel" ? undefined : true}
             />
             <ComposerContextLabel displayMode={displayMode}>
               <MiddleTruncate

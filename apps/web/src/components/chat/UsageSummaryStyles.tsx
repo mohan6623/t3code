@@ -104,6 +104,15 @@ interface SummaryProps {
 }
 
 const TEXT = "text-2xs leading-none text-muted-foreground tabular-nums";
+/** Two 11px lines fill the dock from edge to edge, so the badge's figures are a step smaller. */
+const COMPACT_TEXT = "text-3xs leading-none text-muted-foreground tabular-nums";
+/**
+ * One limit's line in the badge. The shapes and both figure columns use it, so a limit's shapes,
+ * percent and reset time share one centre line.
+ */
+const COMPACT_ROW = "flex h-2.5 items-center";
+/** Trims a figure to its digits, so centring it centres what is seen, not the font's line box. */
+export const COMPACT_FIGURE = "[text-box:trim-both_cap_alphabetic]";
 
 /** Percent and reset time in fixed columns, so every card's figures line up. */
 function Figures({ windows, now, compact }: Pick<SummaryProps, "windows" | "now" | "compact">) {
@@ -117,13 +126,17 @@ function Figures({ windows, now, compact }: Pick<SummaryProps, "windows" | "now"
         <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
           <span className="flex shrink-0 flex-col gap-0.5 text-end text-foreground/80">
             {windows.map((window) => (
-              <span key={window.id}>{clampPercent(window.usedPercent)}%</span>
+              <span key={window.id} className={cn(COMPACT_ROW, "justify-end")}>
+                <span className={COMPACT_FIGURE}>{clampPercent(window.usedPercent)}%</span>
+              </span>
             ))}
           </span>
           {hasReset ? (
             <span className="flex shrink-0 flex-col gap-0.5">
               {windows.map((window, index) => (
-                <span key={window.id}>{resets[index] ?? "\u00a0"}</span>
+                <span key={window.id} className={COMPACT_ROW}>
+                  <span className={COMPACT_FIGURE}>{resets[index]}</span>
+                </span>
               ))}
             </span>
           ) : null}
@@ -164,8 +177,26 @@ function FoldingLabel({ children }: { children: ReactNode }) {
 }
 
 /** One line per limit; each bar leans toward the other so the pair reads as one gauge. */
-function BarsSummary({ windows, color, inUse, now }: SummaryProps) {
+function BarsSummary({ windows, color, inUse, now, compact }: SummaryProps) {
   const m = useMessages();
+  if (compact) {
+    return (
+      <span className={cn("flex shrink-0 items-center gap-1.5", COMPACT_TEXT)}>
+        <span className="flex shrink-0 flex-col gap-0.5">
+          {windows.map((window) => (
+            <span key={window.id} className={COMPACT_ROW}>
+              <Bar
+                percent={window.usedPercent}
+                color={color}
+                className={cn("w-10 shrink-0", !inUse && "bg-foreground/15")}
+              />
+            </span>
+          ))}
+        </span>
+        <Figures windows={windows} now={now} compact />
+      </span>
+    );
+  }
   return (
     <span className={cn("flex shrink-0 flex-col", TEXT)}>
       {windows.map((window, index) => (
@@ -245,12 +276,12 @@ function TableSummary({ windows, color, inUse, now }: SummaryProps) {
 /** Ten tall dots per limit, each one 10%. */
 function DotsSummary({ windows, color, inUse, now, compact }: SummaryProps) {
   return (
-    <span className={cn("flex shrink-0 items-center gap-1.5", TEXT)}>
+    <span className={cn("flex shrink-0 items-center gap-1.5", compact ? COMPACT_TEXT : TEXT)}>
       <span className="flex shrink-0 flex-col gap-0.5">
         {windows.map((window) => {
           const lit = Math.round(clampPercent(window.usedPercent) / 10);
           return (
-            <span key={window.id} className="flex gap-px">
+            <span key={window.id} className={cn("flex gap-px", compact && COMPACT_ROW)}>
               {Array.from({ length: 10 }, (_, dot) => (
                 <span
                   key={dot}
@@ -436,7 +467,7 @@ function HorizonSummary({ windows, color, inUse, now }: SummaryProps) {
 /** A mixing-desk fader per limit: the knob sits at the used amount. */
 function FaderSummary({ windows, color, inUse, now, compact }: SummaryProps) {
   return (
-    <span className={cn("flex shrink-0 items-center gap-1.5", TEXT)}>
+    <span className={cn("flex shrink-0 items-center gap-1.5", compact ? COMPACT_TEXT : TEXT)}>
       <span className="flex shrink-0 flex-col gap-0.5">
         {windows.map((window) => {
           const used = clampPercent(window.usedPercent);
@@ -476,7 +507,7 @@ const CHEVRON = "polygon(0 0, 62% 0, 100% 50%, 62% 100%, 0 100%, 26% 50%)";
 /** Five arrows per limit, each one 20%, lit as the limit is used. */
 function ChevronsSummary({ windows, color, inUse, now, compact }: SummaryProps) {
   return (
-    <span className={cn("flex shrink-0 items-center gap-1.5", TEXT)}>
+    <span className={cn("flex shrink-0 items-center gap-1.5", compact ? COMPACT_TEXT : TEXT)}>
       <span className="flex shrink-0 flex-col gap-0.5">
         {windows.map((window) => {
           const lit = Math.round(clampPercent(window.usedPercent) / 20);
@@ -508,7 +539,7 @@ function ChevronsSummary({ windows, color, inUse, now, compact }: SummaryProps) 
 /** A small pie per limit, filled clockwise as the limit is used. */
 function PieSummary({ windows, color, inUse, now, compact }: SummaryProps) {
   return (
-    <span className={cn("flex shrink-0 items-center gap-1.5", TEXT)}>
+    <span className={cn("flex shrink-0 items-center gap-1.5", compact ? COMPACT_TEXT : TEXT)}>
       <span className="flex shrink-0 flex-col gap-0.5">
         {windows.map((window) => {
           const used = clampPercent(window.usedPercent);
@@ -565,33 +596,35 @@ function ShapesSummary({
   rowClassName?: string;
 }) {
   return (
-    <span className={cn("flex shrink-0 items-center gap-1.5", TEXT)}>
+    <span className={cn("flex shrink-0 items-center gap-1.5", compact ? COMPACT_TEXT : TEXT)}>
       <span className="flex shrink-0 flex-col gap-0.5">
         {windows.map((window) => (
-          <span key={window.id} className={cn("flex items-end", rowClassName)}>
-            {Array.from({ length: count }, (_, index) => {
-              const fill = segmentFill(window, index, count);
-              return (
-                <span
-                  key={index}
-                  className={cn(
-                    "shrink-0",
-                    typeof segmentClassName === "function"
-                      ? segmentClassName(index)
-                      : segmentClassName,
-                    inUse ? "bg-muted" : "bg-foreground/15",
-                  )}
-                  style={{
-                    ...(shape ? { clipPath: shape } : null),
-                    ...(fill > 0
-                      ? {
-                          backgroundImage: `linear-gradient(to ${direction}, ${color} ${fill}%, transparent ${fill}%)`,
-                        }
-                      : null),
-                  }}
-                />
-              );
-            })}
+          <span key={window.id} className={cn(compact && COMPACT_ROW)}>
+            <span className={cn("flex items-end", rowClassName)}>
+              {Array.from({ length: count }, (_, index) => {
+                const fill = segmentFill(window, index, count);
+                return (
+                  <span
+                    key={index}
+                    className={cn(
+                      "shrink-0",
+                      typeof segmentClassName === "function"
+                        ? segmentClassName(index)
+                        : segmentClassName,
+                      inUse ? "bg-muted" : "bg-foreground/15",
+                    )}
+                    style={{
+                      ...(shape ? { clipPath: shape } : null),
+                      ...(fill > 0
+                        ? {
+                            backgroundImage: `linear-gradient(to ${direction}, ${color} ${fill}%, transparent ${fill}%)`,
+                          }
+                        : null),
+                    }}
+                  />
+                );
+              })}
+            </span>
           </span>
         ))}
       </span>
@@ -601,7 +634,8 @@ function ShapesSummary({
 }
 
 const SIGNAL_HEIGHTS = ["h-1", "h-1.5", "h-2", "h-2.5", "h-3", "h-3.5"];
-const COMPACT_SIGNAL_HEIGHTS = ["h-0.5", "h-1", "h-1.5", "h-2", "h-2.5", "h-3"];
+/** The badge's fifth and tallest bar is as tall as the digits beside it. */
+const COMPACT_SIGNAL_HEIGHTS = ["h-0.75", "h-1", "h-1.25", "h-1.75", "h-2.25", "h-2.5"];
 
 /** Fork: one phone-signal bar; the model picker's effort bars share the badge's look. */
 export function signalBarClassName(index: number, compact = false) {

@@ -24079,5 +24079,8 @@
   ],
   "1d39176684bf17b3": "Impossible d'insérer les instructions de la compétence. Choisissez un fichier de compétence local complet et lisible.",
   "215ec8bfe5df602c": "Insertion des instructions de la compétence dans ce message en cours.",
-  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon."
+  "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
+  "9eaa2e0f79d7d599": "Nom du fil",
+  "2bd5d80bb7c668c9": "Nom du fil (facultatif)",
+  "aaefb1839efbbd8d": "Effacer le nom du fil"
 }

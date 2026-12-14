@@ -11,6 +11,7 @@ import { page } from "vite-plus/test/browser";
 import "~/index.css";
 
 import { render } from "../../../test/render";
+import { ComposerSurface } from "./ComposerSurface";
 import { ComposerUsageStrip } from "./ComposerUsageStrip";
 
 const NOW = Date.parse("2026-12-05T07:00:00.000Z");
@@ -185,3 +186,50 @@ it("does not leave an empty reset-time column in the compact composer badge when
   // Only the button's px-1.5 (6px) padding should sit after the percentage text.
   expect(triggerRect.right - percentRect.right).toBeLessThan(12);
 });
+
+it.each(["signal", "bars", "dots"])(
+  "keeps each limit's %s on the centre line of its figures, clear of the dock's edges",
+  async (style) => {
+    using _now = vi.spyOn(Date, "now").mockReturnValue(NOW);
+    using _storage = withStorage({
+      "t3code:usage-badge-split-rows": "true",
+      "t3code:usage-panel-summary-style": JSON.stringify(style),
+    });
+    const claude = makeProvider("claude", "claudeAgent", "Work", [
+      { id: "session", label: "Session", kind: "session", usedPercent: 10 },
+      {
+        id: "weekly",
+        label: "Weekly",
+        kind: "weekly",
+        usedPercent: 70,
+        resetsAt: "2026-12-10T12:00:00.000Z",
+      },
+    ]);
+    await using screen = await render(
+      <ComposerSurface.ContextStrip data-testid="dock">
+        <ComposerUsageStrip
+          provider={claude}
+          providers={[claude]}
+          environmentId={EnvironmentId.make("env-1")}
+          lastRun={null}
+        />
+      </ComposerSurface.ContextStrip>,
+    );
+    const dock = screen.getByTestId("dock").element().getBoundingClientRect();
+    const trigger = screen.getByRole("button", { name: "Work usage limits" }).element();
+    const centre = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      return (rect.top + rect.bottom) / 2;
+    };
+    const figure = (text: string) =>
+      Array.from(trigger.querySelectorAll("span")).findLast((node) => node.textContent === text)!;
+    const figures = [figure("10%"), figure("70%")];
+    const shapes = figures[0]!.closest("[data-strip-fold]")!.previousElementSibling!.children;
+    figures.forEach((node, index) => {
+      expect(Math.abs(centre(node) - centre(shapes[index]!))).toBeLessThan(0.75);
+    });
+    expect(Math.abs(centre(figures[1]!) - centre(figure("5d 5h")))).toBeLessThan(0.25);
+    expect(figures[0]!.getBoundingClientRect().top - dock.top).toBeGreaterThan(3.5);
+    expect(dock.bottom - figures[1]!.getBoundingClientRect().bottom).toBeGreaterThan(3.5);
+  },
+);

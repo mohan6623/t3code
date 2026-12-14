@@ -333,12 +333,17 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               customLogoUrl={activeEntry.customLogoUrl}
               showBadge={showInstanceBadge}
               badgeText={instanceBadgeText}
-              className="size-4"
-              iconClassName={cn("size-4", props.activeProviderIconClassName)}
+              // Fork: the dock's logo matches the usage badge's, with the initials on its corner.
+              className={size === "xs" ? cn("size-3.5", showInstanceBadge && "me-1") : "size-4"}
+              iconClassName={cn(
+                size === "xs" ? "size-3.5" : "size-4",
+                props.activeProviderIconClassName,
+              )}
               indicatorBackground={props.instanceIndicatorBackground ?? "var(--contrast-input)"}
               badgeClassName={cn(
-                "right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs",
-                size === "xs" && "shadow-none",
+                size === "xs"
+                  ? "-right-1.5 -bottom-1 h-2 min-w-2 px-px text-5xs shadow-none"
+                  : "right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs",
               )}
             />
           ) : null}

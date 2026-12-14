@@ -137,7 +137,7 @@ export type FastTraitDescriptor =
     };
 
 /** Fork: finds a binary Fast mode trait (boolean fastMode or two-choice Standard/Fast tier). */
-export function findFastTrait(
+function findFastTrait(
   descriptors: ReadonlyArray<ProviderOptionDescriptor>,
   modelSelection: Parameters<typeof getDescriptorStringValue>[1],
   reportedModelSelection: Parameters<typeof getDescriptorStringValue>[2],

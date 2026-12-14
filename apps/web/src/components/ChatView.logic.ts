@@ -1523,7 +1523,7 @@ export function planComposerTurn(input: {
   /** The repositories a multi-repo workspace folder holds; empty for a single repository. */
   readonly workspaceRepositories?: ReadonlyArray<VcsRepository>;
   /** False for a plain folder that tracks repositories: each starts from its own default branch. */
-  readonly projectIsGitRepo: boolean;
+  readonly projectIsGitRepo: boolean | undefined;
   /** For such a plain folder: the branch its repositories start from where they have it. */
   readonly plainProjectBaseBranch?: string | undefined;
   /** The server launches a No project worktree request at its root, so it needs no base. */
@@ -1550,14 +1550,15 @@ export function planComposerTurn(input: {
   // The server starts each repository of a multi-repo workspace folder from its own default
   // branch, so there is no base branch to pick. A root repository isolates as a single one.
   const repositories = input.workspaceRepositories ?? [];
-  // The launch schema requires a base ref; `HEAD` leaves each repository on its default branch.
+  // Omit the base while repository detection is pending. `HEAD` uses each repository’s default branch.
   const baseBranchForWorktree = !shouldCreateWorktree
     ? null
     : repositories.length > 0 && !hasRootWorkspaceRepository(repositories)
       ? (input.activeThreadBranch ?? "HEAD")
-      : input.projectIsGitRepo
-        ? input.activeThreadBranch
-        : input.plainProjectBaseBranch || "HEAD";
+      : input.projectIsGitRepo === false
+        ? input.plainProjectBaseBranch || "HEAD"
+        : (input.activeThreadBranch ??
+          (input.projectIsGitRepo === undefined && !input.isScratchProject ? undefined : null));
   const dispatchMode =
     input.freshContext && (input.dispatchMode === "steer" || input.dispatchMode === "restart")
       ? "queue"
@@ -1566,7 +1567,10 @@ export function planComposerTurn(input: {
     // In worktree mode, require an explicit base branch so we don't silently
     // fall back to local execution when branch selection is missing.
     missingWorktreeBaseBranch:
-      shouldCreateWorktree && !baseBranchForWorktree && !input.isScratchProject,
+      shouldCreateWorktree &&
+      baseBranchForWorktree !== undefined &&
+      !baseBranchForWorktree &&
+      !input.isScratchProject,
     baseBranchForWorktree,
     compactBeforeSend,
     turnDispatchMode:
@@ -1576,7 +1580,7 @@ export function planComposerTurn(input: {
     shouldQueueBehindActiveRun:
       compactBeforeSend ||
       input.sendQueuesBehindSetup ||
-      (input.phase === "running" && dispatchMode === "queue"),
+      ((input.phase === "running" || input.phase === "connecting") && dispatchMode === "queue"),
   };
 }
 

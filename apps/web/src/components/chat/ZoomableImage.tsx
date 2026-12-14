@@ -18,6 +18,7 @@ import {
 
 import { AttachmentImage } from "../media/AttachmentImage";
 import { Button } from "../ui/button";
+import { cancelDetachedImage } from "../media/cancelDetachedImage";
 
 const MAX_ZOOM = 8;
 // Fork: the viewer fills the window; these match the dialog's --media-width and --media-height.
@@ -86,6 +87,7 @@ export function ZoomableImage({
 }) {
   const gt = useGT();
   const viewportRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
   const viewerSize = useSyncExternalStore(subscribeViewerSize, getViewerSize);
   const [zoomState, setZoom] = useState(1);
@@ -200,11 +202,17 @@ export function ZoomableImage({
   );
 
   const percent = Math.round(zoom * 100);
-
+  const attachViewport = (viewport: HTMLDivElement) => {
+    viewportRef.current = viewport;
+    setMounted(true);
+    return () => {
+      viewportRef.current = null;
+    };
+  };
   return (
     <div className="relative min-w-0" style={{ marginTop: toolbarOffset }}>
       <div
-        ref={viewportRef}
+        ref={attachViewport}
         role="region"
         aria-label={gt`${{ name }}, zoomable image`}
         aria-description={gt`Click to zoom in or return to fit. Pinch or Ctrl+scroll to zoom, scroll or drag to pan. Use Enter to toggle zoom, plus or minus to zoom, and 0 to fit.`}
@@ -273,9 +281,11 @@ export function ZoomableImage({
         }}
       >
         <AttachmentImage
+          ref={cancelDetachedImage}
           name={name}
           mimeType={mimeType}
-          src={src}
+          // A discarded render never attaches the ref that cancels the download.
+          src={mounted ? src : undefined}
           alt={name}
           draggable={false}
           className="block max-w-none select-none"

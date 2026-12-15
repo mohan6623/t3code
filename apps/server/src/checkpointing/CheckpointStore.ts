@@ -5,20 +5,18 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
 import type { CheckpointStoreError } from "./Errors.ts";
-import type { VcsCheckpointOps, VcsCheckpointRange } from "../vcs/VcsDriver.ts";
+import type {
+  VcsCaptureCheckpointInput,
+  VcsCheckpointOps,
+  VcsCheckpointRange,
+} from "../vcs/VcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as WorkspaceRepositories from "../workspace/WorkspaceRepositories.ts";
 import { parseTurnDiffFilesFromNumstat, prefixNumstatPaths, prefixPatchPaths } from "./Diffs.ts";
 
-export interface CaptureCheckpointInput {
-  readonly cwd: string;
-  readonly checkpointRef: CheckpointRef;
+export interface CaptureCheckpointInput extends VcsCaptureCheckpointInput {
   /** Capture only in repositories without the ref, keeping checkpoints already taken. */
   readonly missingOnly?: boolean;
-  /** The checkpoint this one follows, so a turn that switched branches starts where it landed. */
-  readonly previousCheckpointRef?: CheckpointRef;
-  /** Folders below `cwd` (relative, `/`-separated) that have their own checkpoints. */
-  readonly excludePaths?: ReadonlyArray<string>;
 }
 
 export type CheckpointRange = VcsCheckpointRange;
@@ -232,6 +230,9 @@ export const make = Effect.gen(function* () {
           ...(input.previousCheckpointRef === undefined
             ? {}
             : { previousCheckpointRef: input.previousCheckpointRef }),
+          ...(input.onStagingTimeout === undefined
+            ? {}
+            : { onStagingTimeout: input.onStagingTimeout }),
         });
       }),
     );

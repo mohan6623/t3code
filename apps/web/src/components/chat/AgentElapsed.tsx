@@ -1,4 +1,7 @@
-import type { RuntimeSubagent } from "@t3tools/client-runtime/state/subagentRuntime";
+import {
+  workflowMemberCachedLabel,
+  type RuntimeSubagent,
+} from "@t3tools/client-runtime/state/subagentRuntime";
 import { isOrchestrationV2WorkActive } from "@t3tools/contracts";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import { msg, useMessages } from "gt-react";
@@ -39,13 +42,9 @@ function formatCompactElapsedSeconds(totalSeconds: number, resolve: MessageResol
   return formatElapsedSeconds(seconds, resolve);
 }
 
-export function AgentElapsed({
-  agent,
-  compact = false,
-}: {
-  agent: Pick<RuntimeSubagent, "status" | "startedAt" | "completedAt">;
-  compact?: boolean;
-}) {
+type Timing = Pick<RuntimeSubagent, "status" | "startedAt" | "completedAt">;
+
+export function AgentElapsed({ agent, compact = false }: { agent: Timing; compact?: boolean }) {
   const m = useMessages();
   const format = compact ? formatCompactElapsedSeconds : formatElapsedSeconds;
   const live = isOrchestrationV2WorkActive(agent.status);
@@ -61,5 +60,21 @@ export function AgentElapsed({
       }, live)}
       className="tabular-nums"
     />
+  );
+}
+
+/** A workflow member's duration, or that a resumed run reused its answer instead of running it. */
+export function WorkflowMemberElapsed({
+  member,
+  compact = false,
+}: {
+  member: Pick<RuntimeSubagent, "status" | "startedAt" | "completedAt" | "cached">;
+  compact?: boolean;
+}) {
+  const m = useMessages();
+  return member.cached ? (
+    <span>{workflowMemberCachedLabel(m)}</span>
+  ) : (
+    <AgentElapsed agent={member} compact={compact} />
   );
 }

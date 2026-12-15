@@ -826,7 +826,12 @@ const make = Effect.gen(function* () {
       const taskPlan =
         input.workspaceStrategy.type === "worktree"
           ? yield* taskFolders
-              .plan({ projectId: project.id, repositories: input.workspaceStrategy.repositories })
+              .plan({
+                projectId: project.id,
+                repositories: input.workspaceStrategy.repositories,
+                // Nobody is there to choose repositories for a scheduled run.
+                uncapped: input.initialMessage?.scheduledTaskId !== undefined,
+              })
               .pipe(Effect.mapError(mapError(input, "provision-worktree", threadId)))
           : null;
       // Fork: a folder holding repositories it does not track gets one worktree per repository.
@@ -2022,6 +2027,9 @@ const make = Effect.gen(function* () {
               initialMessage: {
                 text: message.text,
                 attachments: message.attachments,
+                ...(message.scheduledTaskId === undefined
+                  ? {}
+                  : { scheduledTaskId: message.scheduledTaskId }),
                 ...(message.context ? { context: message.context } : {}),
                 ...(run.outputSchema === undefined ? {} : { outputSchema: run.outputSchema }),
               },

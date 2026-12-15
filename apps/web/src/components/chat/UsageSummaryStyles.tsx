@@ -1,7 +1,6 @@
 import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
-import { msg, type Msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { msg, useMessages, type M, type Msg } from "gt-react";
 import * as Schema from "effect/Schema";
 import type { ReactNode } from "react";
 
@@ -55,7 +54,7 @@ export function clampPercent(value: number): number {
   return Math.round(Math.max(0, Math.min(100, value)));
 }
 
-export function resetsIn(window: ServerProviderUsageWindow, now: number): string | null {
+export function resetsIn(window: ServerProviderUsageWindow, now: number, m: M): string | null {
   if (window.resetsAt === undefined) return null;
   const at = Date.parse(window.resetsAt);
   return Number.isFinite(at) && at > now ? formatDuration(at - now, m) : null;
@@ -108,8 +107,9 @@ const TEXT = "text-2xs leading-none text-muted-foreground tabular-nums";
 
 /** Percent and reset time in fixed columns, so every card's figures line up. */
 function Figures({ windows, now, compact }: Pick<SummaryProps, "windows" | "now" | "compact">) {
+  const m = useMessages();
   if (compact) {
-    const resets = windows.map((window) => resetsIn(window, now));
+    const resets = windows.map((window) => resetsIn(window, now, m));
     const hasReset = resets.some((reset) => reset !== null);
     // Fork: in the composer badge, hug the figures tightly with no fixed w-12 gap.
     return (
@@ -138,7 +138,7 @@ function Figures({ windows, now, compact }: Pick<SummaryProps, "windows" | "now"
           <span className="w-7 shrink-0 text-end text-foreground/80">
             {clampPercent(window.usedPercent)}%
           </span>
-          <span className="w-12 shrink-0 truncate">{resetsIn(window, now)}</span>
+          <span className="w-12 shrink-0 truncate">{resetsIn(window, now, m)}</span>
         </span>
       ))}
     </span>
@@ -165,6 +165,7 @@ function FoldingLabel({ children }: { children: ReactNode }) {
 
 /** One line per limit; each bar leans toward the other so the pair reads as one gauge. */
 function BarsSummary({ windows, color, inUse, now }: SummaryProps) {
+  const m = useMessages();
   return (
     <span className={cn("flex shrink-0 flex-col", TEXT)}>
       {windows.map((window, index) => (
@@ -181,7 +182,7 @@ function BarsSummary({ windows, color, inUse, now }: SummaryProps) {
           <span className="w-7 shrink-0 text-end text-foreground/80">
             {clampPercent(window.usedPercent)}%
           </span>
-          <span className="w-12 shrink-0 truncate">{resetsIn(window, now)}</span>
+          <span className="w-12 shrink-0 truncate">{resetsIn(window, now, m)}</span>
         </span>
       ))}
     </span>
@@ -190,6 +191,7 @@ function BarsSummary({ windows, color, inUse, now }: SummaryProps) {
 
 /** Each limit is its own small box that fills behind its figures. */
 function BlocksSummary({ windows, color, inUse, now }: SummaryProps) {
+  const m = useMessages();
   return (
     <span className={cn("flex w-24 shrink-0 flex-col gap-0.5", TEXT)}>
       {windows.map((window) => (
@@ -208,7 +210,7 @@ function BlocksSummary({ windows, color, inUse, now }: SummaryProps) {
             }}
           />
           <span className="relative text-foreground/90">{clampPercent(window.usedPercent)}%</span>
-          <span className="relative text-foreground/70">{resetsIn(window, now)}</span>
+          <span className="relative text-foreground/70">{resetsIn(window, now, m)}</span>
         </span>
       ))}
     </span>
@@ -217,6 +219,7 @@ function BlocksSummary({ windows, color, inUse, now }: SummaryProps) {
 
 /** A small named table: 5h and 7d, each with a short bar. */
 function TableSummary({ windows, color, inUse, now }: SummaryProps) {
+  const m = useMessages();
   return (
     <span
       className={cn("flex shrink-0 flex-col gap-0.5 rounded-md bg-foreground/5 px-1 py-1", TEXT)}
@@ -232,7 +235,7 @@ function TableSummary({ windows, color, inUse, now }: SummaryProps) {
           <span className="w-7 shrink-0 text-end text-foreground/80">
             {clampPercent(window.usedPercent)}%
           </span>
-          <span className="w-11 shrink-0 truncate">{resetsIn(window, now)}</span>
+          <span className="w-11 shrink-0 truncate">{resetsIn(window, now, m)}</span>
         </span>
       ))}
     </span>
@@ -266,6 +269,7 @@ function DotsSummary({ windows, color, inUse, now, compact }: SummaryProps) {
 
 /** One hill per limit on a shared baseline; the taller hill is the fuller limit. */
 function WaveSummary({ windows, color, inUse, now }: SummaryProps) {
+  const m = useMessages();
   const base = 14;
   const width = 144;
   const span = width / Math.max(1, windows.length);
@@ -302,7 +306,7 @@ function WaveSummary({ windows, color, inUse, now }: SummaryProps) {
             <span className="w-7 shrink-0 text-end text-foreground/80">
               {clampPercent(window.usedPercent)}%
             </span>
-            <span className="w-9 shrink-0 truncate">{resetsIn(window, now)}</span>
+            <span className="w-9 shrink-0 truncate">{resetsIn(window, now, m)}</span>
           </span>
         ))}
       </span>
@@ -312,6 +316,7 @@ function WaveSummary({ windows, color, inUse, now }: SummaryProps) {
 
 /** One bar: the first limit fills from the left, the second from the right. */
 function TugSummary({ windows, color, inUse, now }: SummaryProps) {
+  const m = useMessages();
   const share = windows.length > 1 ? 2 : 1;
   return (
     <span className={cn("flex w-32 shrink-0 flex-col gap-1", TEXT)}>
@@ -342,7 +347,7 @@ function TugSummary({ windows, color, inUse, now }: SummaryProps) {
             className={cn("flex items-baseline gap-1", index > 0 && "flex-row-reverse")}
           >
             <span className="text-foreground/80">{clampPercent(window.usedPercent)}%</span>
-            <span className="truncate">{resetsIn(window, now)}</span>
+            <span className="truncate">{resetsIn(window, now, m)}</span>
           </span>
         ))}
       </span>
@@ -395,10 +400,11 @@ function SubdialSummary({ windows, color, inUse, now, compact }: SummaryProps) {
 
 /** One thin two-layer bar in the middle; the first limit's figures above, the second's below. */
 function HorizonSummary({ windows, color, inUse, now }: SummaryProps) {
+  const m = useMessages();
   const line = (window: ServerProviderUsageWindow) => (
     <span key={window.id} className="flex items-baseline justify-between gap-1">
       <span className="text-foreground/80">{clampPercent(window.usedPercent)}%</span>
-      <span className="truncate text-end">{resetsIn(window, now)}</span>
+      <span className="truncate text-end">{resetsIn(window, now, m)}</span>
     </span>
   );
   return (

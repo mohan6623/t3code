@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { m } from "~/i18n/messages";
+
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -60,6 +60,7 @@ export function ProviderAuthenticationSection({
   /** Fork: whether the instance's settings hold CLAUDE_CODE_OAUTH_TOKEN; undefined when unknown. */
   readonly hasSavedClaudeToken?: boolean | undefined;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const target = { environmentId, input: { instanceId } };
   const query = useEnvironmentQuery(serverEnvironment.providerAuthState(target), useMessages());

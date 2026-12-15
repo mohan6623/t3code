@@ -9,15 +9,10 @@ import * as Path from "effect/Path";
 
 import * as ServerConfig from "../config.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
-import * as GitManager from "./GitManager.ts";
 import * as GitWorkflowService from "./GitWorkflowService.ts";
 import * as WorkspaceWorktrees from "./WorkspaceWorktrees.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
-
-const notAContainer = Layer.mock(WorkspaceWorktrees.WorkspaceWorktrees)({
-  isContainer: () => Effect.succeed(false),
-});
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowService", (it) => {
   it.effect("finds a name among the refs of every namespace", () =>
@@ -43,14 +38,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
     }).pipe(
       Effect.scoped,
       Effect.provide(
-        GitWorkflowService.layer.pipe(
-          Layer.provide(
-            Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({
-              resolve: () => Effect.succeed({ kind: "git" } as VcsDriverRegistry.VcsDriverHandle),
-            }),
-          ),
-          Layer.provide(Layer.mock(GitManager.GitManager)({})),
-          Layer.provide(notAContainer),
+        GitWorkflowService.layerGitOnly.pipe(
+          Layer.provide(VcsDriverRegistry.layer),
+          Layer.provide(WorkspaceWorktrees.layer),
           Layer.provideMerge(GitVcsDriver.layer),
           Layer.provideMerge(VcsProcess.layer),
           Layer.provideMerge(
@@ -123,10 +113,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
       }).pipe(
         Effect.scoped,
         Effect.provide(
-          GitWorkflowService.layer.pipe(
+          GitWorkflowService.layerGitOnly.pipe(
             Layer.provide(VcsDriverRegistry.layer),
-            Layer.provide(Layer.mock(GitManager.GitManager)({})),
-            Layer.provide(notAContainer),
+            Layer.provide(WorkspaceWorktrees.layer),
             Layer.provideMerge(GitVcsDriver.layer),
             Layer.provideMerge(VcsProcess.layer),
             Layer.provideMerge(

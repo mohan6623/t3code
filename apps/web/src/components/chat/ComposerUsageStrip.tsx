@@ -7,8 +7,7 @@ import type {
 import { refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
 import { remainingPercent } from "@t3tools/shared/usageLimits";
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
-import { T, useGT } from "gt-react";
-import { m } from "~/i18n/messages";
+import { mSource, T, useGT, useMessages } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
 import {
   CheckIcon,
@@ -70,7 +69,7 @@ function useMinuteClock(): number {
 
 function usableLimits(provider: ServerProvider): ServerProviderUsageLimits | null {
   const limits = provider.usageLimits;
-  return limits && limitsNotice(limits, m) === null ? limits : null;
+  return limits && limitsNotice(limits, mSource) === null ? limits : null;
 }
 
 /**
@@ -153,7 +152,8 @@ function WindowRow({
   now: number;
 }) {
   const gt = useGT();
-  const reset = resetsIn(window, now);
+  const m = useMessages();
+  const reset = resetsIn(window, now, m);
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2 text-xs">
@@ -308,6 +308,7 @@ function AccountCard({
 /** Fork: an account that shows no usage: why, and the way back for a signed-out one. */
 function ProblemCard({ provider, inUse }: { provider: ServerProvider; inUse: boolean }) {
   const gt = useGT();
+  const m = useMessages();
   const navigate = useNavigate();
   const problem = accountProblem(provider);
   const detail =
@@ -384,6 +385,7 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
   readonly lastRun?: { readonly completedAt: string | null } | null | undefined;
 }) {
   const now = useMinuteClock();
+  const m = useMessages();
   const [refreshing, setRefreshing] = useState(false);
   const [splitRows, setSplitRows] = useLocalStorage(SPLIT_ROWS_STORAGE_KEY, false, Schema.Boolean);
   const [currentOpen, setCurrentOpen] = useLocalStorage(
@@ -426,7 +428,7 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
   // One bar per window the plan has: the 5-hour session above the weekly
   // limit, or a single bar for plans with only one of them.
   const rows = badgeWindows(windows);
-  const rowResets = rows.map((window) => resetsIn(window, now));
+  const rowResets = rows.map((window) => resetsIn(window, now, m));
   const summary = rows
     .map((window, index) => {
       const reset = rowResets[index];

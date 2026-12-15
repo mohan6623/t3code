@@ -165,7 +165,7 @@ it.layer(layerTest)("CursorDriver", (it) => {
         ).toEqual([34, 12]);
         const threadId = ThreadId.make("cursor-browser-thread");
         const modelSelection = { instanceId: input.instanceId, model: "auto" };
-        const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+        const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
           runtimeMode: "full-access",
           interactionMode: "default",
           cwd: process.cwd(),
@@ -272,7 +272,7 @@ it.layer(layerTest)("CursorDriver", (it) => {
           : { options: [{ id: "contextWindow", value: contextWindow }] }),
       });
       const threadId = ThreadId.make("cursor-catalog-window-thread");
-      const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+      const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
         runtimeMode: "full-access",
         interactionMode: "default",
         cwd: workspace,

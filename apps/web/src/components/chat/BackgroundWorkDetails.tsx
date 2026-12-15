@@ -10,6 +10,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { PendingBackgroundWorkItem } from "@t3tools/client-runtime/state/thread-execution";
 import { formatDuration } from "@t3tools/shared/orchestrationTiming";
+import { isPullRequestWatchTask } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
   BotIcon,
   ChevronLeftIcon,
@@ -25,12 +26,14 @@ import { useNowSecond } from "~/hooks/useNowSecond";
 import { useSideThreadTrigger } from "~/hooks/useSideThreadTrigger";
 import { usePrimarySettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
+import { useChildThreadInputs } from "~/state/entities";
 import { useLinkedThreadOpener } from "~/state/linkedThreadView";
 import { formatDayAwareTimestamp } from "~/timestampFormat";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
 import { ShellCommandBlock } from "./ShellCommandBlock";
+import { WatchedPullRequests } from "./WatchedPullRequests";
 
 const MONO =
   "font-mono text-(length:--font-size-code,var(--text-2xs)) leading-relaxed whitespace-pre-wrap break-words select-text";
@@ -154,9 +157,16 @@ export function BackgroundWorkDetails(props: {
   const gt = useGT();
   const [open, setOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const parentRef = scopeThreadRef(props.environmentId, props.threadId);
+  // Watched pull requests list as pull requests, not as tasks.
+  const watches = props.tasks.filter(isPullRequestWatchTask);
+  const items = props.items.filter(
+    (item) => !watches.some((watch) => watch.taskId === item.taskId),
+  );
+  const requests = useChildThreadInputs(open ? parentRef : null);
   // A single task needs no list: show it straight away.
-  const onlyItem = props.items.length === 1 ? props.items[0] : undefined;
-  const picked = onlyItem ?? props.items.find((item) => item.taskId === selectedTaskId);
+  const onlyItem = items.length === 1 && watches.length === 0 ? items[0] : undefined;
+  const picked = onlyItem ?? items.find((item) => item.taskId === selectedTaskId);
   const pickedTask = props.tasks.find((task) => task.taskId === picked?.taskId);
   const selected =
     picked === undefined
@@ -167,6 +177,11 @@ export function BackgroundWorkDetails(props: {
       ? taskTurnItem(picked.taskId, pickedTask, props.turnItems)
       : undefined;
   const remoteChild = subagentItem?.type === "subagent" ? subagentItem.remoteChild : undefined;
+  const childRequest = requests.find(
+    (child) =>
+      child.environmentId === (remoteChild?.environmentId ?? props.environmentId) &&
+      child.id === (remoteChild?.threadId ?? picked?.childThreadId),
+  );
   const close = () => {
     setOpen(false);
     setSelectedTaskId(null);
@@ -189,18 +204,30 @@ export function BackgroundWorkDetails(props: {
           <BackgroundWorkItemDetails
             environmentId={props.environmentId}
             item={selected}
-            items={props.items}
+            items={items}
+            pendingInput={
+              childRequest === undefined
+                ? undefined
+                : childRequest.hasPendingApprovals
+                  ? "approval"
+                  : "question"
+            }
             onBack={onlyItem ? undefined : () => setSelectedTaskId(null)}
             onOpenThread={(threadId, environmentId, intent) => {
               close();
               props.onOpenThread(threadId, environmentId, intent);
             }}
-            parentRef={scopeThreadRef(props.environmentId, props.threadId)}
+            parentRef={parentRef}
             remoteChild={remoteChild}
             onRemoteOpened={close}
           />
         ) : (
-          <BackgroundWorkList items={props.items} onSelect={setSelectedTaskId} />
+          <>
+            <BackgroundWorkList items={items} onSelect={setSelectedTaskId} />
+            {watches.length > 0 ? (
+              <WatchedPullRequests threadRef={parentRef} tasks={watches} onClose={close} />
+            ) : null}
+          </>
         )}
       </PopoverPopup>
     </Popover>
@@ -213,6 +240,7 @@ function BackgroundWorkList(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
+  if (props.items.length === 0) return null;
   return (
     <div className="text-xs">
       <div className="mb-2 font-medium">
@@ -271,6 +299,8 @@ function BackgroundWorkItemDetails(props: {
   readonly environmentId: EnvironmentId;
   readonly item: PendingBackgroundWorkItem;
   readonly items: ReadonlyArray<PendingBackgroundWorkItem>;
+  /** The subagent waits on the user for an approval or an answer. */
+  readonly pendingInput: "approval" | "question" | undefined;
   readonly onBack: (() => void) | undefined;
   readonly onOpenThread: (
     threadId: ThreadId,
@@ -384,7 +414,13 @@ function BackgroundWorkItemDetails(props: {
           variant="outline"
           {...trigger((intent) => props.onOpenThread(childThreadId, undefined, intent))}
         >
-          <T>Open subagent</T>
+          {props.pendingInput === "approval" ? (
+            <T>Open approval</T>
+          ) : props.pendingInput === "question" ? (
+            <T>Open question</T>
+          ) : (
+            <T>Open subagent</T>
+          )}
         </Button>
       ) : props.remoteChild ? (
         <RemoteSubagentOpenButton

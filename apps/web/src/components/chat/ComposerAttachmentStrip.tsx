@@ -775,7 +775,7 @@ export function ComposerAttachmentRail({
   const removeButton = (name: string, onRemove: () => void) => (
     <button
       type="button"
-      className="absolute -end-1 -top-1 flex size-3.5 cursor-pointer items-center justify-center rounded-full bg-foreground text-background opacity-0 outline-none transition-opacity group-hover/rail-item:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+      className="absolute -end-1 top-0 flex size-3.5 cursor-pointer items-center justify-center rounded-full bg-foreground text-background opacity-0 outline-none transition-opacity group-hover/rail-item:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
       aria-label={gt`Remove ${{ name }}`}
       onPointerDown={(event) => event.preventDefault()}
       onClick={onRemove}

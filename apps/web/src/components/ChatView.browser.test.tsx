@@ -576,27 +576,36 @@ it("keeps the prompt clear of the actions, over a maximized panel too", async ()
   });
   const editor = page.getByTestId("composer-editor");
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
-  // Fork: the actions sit beside a one-line prompt and under a longer one, never over it.
+  // Fork: the actions sit at the end of the prompt's last line, and no text runs under them.
   const actionsPlacement = () => {
     const actions = document.querySelector('[data-chat-composer-actions="right"]');
     expect(actions).not.toBeNull();
-    const prompt = editor.element().getBoundingClientRect();
     const box = actions!.getBoundingClientRect();
-    if (box.top >= prompt.bottom) return "below";
-    return prompt.right <= box.left ? "beside" : "overlapping";
+    const range = document.createRange();
+    const lines: DOMRect[] = [];
+    const walker = document.createTreeWalker(editor.element(), NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      range.selectNodeContents(node);
+      lines.push(...Array.from(range.getClientRects()).filter((rect) => rect.width > 0));
+    }
+    const meets = (rect: DOMRect) => rect.top < box.bottom && box.top < rect.bottom;
+    if (lines.some((rect) => meets(rect) && rect.left < box.right && box.left < rect.right)) {
+      return "overlapping";
+    }
+    return lines.some(meets) ? "beside" : "below";
   };
 
   await act(() => useComposerDraftStore.getState().setPrompt(threadRef, "One line"));
   await vi.waitFor(() => expect(actionsPlacement()).toBe("beside"));
   await act(() => useComposerDraftStore.getState().setPrompt(threadRef, "First\n\nSecond"));
-  await vi.waitFor(() => expect(actionsPlacement()).toBe("below"));
+  await vi.waitFor(() => expect(actionsPlacement()).toBe("beside"));
   expect(editor.element().getBoundingClientRect().width).toBeGreaterThan(480);
 
   await act(() => {
     useRightPanelStore.getState().open(threadRef, "files");
     useRightPanelStore.getState().setMaximized(threadRef, true);
   });
-  await vi.waitFor(() => expect(actionsPlacement()).toBe("below"));
+  await vi.waitFor(() => expect(actionsPlacement()).not.toBe("overlapping"));
 });
 
 it("Escape in the empty composer shows Stop as Stopping, like a click", async () => {

@@ -151,7 +151,7 @@ import { ComposerStashMenu } from "./ComposerStashMenu";
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerMenuItems } from "./useComposerMenuItems";
 import { useComposerFocusState } from "./useComposerFocusState";
-import { holdLastTextLine } from "./composerPromptRow";
+import { holdLastTextLine, observePromptRowActions } from "./composerPromptRow";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
 import {
   type QueuedAttachmentContextBinding,
@@ -3384,15 +3384,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // line, so nothing moves when the composer rests or wakes.
   const restingLayout = isComposerResting || controlsInStrip;
   const showInlineRestingControls = composerControlsCollapsed && restingControlsHost === null;
-  // Fork: with the resting row layout the actions sit in the prompt's own row, in flow, and
-  // wrap under it when the prompt needs the width (see .composer-prompt-row in index.css).
+  // Fork: with the resting row layout the actions sit at the end of the prompt's own row, with
+  // room kept for them after its last line (see .composer-prompt-row in index.css).
   // A collapsed mobile composer hides that row, so its actions stay in the footer.
   const actionsInPromptRow = restingLayout && !isComposerCollapsedMobile;
-  const promptRowValue = activePendingProgress ? activePendingProgress.customAnswer : prompt;
   const composerRailAttachmentCount =
     standaloneComposerImages.length + (restingLayout ? composerOtherFiles.length : 0);
-  // A hard break, a wrapped line or a scrolling prompt puts the actions on their own row.
-  const promptRowSplit = !isComposerResting && (promptRowValue.includes("\n") || hasWrappedPrompt);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports the resting state to ChatView's ref before paint
   useLayoutEffect(() => {
     onRestingChange(isComposerResting);
@@ -5334,19 +5331,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               <div
                 data-composer-prompt-row={actionsInPromptRow ? "true" : undefined}
                 data-resting={actionsInPromptRow && isComposerResting ? "" : undefined}
-                data-split={actionsInPromptRow && promptRowSplit ? "" : undefined}
-                // The placeholder, shown only while nothing is in the prompt, keeps a wider slot.
-                data-empty={
-                  actionsInPromptRow &&
-                  promptRowValue.length === 0 &&
-                  composerContextRecords.size === 0
-                    ? ""
-                    : undefined
-                }
-                data-compact={
-                  actionsInPromptRow && props.resumeCompactionTokens !== null ? "" : undefined
-                }
-                data-media={actionsInPromptRow && composerRailAttachmentCount > 0 ? "" : undefined}
+                ref={actionsInPromptRow ? observePromptRowActions : undefined}
                 className={cn(
                   "relative transition-opacity duration-150",
                   composerSendHeld && "opacity-65",

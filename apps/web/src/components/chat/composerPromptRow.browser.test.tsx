@@ -3,91 +3,120 @@ import "~/index.css";
 import { expect, it } from "vite-plus/test";
 
 import { render } from "../../../test/render";
-import { holdLastTextLine } from "./composerPromptRow";
+import { cn } from "~/lib/utils";
+import { holdLastTextLine, observePromptRowActions } from "./composerPromptRow";
 
-// The composer's shape: the named container, then a prompt row holding the editor and actions.
+// The composer's shape: a prompt row holding the editor's slot and the actions, laid out by the
+// real stylesheet and fed the actions' size by observePromptRowActions.
 async function rowFor({
   width,
-  text,
+  lines,
   actionsWidth = 96,
-  ...flags
+  scrollCap = false,
 }: {
   readonly width: number;
-  readonly text: string;
+  readonly lines: readonly string[];
   readonly actionsWidth?: number;
-  readonly compact?: boolean;
-  readonly media?: boolean;
-  readonly split?: boolean;
+  readonly scrollCap?: boolean;
 }) {
   const screen = await render(
-    <div className="@container/composer-surface text-sm" style={{ width }}>
-      <div
-        className="composer-prompt-row"
-        data-empty={text === "" ? "" : undefined}
-        data-compact={flags.compact ? "" : undefined}
-        data-media={flags.media ? "" : undefined}
-        data-split={flags.split ? "" : undefined}
-      >
-        <div className="composer-prompt-slot">
+    <div className="text-sm" style={{ width }}>
+      <div className="composer-prompt-row" ref={observePromptRowActions}>
+        <div className="composer-prompt-slot relative grid">
           <div
-            data-testid="composer-editor"
-            className="leading-6 wrap-anywhere whitespace-pre-wrap"
+            className={cn(
+              "composer-tiptap col-start-1 row-start-1 leading-6 wrap-break-word whitespace-pre-wrap",
+              scrollCap && "max-h-12 overflow-y-auto",
+            )}
           >
-            {text}
+            {lines.map((line, index) => (
+              // oxlint-disable-next-line react/no-array-index-key -- fixed fixture lines can repeat and never reorder
+              <p key={index}>{line || <br className="ProseMirror-trailingBreak" />}</p>
+            ))}
           </div>
         </div>
-        <div
-          data-testid="actions"
-          className="ms-auto h-7 shrink-0"
-          style={{ width: actionsWidth }}
-        />
+        <div data-chat-composer-actions="right" className="h-7" style={{ width: actionsWidth }} />
       </div>
     </div>,
     { router: false },
   );
-  const editor = screen.container.querySelector<HTMLElement>('[data-testid="composer-editor"]')!;
-  const actions = screen.container.querySelector<HTMLElement>('[data-testid="actions"]')!;
-  const a = editor.getBoundingClientRect();
-  const b = actions.getBoundingClientRect();
-  const overlaps = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-  return { overlaps, inline: b.top < a.bottom, screen };
+  const row = screen.container.querySelector<HTMLElement>(".composer-prompt-row")!;
+  const editor = row.querySelector<HTMLElement>(".composer-tiptap")!;
+  const actions = row
+    .querySelector<HTMLElement>("[data-chat-composer-actions]")!
+    .getBoundingClientRect();
+  const read = () => {
+    const visible = editor.getBoundingClientRect();
+    const glyphs: DOMRect[] = [];
+    const range = document.createRange();
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      range.selectNodeContents(node);
+      for (const rect of range.getClientRects()) {
+        if (rect.width > 0 && rect.bottom > visible.top + 1 && rect.top < visible.bottom - 1) {
+          glyphs.push(rect);
+        }
+      }
+    }
+    const covered = glyphs.some(
+      (t) =>
+        t.left < actions.right &&
+        actions.left < t.right &&
+        t.top < actions.bottom &&
+        actions.top < t.bottom,
+    );
+    return {
+      covered,
+      lineCount: new Set(glyphs.map((t) => Math.round(t.top))).size,
+      widest: Math.max(...glyphs.map((t) => t.right)) - visible.left,
+      height: row.getBoundingClientRect().height,
+      lastLineBesideActions: glyphs.some((t) => t.bottom > actions.top && t.top < actions.bottom),
+    };
+  };
+  return { screen, read, cramped: row.hasAttribute("data-cramped") };
 }
 
-it("keeps a short prompt beside the actions and wraps the actions under a long one", async () => {
-  const short = await rowFor({ width: 400, text: "Review all three" });
-  expect(short).toMatchObject({ overlaps: false, inline: true });
+it("keeps text on every line's full width, wrapping under the actions only when it reaches them", async () => {
+  const short = await rowFor({ width: 400, lines: ["Review all three"] });
+  expect(short.read()).toMatchObject({ covered: false, lineCount: 1, lastLineBesideActions: true });
+  expect(short.read().height).toBe(28);
   await short.screen[Symbol.asyncDispose]();
-  const long = await rowFor({ width: 400, text: "word ".repeat(60) });
-  expect(long).toMatchObject({ overlaps: false, inline: false });
+
+  // A long paragraph fills each line, the last one included, up to the actions.
+  const long = await rowFor({ width: 400, lines: ["word ".repeat(40).trim(), "end"] });
+  const longLayout = long.read();
+  expect(longLayout).toMatchObject({ covered: false, lastLineBesideActions: true });
+  expect(longLayout.widest).toBeGreaterThan(400 - 96);
   await long.screen[Symbol.asyncDispose]();
-  const url = await rowFor({ width: 400, text: `https://example.com/${"a".repeat(200)}` });
-  expect(url).toMatchObject({ overlaps: false, inline: false });
-  await url.screen[Symbol.asyncDispose]();
+
+  // A last line that reaches the actions moves them a line down instead of running under them.
+  const full = await rowFor({ width: 400, lines: ["x".repeat(48)] });
+  expect(full.read()).toMatchObject({ covered: false, lineCount: 1, lastLineBesideActions: false });
+  expect(full.read().height).toBe(52);
+  await full.screen[Symbol.asyncDispose]();
+
+  // An empty last line (after Shift+Enter) is the line the actions sit on.
+  const newline = await rowFor({ width: 400, lines: ["first", ""] });
+  expect(newline.read()).toMatchObject({ covered: false, lineCount: 1 });
+  expect(newline.read().height).toBe(52);
+  await newline.screen[Symbol.asyncDispose]();
 });
 
-it("puts the actions on their own row for a split prompt", async () => {
-  const split = await rowFor({ width: 700, text: "one", split: true });
-  expect(split).toMatchObject({ overlaps: false, inline: false });
-  await split.screen[Symbol.asyncDispose]();
+it("gives the actions a line of their own when no words fit beside them", async () => {
+  const row = await rowFor({ width: 200, lines: ["Hi there"], actionsWidth: 150 });
+  expect(row.cramped).toBe(true);
+  expect(row.read()).toMatchObject({ covered: false, lastLineBesideActions: false });
+  await row.screen[Symbol.asyncDispose]();
 });
 
-it("splits narrow composers with Compact, and with Compact and attachments below 512px", async () => {
-  for (const [width, flags, inline] of [
-    [600, { compact: true, media: true }, true],
-    [500, { compact: true, media: true }, false],
-    [500, { compact: true }, true],
-    [340, { compact: true }, false],
-    [370, {}, true],
-    [300, {}, false],
-  ] as const) {
-    const row = await rowFor({ width, text: "Hi", actionsWidth: 120, ...flags });
-    expect({ width, overlaps: row.overlaps, inline: row.inline }).toEqual({
-      width,
-      overlaps: false,
-      inline,
-    });
-    await row.screen[Symbol.asyncDispose]();
-  }
+it("keeps room under a prompt that scrolls, so no line scrolled up is covered", async () => {
+  const row = await rowFor({
+    width: 300,
+    lines: Array.from({ length: 8 }, (_, index) => `line ${index} with some words`),
+    scrollCap: true,
+  });
+  expect(row.read().covered).toBe(false);
+  await row.screen[Symbol.asyncDispose]();
 });
 
 it("keeps a folded prompt on its last whole line as text arrives and the browser scrolls", async () => {

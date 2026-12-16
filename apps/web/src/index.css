@@ -1632,57 +1632,71 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --text-xs: 0.6875rem;
   --text-sm: 0.6875rem;
 }
-/* Fork: the composer's prompt and its actions share one wrapping row (ChatComposer.tsx). The
-   prompt keeps its one-line width beside the actions while that fits, and the actions wrap
-   under it when it does not, so neither ever covers the other. */
+/* Fork: the composer's actions sit at the prompt row's bottom end (ChatComposer.tsx). A spacer
+   as wide as the actions ends the prompt's last line, so every line keeps the full width and
+   text wraps under the actions only when it reaches them. The width comes from
+   observePromptRowActions (composerPromptRow.ts). */
 .composer-prompt-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 0.5rem;
-  row-gap: 0.25rem;
+  position: relative;
   min-height: 1.75rem;
+  timeline-scope: --composer-prompt;
 }
-/* The prompt takes nearly all the free space beside the actions. On a row of their own, the
-   actions take it instead, so the attachments start the row and the send button ends it. */
-.composer-prompt-row > .composer-prompt-slot {
-  flex: 1000 1 auto;
-  min-inline-size: min(7rem, 100%);
-  max-inline-size: 100%;
+.composer-prompt-row:not([data-resting]) > .composer-prompt-slot {
+  animation: composer-prompt-scroll-room linear both;
+  animation-timeline: --composer-prompt;
 }
-.composer-prompt-row[data-empty] > .composer-prompt-slot {
-  flex-basis: 9.5rem;
+.composer-prompt-row:not([data-resting]) > [data-chat-composer-actions] {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: 0;
 }
-.composer-prompt-row[data-split] > .composer-prompt-slot {
-  flex-basis: 100%;
+.composer-prompt-row:not([data-resting]) .composer-tiptap {
+  scroll-timeline: --composer-prompt block;
 }
-/* A resting prompt is clamped to one line, so it shrinks instead of wrapping the actions. */
+.composer-prompt-row:not([data-resting]) .composer-tiptap > :last-child::after {
+  content: "";
+  display: inline-block;
+  inline-size: var(--composer-actions-reserve, 0px);
+  /* As tall as the actions, so the last line grows to centre on them and no line above meets
+     them. */
+  block-size: var(--composer-actions-block-size, 1lh);
+  vertical-align: middle;
+}
+/* The spacer gives the last line its height, so the break that would push it a line down goes. */
+.composer-prompt-row:not([data-resting], [data-cramped])
+  .composer-tiptap
+  > :last-child
+  > br.ProseMirror-trailingBreak {
+  display: none;
+}
+.composer-prompt-row:not([data-resting], [data-cramped])
+  > .composer-prompt-slot
+  > [data-composer-placeholder] {
+  padding-inline-end: var(--composer-actions-reserve, 0px);
+  padding-block-start: max(0px, calc((var(--composer-actions-block-size, 1.5rem) - 1.5rem) / 2));
+}
+/* Too narrow for a few words beside the actions: they take a line of their own. */
+.composer-prompt-row[data-cramped]:not([data-resting]) .composer-tiptap > :last-child::after {
+  display: block;
+  inline-size: auto;
+}
+/* Only while the prompt scrolls (its scroll timeline is active), the actions get room below it,
+   so no line scrolled up behind them is covered. */
+@keyframes composer-prompt-scroll-room {
+  from,
+  to {
+    padding-block-end: calc(var(--composer-actions-block-size, 1.75rem) + 0.25rem);
+  }
+}
+/* A resting prompt is clamped to one line, so it shrinks beside the actions instead. */
 .composer-prompt-row[data-resting] {
-  flex-wrap: nowrap;
-}
-.composer-prompt-row > [data-chat-composer-actions] {
-  flex-grow: 1;
+  display: flex;
+  align-items: center;
+  column-gap: 0.25rem;
 }
 .composer-prompt-row[data-resting] > .composer-prompt-slot {
-  flex-basis: 0;
+  flex: 1 1 0;
   min-inline-size: 0;
-}
-/* Narrow composers start the actions on their own row when Compact, and attachments, would leave
-   the prompt only a few words. */
-@container composer-surface (width < 32rem) {
-  .composer-prompt-row[data-compact][data-media]:not([data-resting]) > .composer-prompt-slot {
-    flex-basis: 100%;
-  }
-}
-@container composer-surface (width < 22rem) {
-  .composer-prompt-row[data-compact]:not([data-resting]) > .composer-prompt-slot {
-    flex-basis: 100%;
-  }
-}
-@container composer-surface (width < 20rem) {
-  .composer-prompt-row:not([data-resting]) > .composer-prompt-slot {
-    flex-basis: 100%;
-  }
 }
 /* Fork: an attached file's chip in the prompt stays a short atom, cut in the middle. */
 .composer-tiptap [data-slot="context-chip"]:has(> [data-attachment-label]) {

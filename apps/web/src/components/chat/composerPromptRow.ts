@@ -1,5 +1,5 @@
 // Fork: the composer's prompt row lays the prompt and its actions out in CSS (.composer-prompt-row
-// in index.css). A resting prompt is clamped to one line, and this keeps that line its last one.
+// in index.css). This feeds it the actions' size, and keeps a resting prompt on its last line.
 import { observeResize } from "~/lib/observeResize";
 
 interface TextLine {
@@ -65,4 +65,27 @@ export function holdLastTextLine(editor: HTMLElement): () => void {
     mutations.disconnect();
     stopResize();
   };
+}
+
+/** The space between the prompt's last word and the actions. */
+const ACTIONS_GAP_PX = 8;
+/** Narrower than this beside the actions, the prompt gives them a line of their own. */
+const MIN_PROMPT_BESIDE_ACTIONS_PX = 80;
+
+/**
+ * Fork: gives the prompt row the actions' width and height as CSS variables, and marks it
+ * cramped when a few words no longer fit beside them. Runs on resize only, never per keystroke.
+ */
+export function observePromptRowActions(row: HTMLElement | null): (() => void) | undefined {
+  if (!row) return undefined;
+  const actions = row.querySelector<HTMLElement>(":scope > [data-chat-composer-actions]");
+  if (!actions) return undefined;
+  const measure = () => {
+    const reserve = actions.offsetWidth + ACTIONS_GAP_PX;
+    row.style.setProperty("--composer-actions-reserve", `${reserve}px`);
+    row.style.setProperty("--composer-actions-block-size", `${actions.offsetHeight}px`);
+    row.toggleAttribute("data-cramped", row.clientWidth - reserve < MIN_PROMPT_BESIDE_ACTIONS_PX);
+  };
+  measure();
+  return observeResize([row, actions], measure);
 }

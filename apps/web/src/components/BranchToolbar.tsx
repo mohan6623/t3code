@@ -1099,22 +1099,21 @@ export const BranchToolbar = memo(function BranchToolbar({
           {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
         />
       )}
-      {/* Fork: where the work runs on the left, usage centred in the free space, and the model
-          controls on the right, where the strip without this context also has them. */}
-      <div className="-mx-0.5 flex-1" aria-hidden />
-      {trailingContent}
-      <div className="-mx-0.5 flex-1" aria-hidden />
+      {/* Fork: where the work runs, then the model controls, then one flexible gap, so the usage
+          badge always ends the strip, in the same place as in the strip without this context. */}
       {composerControlsHostRef ? (
         <div
           ref={composerControlsHostRef}
           data-composer-context-control
           data-chat-resting-composer-controls-host="true"
-          className="flex min-w-0 items-center justify-end overflow-x-clip overflow-y-visible"
-          // The controls' own width, so the space they leave free centres the usage badge. They
-          // give way long before it does, because only they can fold to icons.
+          className="flex min-w-0 items-center overflow-x-clip overflow-y-visible"
+          // The controls' own width. They give way long before the usage badge does, because
+          // only they can fold to icons.
           style={{ flex: `0 1000 var(${DOCK_CONTROLS_WIDTH}, 100%)` }}
         />
       ) : null}
+      <div className="-mx-0.5 flex-1" aria-hidden />
+      {trailingContent}
     </ComposerSurface.ContextStrip>
   );
 });

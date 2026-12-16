@@ -120,14 +120,14 @@ export function resolveContextStripLabelsCompact(input: {
  * the last resort), the "…" menu, the usage bars, and the account initials.
  */
 export const DOCK_FOLD_ORDER = [
+  // The prompt-cache timer hides first; it only shows when everything else fits.
+  "cache-timer",
   // "Current checkout": its folder icon says it, and the names below need the room.
   "workspace-label",
   // Branch, PR and environment chips: the text folds, the icon stays.
   "context-labels",
   // Effort, access, mode, Build: label to icon, then into the "…" menu, last control first.
   "composer-controls",
-  // The prompt-cache timer hides.
-  "cache-timer",
   // The % and reset figures fold; the bars stay. The badge never grows a second line, which
   // would make the dock taller and push its figures out of line with the other controls.
   "usage-figures",
@@ -163,10 +163,10 @@ export function contextStripFoldUsesCollapsedControls(level: number): boolean {
 
 /** The strip levels each folding part shows on, first and last, keyed by its fold name. */
 export const CONTEXT_STRIP_PART_LEVELS: Record<string, readonly [number, number]> = {
+  timer: [0, contextStripFoldStepLevel("cache-timer") - 1],
   workspace: [0, contextStripFoldStepLevel("workspace-label") - 1],
   // A chip label (`data-composer-label` with no fold name).
   label: [0, contextStripFoldStepLevel("context-labels") - 1],
-  timer: [0, contextStripFoldStepLevel("cache-timer") - 1],
   figures: [0, contextStripFoldStepLevel("usage-figures") - 1],
 };
 

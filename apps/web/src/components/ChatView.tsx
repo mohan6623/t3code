@@ -2384,13 +2384,14 @@ export default function ChatView(props: ChatViewProps) {
       lastRun={activeLatestRun}
     />
   );
+  // Fork: a maximized panel's minimize control sits just before the usage badge, which ends the strip.
   const composerUsageBadge = maximizedComposerShown ? (
     <>
-      {composerUsageStrip}
       <MaximizedComposerMinimizeButton
         shortcutLabel={maximizedComposerShortcutLabel}
         onMinimize={toggleMaximizedComposerStable}
       />
+      {composerUsageStrip}
     </>
   ) : (
     composerUsageStrip

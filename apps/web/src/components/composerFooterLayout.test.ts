@@ -202,19 +202,19 @@ describe("progressive composer controls", () => {
 });
 
 describe("dock priority order", () => {
-  it("folds the context labels, then the controls, the timer, the figures, the name", () => {
+  it("folds the timer, then the context labels, the controls, the figures, the name", () => {
     expect(DOCK_FOLD_ORDER).toEqual([
+      "cache-timer",
       "workspace-label",
       "context-labels",
       "composer-controls",
-      "cache-timer",
       "usage-figures",
       "model-name",
     ]);
     expect(CONTEXT_STRIP_FOLD_STEPS).toEqual([
+      "cache-timer",
       "workspace-label",
       "context-labels",
-      "cache-timer",
       "usage-figures",
     ]);
   });
@@ -227,14 +227,14 @@ describe("dock priority order", () => {
     );
     expect(attributes).toEqual([
       [],
-      ["data-fold-workspace"],
-      ["data-fold-workspace", "data-compact"],
+      ["data-fold-timer"],
+      ["data-fold-workspace", "data-fold-timer"],
       ["data-fold-workspace", "data-compact", "data-fold-timer"],
       ["data-fold-workspace", "data-compact", "data-fold-timer", "data-fold-figures"],
     ]);
   });
 
-  it("lets the composer controls fold before the timer and after the context labels", () => {
+  it("lets the composer controls fold after the context labels and before the figures", () => {
     expect(contextStripFoldUsesCollapsedControls(0)).toBe(false);
     expect(contextStripFoldUsesCollapsedControls(contextStripFoldStepLevel("context-labels"))).toBe(
       true,
@@ -246,9 +246,9 @@ describe("dock priority order", () => {
 
   it("shows every badge part on the levels between its steps", () => {
     expect(CONTEXT_STRIP_PART_LEVELS).toEqual({
-      workspace: [0, 0],
-      label: [0, 1],
-      timer: [0, 2],
+      timer: [0, 0],
+      workspace: [0, 1],
+      label: [0, 2],
       figures: [0, 3],
     });
   });

@@ -14,57 +14,47 @@ import { composerFloatingLayerProps } from "./composerEventScope";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 
-const CONTEXT_SEGMENT_FILL: Record<ContextWindowSegmentKind, string> = {
-  cached: "bg-black/80 dark:bg-white/80",
-  input: "bg-black/50 dark:bg-white/50",
-  output: "bg-black/32 dark:bg-white/32",
-  reasoning: "bg-black/20 dark:bg-white/20",
-  other: "bg-black/80 dark:bg-white/80",
+/** Each token kind's share of the foreground colour; close tones that blend into one bar. */
+const CONTEXT_SEGMENT_TONE: Record<ContextWindowSegmentKind, number> = {
+  cached: 78,
+  input: 62,
+  output: 50,
+  reasoning: 42,
+  other: 78,
 };
 
+/** The fill's tones, each blended from the middle of its token kind's share into the next. */
+function contextFillBackground(usage: ContextWindowSnapshot): string {
+  const segments = contextWindowSegments(usage);
+  const total = segments.reduce((sum, segment) => sum + segment.tokens, 0);
+  const tone = (kind: ContextWindowSegmentKind) =>
+    `color-mix(in srgb, var(--foreground) ${CONTEXT_SEGMENT_TONE[kind]}%, transparent)`;
+  if (segments.length < 2 || total <= 0) return tone(segments[0]?.kind ?? "other");
+  let start = 0;
+  const stops = segments.map((segment) => {
+    const middle = start + segment.tokens / total / 2;
+    start += segment.tokens / total;
+    return `${tone(segment.kind)} ${(middle * 100).toFixed(1)}%`;
+  });
+  return `linear-gradient(to right, ${stops.join(", ")})`;
+}
+
 /**
- * Fork: the details card's context bar, after the redesign's ContextWindowSegments: the used part
- * in tonal segments, the unused part in static dots. Decorative; its row announces the values.
+ * Fork: the details card's context bar, after the redesign's ContextWindowSegments: a thin
+ * rounded track with one rounded fill. Decorative; its row announces the values.
  */
 export function ContextWindowBar({ usage }: { usage: ContextWindowSnapshot }) {
   const used = Math.max(0, Math.min(100, usage.usedPercentage ?? 0));
-  const segments = contextWindowSegments(usage);
-  const largest = segments.reduce(
-    (best, segment, index) => (segment.tokens > (segments[best]?.tokens ?? 0) ? index : best),
-    0,
-  );
-  // A 1px gap and 2px minimum per segment, both shrinking together when the whole fill is tiny;
-  // the largest segment gives up the width the minimums take.
-  const gap = `min(1px, calc(100% / ${Math.max(1, segments.length * 2 - 1)}))`;
-  const available = `(100% - ${Math.max(0, segments.length - 1)} * ${gap})`;
-  const minimum = `min(2px, calc(${available} / ${Math.max(1, segments.length)}))`;
-  const total = segments.reduce((sum, segment) => sum + segment.tokens, 0);
   return (
     <span
       aria-hidden
       data-context-window-bar
-      className="relative block h-1 min-w-0 overflow-hidden rounded-full bg-black/10 dark:bg-white/6 forced-colors:outline"
+      className="block h-1 min-w-0 overflow-hidden rounded-full bg-black/10 dark:bg-white/6 forced-colors:outline"
     >
-      <span className="absolute inset-y-0 start-0 flex" style={{ width: `${used}%`, gap }}>
-        {segments.map((segment, index) => (
-          <span
-            key={segment.kind}
-            className={cn("h-full", CONTEXT_SEGMENT_FILL[segment.kind])}
-            style={{
-              minWidth: minimum,
-              flexGrow: index === largest ? 1 : 0,
-              flexShrink: index === largest ? 1 : 0,
-              flexBasis:
-                index === largest
-                  ? 0
-                  : `max(${minimum}, calc(${available} * ${segment.tokens / Math.max(1, total)}))`,
-            }}
-          />
-        ))}
-      </span>
       <span
-        className="absolute inset-y-0 end-0 text-foreground context-unused-dots"
-        style={{ width: `${100 - used}%` }}
+        // A sliver of use still shows as a dot.
+        className={cn("block h-full rounded-full rtl:-scale-x-100", used > 0 && "min-w-1")}
+        style={{ width: `${used}%`, background: contextFillBackground(usage) }}
       />
     </span>
   );

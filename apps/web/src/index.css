@@ -1707,16 +1707,6 @@ html[data-theme-id]:not([data-theme-id=""]) {
     max-inline-size: min(5.5rem, 100%);
   }
 }
-/* Fork: the context bar's unused part (ThreadDetailsUsage.tsx): static 2px dots every 5px. */
-@utility context-unused-dots {
-  background-image: radial-gradient(
-    circle at 1px 50%,
-    color-mix(in srgb, currentColor 24%, transparent) 1px,
-    transparent 1.25px
-  );
-  background-size: 5px 100%;
-  background-repeat: repeat-x;
-}
 /* Fork: an attached banner leaves its surface to the composer tray (ComposerBanner.tsx), but the
    stash and suggestion lists float above the page in the drawer layer, so they paint an opaque
    card of their own. */

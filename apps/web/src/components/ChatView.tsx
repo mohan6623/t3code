@@ -4843,7 +4843,6 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThreadModelSelection={composerThreadModelSelection}
                                 activeProjectId={activeProject?.id ?? null}
                                 projectName={activeProject?.title}
-                                hasContextWindow={activeContextWindow !== null}
                                 compactThreadUnavailable={compactThreadUnavailable}
                                 compactDisabled={compactDisabled}
                                 compactDisabledReason={compactDisabledReason}

@@ -9513,13 +9513,13 @@
   "d02690dfa6033e39": "Bifoga igen",
   "96519fc477521468": "Ta bort för att skicka",
   "b25366e1da67a99e": "Utkast",
-  "a86d0533b83a8d96": [
+  "e3c4f86b28bbb89c": [
     [
       "count",
       "plural",
       {
-        "one": ["Visa ", ["count"], " bildbilaga till"],
-        "other": ["Visa ", ["count"], " bildbilagor till"]
+        "one": ["Visa alla ", ["count"], " bilagor"],
+        "other": ["Visa alla ", ["count"], " bilagor"]
       }
     ]
   ],

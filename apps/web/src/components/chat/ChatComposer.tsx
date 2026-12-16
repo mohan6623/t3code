@@ -151,7 +151,7 @@ import { ComposerStashMenu } from "./ComposerStashMenu";
 import { useComposerTriggerState } from "./useComposerTriggerState";
 import { useComposerMenuItems } from "./useComposerMenuItems";
 import { useComposerFocusState } from "./useComposerFocusState";
-import { holdLastTextLine, useComposerActionRow } from "./useComposerActionRow";
+import { holdLastTextLine } from "./composerPromptRow";
 import { useComposerMultilinePrompt } from "./useComposerMultilinePrompt";
 import {
   type QueuedAttachmentContextBinding,
@@ -274,7 +274,7 @@ import {
   ComposerAttachmentMediaRow,
   ComposerFilePreviewDialog,
   ComposerQueuedAttachmentRow,
-  ComposerRestingImagePreviews,
+  ComposerAttachmentRail,
 } from "./ComposerAttachmentStrip";
 import {
   CollapsedComposerStopAction,
@@ -573,8 +573,6 @@ export interface ChatComposerProps {
   activeProjectId: ProjectId | null;
   projectName?: string | undefined;
 
-  /** The live snapshot reaches the meter through ComposerContextWindowContext. */
-  hasContextWindow: boolean;
   compactThreadUnavailable: boolean;
   compactDisabled: boolean;
   compactDisabledReason: string | null;
@@ -791,7 +789,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     reportedModelSelection,
     activeProjectId,
     projectName,
-    hasContextWindow,
     compactThreadUnavailable,
     compactDisabled,
     compactDisabledReason,
@@ -3387,36 +3384,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // line, so nothing moves when the composer rests or wakes.
   const restingLayout = isComposerResting || controlsInStrip;
   const showInlineRestingControls = composerControlsCollapsed && restingControlsHost === null;
-  // The width the inline actions take beside the prompt until they are
-  // measured: pr-28, pr-20, or pr-12.
-  const promptActionsWidth =
-    (settings.contextWindowMeterEnabled && hasContextWindow) || reserveContextWindowMeter
-      ? 112
-      : showComposerAttachAction
-        ? 80
-        : 48;
-  const [promptRowElement, setPromptRowElement] = useState<HTMLDivElement | null>(null);
-  const { needsActionRow: promptUsesActionRow, actionsReserve: promptActionsReserve } =
-    useComposerActionRow(
-      restingLayout ? promptRowElement : null,
-      controlsInStrip && !isComposerResting,
-    );
-  // Fork: an awake composer with the strip gives every line the full width; only the last
-  // line keeps clear of the actions, by moving down a line when it would run under them.
-  const promptFlowsAroundActions = controlsInStrip && !isComposerResting;
+  // Fork: with the resting row layout the actions sit in the prompt's own row, in flow, and
+  // wrap under it when the prompt needs the width (see .composer-prompt-row in index.css).
+  // A collapsed mobile composer hides that row, so its actions stay in the footer.
+  const actionsInPromptRow = restingLayout && !isComposerCollapsedMobile;
+  const promptRowValue = activePendingProgress ? activePendingProgress.customAnswer : prompt;
+  const composerRailAttachmentCount =
+    standaloneComposerImages.length + (restingLayout ? composerOtherFiles.length : 0);
+  // A hard break, a wrapped line or a scrolling prompt puts the actions on their own row.
+  const promptRowSplit = !isComposerResting && (promptRowValue.includes("\n") || hasWrappedPrompt);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports the resting state to ChatView's ref before paint
   useLayoutEffect(() => {
     onRestingChange(isComposerResting);
   }, [isComposerResting, onRestingChange]);
-  const showMoreRestingImages = () => {
-    if (isComposerCollapsedMobile) {
-      expandMobileComposer();
-      return;
-    }
-    setIsComposerScrollCollapsed(false);
-    setIsComposerFocused(true);
-    scheduleComposerFocus();
-  };
   // Popovers and menus stack above app modals, so one left open would cover Settings or Usage.
   if ((hiddenThread || speechInput.freezesEditor) && isComposerModelPickerOpen) {
     setIsComposerModelPickerOpen(false);
@@ -4839,17 +4819,27 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ],
   );
 
-  const collapsedComposerImagePreviews =
-    standaloneComposerImages.length > 0 ? (
-      <ComposerRestingImagePreviews
+  // Fork: with the resting row layout, files join the images as previews beside the actions.
+  const composerRailFiles = restingLayout ? composerOtherFiles : [];
+  const composerAttachmentRail =
+    composerRailAttachmentCount > 0 ? (
+      <ComposerAttachmentRail
         images={standaloneComposerImages}
         allImages={composerImages}
+        files={composerRailFiles}
         resolvedTheme={resolvedTheme}
+        supportsAttachmentUploads={supportsAttachmentUploads}
+        maxFileAttachmentBytes={maxFileAttachmentBytes}
+        fileStagingLimit={fileStagingLimit}
+        environmentId={environmentId}
+        attachmentDraftTarget={attachmentDraftTarget}
+        canOperateThread={canOperateThread}
         onExpandImage={onExpandImage}
         onCopySnapshot={copyComposerSnapshotStable}
         onSaveImageEdit={saveComposerImageEditStable}
-        onShowMore={showMoreRestingImages}
+        onPreviewFile={setPreviewFileId}
         onRemoveImage={removeComposerImage}
+        onRemoveFile={removeComposerFileFromDraft}
       />
     ) : null;
   // Built outside the form's JSX so typing, which rebuilds that JSX, leaves them cached.
@@ -4883,7 +4873,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       />
     ) : null;
   const composerAttachmentFileList =
-    !isComposerCollapsedMobile && composerOtherFiles.length > 0 ? (
+    !isComposerCollapsedMobile && !restingLayout && composerOtherFiles.length > 0 ? (
       <ComposerAttachmentFileList
         files={composerOtherFiles}
         resolvedTheme={resolvedTheme}
@@ -4929,6 +4919,87 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : shortcutLabelForCommand(keybindings, "thread.stop", {
         context: { composerEmpty: true, turnRunning: true },
       });
+  const composerActions = (
+    <div
+      data-chat-composer-actions="right"
+      data-chat-composer-transition-actions="true"
+      data-chat-composer-primary-actions-compact={
+        isComposerPrimaryActionsCompact ? "true" : "false"
+      }
+      className={cn(
+        "relative flex shrink-0 flex-nowrap items-center justify-end",
+        actionsInPromptRow ? "gap-1" : "gap-2",
+        actionsInPromptRow &&
+          showMobilePendingAnswerActions &&
+          speechInput.state.phase === "idle" &&
+          "hidden sm:flex",
+      )}
+    >
+      {/* Fork: attachments sit beside the actions, in every composer state. */}
+      {restingLayout ? composerAttachmentRail : null}
+      {composerAttachButton ? (
+        <span data-chat-composer-attach="true" className="flex">
+          {composerAttachButton}
+        </span>
+      ) : null}
+      <ComposerFooterPrimaryActions
+        // Stop state belongs to one thread; the composer stays mounted across threads.
+        key={`${environmentId}:${activeThreadId ?? "new"}`}
+        compact={restingLayout || isComposerPrimaryActionsCompact}
+        canOperateThread={canOperateThread}
+        showContextWindow={settings.contextWindowMeterEnabled}
+        reserveContextWindowMeter={reserveContextWindowMeter}
+        activeThreadModelDisplayName={activeThreadModelDisplayName}
+        pendingAction={pendingPrimaryAction}
+        isRunning={(phase === "running" || phase === "connecting") && !draftRunsLocally}
+        canInterrupt={canInterrupt}
+        runId={activeThread?.runtime?.activeRunId ?? null}
+        followUpBehavior={followUpBehavior}
+        canSteer={canSteer}
+        alternateShortcutLabel={alternateSendShortcutLabel}
+        stopShortcutLabel={stopShortcutLabel}
+        voiceInputActive={voiceInputActive}
+        isSendBusy={isSendBusy}
+        isSendHeld={composerSendHeld}
+        sendDisabledReason={primaryActionSendDisabledReason}
+        isEnvironmentUnavailable={primaryActionEnvironmentUnavailable}
+        isPreparingWorktree={isPreparingWorktree}
+        hasSendableContent={hasMessageToSend || voiceInputActive}
+        canResume={showResumeAction}
+        preserveComposerFocusOnPointerDown={isMobileViewport || isComposerResting}
+        isEditingQueuedMessage={isEditingQueuedMessage}
+        onSubmitMessage={handleSubmitMessageStable}
+        onResume={onResume}
+        onPreviousPendingQuestion={onPreviousActivePendingUserInputQuestion}
+        onInterrupt={handleInterruptPrimaryActionStable}
+        stopRef={footerStopRef}
+        compactBeforeSendTokens={props.resumeCompactionTokens}
+        hideCompactToggle={false}
+        keepFullHistory={props.keepFullHistory}
+        onToggleKeepFullHistory={props.onToggleKeepFullHistory}
+        compactDisabled={compactDisabled || noProviderAvailable || isSendBusy}
+        compactDisabledReason={resolvedCompactDisabledReason}
+        {...(compactCommandAvailable ? { onCompactContext: compactThreadContextStable } : {})}
+      >
+        {speechControls}
+        <VoiceInputSetup
+          environmentId={speechInput.transcriptionEnvironmentId}
+          open={speechInput.setup.open}
+          step={speechInput.setup.step}
+          status={speechInput.status}
+          model={speechInput.setup.model}
+          language={speechInput.setup.language}
+          downloading={speechInput.setup.downloading}
+          error={speechInput.setup.error}
+          onOpenChange={speechInput.setup.setOpen}
+          onRetryCatalog={speechInput.setup.retryCatalog}
+          onDownload={() => void speechInput.setup.download()}
+          onCancelDownload={() => void speechInput.setup.cancelDownload()}
+          onStartRecording={() => void speechInput.setup.startRecording()}
+        />
+      </ComposerFooterPrimaryActions>
+    </div>
+  );
   const composerForm = (
     <form
       ref={composerFormRef}
@@ -5129,7 +5200,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     gt`Ask anything...`
                   )}
                 </button>
-                {collapsedComposerImagePreviews}
+                {composerAttachmentRail}
                 <CollapsedComposerStopAction
                   key={`${environmentId}:${activeThreadId ?? "new"}`}
                   canOperateThread={canOperateThread}
@@ -5194,10 +5265,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               }}
               data-chat-composer-body="true"
               className={cn(
-                "relative px-3 pb-2 sm:px-4",
-                "pt-3.5 sm:pt-4",
+                "relative",
+                actionsInPromptRow ? "ps-3 pe-2 py-1.5" : "px-3 pt-3.5 pb-2 sm:px-4 sm:pt-4",
                 isComposerCollapsedMobile && "hidden",
-                restingLayout && "py-2 sm:py-2",
               )}
             >
               {isStashMenuOpen && !composerMenuOpen && (
@@ -5262,33 +5332,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </div>
 
               <div
-                ref={setPromptRowElement}
+                data-composer-prompt-row={actionsInPromptRow ? "true" : undefined}
+                data-resting={actionsInPromptRow && isComposerResting ? "" : undefined}
+                data-split={actionsInPromptRow && promptRowSplit ? "" : undefined}
+                // The placeholder, shown only while nothing is in the prompt, keeps a wider slot.
+                data-empty={
+                  actionsInPromptRow &&
+                  promptRowValue.length === 0 &&
+                  composerContextRecords.size === 0
+                    ? ""
+                    : undefined
+                }
+                data-compact={
+                  actionsInPromptRow && props.resumeCompactionTokens !== null ? "" : undefined
+                }
+                data-media={actionsInPromptRow && composerRailAttachmentCount > 0 ? "" : undefined}
                 className={cn(
                   "relative transition-opacity duration-150",
                   composerSendHeld && "opacity-65",
-                  restingLayout && "flex min-w-0 gap-1",
-                  controlsInStrip ? "items-end" : restingLayout && "items-center",
-                  // Fork: the last line moves down a line instead of running under the actions.
-                  promptUsesActionRow
-                    ? "pb-8"
-                    : restingLayout &&
-                        !promptFlowsAroundActions &&
-                        promptActionsReserve === null &&
-                        (promptActionsWidth === 112
-                          ? "pr-28"
-                          : promptActionsWidth === 80
-                            ? "pr-20"
-                            : "pr-12"),
+                  actionsInPromptRow && "composer-prompt-row",
                 )}
-                // The send button changes width with its label, so the prompt
-                // keeps clear of the measured actions, not of a fixed width.
-                style={
-                  promptFlowsAroundActions
-                    ? { ["--composer-actions-reserve" as string]: `${promptActionsReserve ?? 0}px` }
-                    : restingLayout && promptActionsReserve !== null
-                      ? { paddingRight: promptActionsReserve }
-                      : undefined
-                }
               >
                 {previewFile && !speechInput.freezesEditor ? (
                   <ComposerFilePreviewDialog
@@ -5326,28 +5389,27 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     buildContextClipboardFragment={buildContextClipboardFragmentStable}
                     importContextFragment={importContextFragmentStable}
                     skills={selectedProviderSkills}
-                    containerClassName={cn(restingLayout && "min-w-0 flex-1")}
+                    containerClassName={cn(
+                      actionsInPromptRow
+                        ? "composer-prompt-slot"
+                        : restingLayout && "min-w-0 flex-1",
+                    )}
                     className={cn(
                       showMobilePendingAnswerActions && "max-sm:pb-12",
                       isComposerResting &&
                         !controlsInStrip &&
                         "my-0 max-h-8 min-h-8 overflow-hidden py-0 whitespace-pre! leading-8",
-                      // One line fills the 2rem row the actions are centred on.
-                      controlsInStrip && "leading-6",
-                      controlsInStrip &&
-                        !isComposerResting &&
-                        "my-0 min-h-8 py-1 prompt-scroll-fade",
-                      // The margin, not padding, fills the row, so no neighbouring line shows there.
-                      controlsInStrip &&
-                        isComposerResting &&
-                        "my-1 h-6 min-h-6 overflow-hidden py-0",
+                      // Fork: the editor, its placeholder and selection share the slot's box,
+                      // with no margin past its edge into the actions.
+                      controlsInStrip && "mx-0 my-0 min-h-6 px-0 py-0 leading-6",
+                      controlsInStrip && !isComposerResting && "prompt-scroll-fade",
+                      controlsInStrip && isComposerResting && "h-6 overflow-hidden",
                       floating && !isComposerResting && "max-h-32",
-                      // The scrollbar of a long prompt sits at the surface edge.
-                      promptFlowsAroundActions && "-me-2.5 pe-2.5",
                     )}
                     placeholderClassName={cn(
-                      restingLayout && "flex items-center overflow-hidden whitespace-nowrap",
-                      promptFlowsAroundActions && "pe-(--composer-actions-reserve)",
+                      // The placeholder is one line, cut with an ellipsis at the slot's end.
+                      restingLayout && "truncate",
+                      controlsInStrip && "leading-6",
                       isComposerResting && !controlsInStrip && "leading-8",
                     )}
                     onChange={onPromptChangeStable}
@@ -5439,6 +5501,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     />
                   </div>
                 ) : null}
+                {actionsInPromptRow ? composerActions : null}
               </div>
             </div>
 
@@ -5446,11 +5509,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               message={providerInputSubmissionError?.message ?? composerSubmissionError}
             />
 
-            {isComposerCollapsedMobile &&
-            speechInput.state.phase === "idle" &&
-            // A model download reports in this footer, and its failure opens the setup dialog from it.
-            speechDownload === null &&
-            !speechInput.setup.open ? null : (
+            {actionsInPromptRow ||
+            (isComposerCollapsedMobile &&
+              speechInput.state.phase === "idle" &&
+              // A model download reports in this footer, and its failure opens the setup dialog from it.
+              speechDownload === null &&
+              !speechInput.setup.open) ? null : (
               <div
                 data-chat-composer-footer="true"
                 data-chat-composer-footer-compact={isComposerFooterCompact ? "true" : "false"}
@@ -5461,9 +5525,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   showMobilePendingAnswerActions &&
                     speechInput.state.phase === "idle" &&
                     "hidden sm:flex",
-                  restingLayout && "absolute right-px z-10 h-12 w-auto gap-0 py-0 sm:gap-0 sm:py-0",
-                  restingLayout &&
-                    (showInlineRestingControls ? "bottom-[calc(2rem+1px)]" : "bottom-px"),
                 )}
               >
                 <div
@@ -5478,80 +5539,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   {composerControlsCollapsed ? null : composerControls}
                 </div>
 
-                <div
-                  data-chat-composer-actions="right"
-                  data-chat-composer-transition-actions="true"
-                  data-chat-composer-primary-actions-compact={
-                    isComposerPrimaryActionsCompact ? "true" : "false"
-                  }
-                  className="relative flex shrink-0 flex-nowrap items-center justify-end gap-2"
-                >
-                  {/* Fork: image attachments sit beside the actions, in every composer state. */}
-                  {restingLayout ? collapsedComposerImagePreviews : null}
-                  {composerAttachButton ? (
-                    <span data-chat-composer-attach="true" className="flex">
-                      {composerAttachButton}
-                    </span>
-                  ) : null}
-                  <ComposerFooterPrimaryActions
-                    // Stop state belongs to one thread; the composer stays mounted across threads.
-                    key={`${environmentId}:${activeThreadId ?? "new"}`}
-                    compact={restingLayout || isComposerPrimaryActionsCompact}
-                    canOperateThread={canOperateThread}
-                    showContextWindow={settings.contextWindowMeterEnabled}
-                    reserveContextWindowMeter={reserveContextWindowMeter}
-                    activeThreadModelDisplayName={activeThreadModelDisplayName}
-                    pendingAction={pendingPrimaryAction}
-                    isRunning={(phase === "running" || phase === "connecting") && !draftRunsLocally}
-                    canInterrupt={canInterrupt}
-                    runId={activeThread?.runtime?.activeRunId ?? null}
-                    followUpBehavior={followUpBehavior}
-                    canSteer={canSteer}
-                    alternateShortcutLabel={alternateSendShortcutLabel}
-                    stopShortcutLabel={stopShortcutLabel}
-                    voiceInputActive={voiceInputActive}
-                    isSendBusy={isSendBusy}
-                    isSendHeld={composerSendHeld}
-                    sendDisabledReason={primaryActionSendDisabledReason}
-                    isEnvironmentUnavailable={primaryActionEnvironmentUnavailable}
-                    isPreparingWorktree={isPreparingWorktree}
-                    hasSendableContent={hasMessageToSend || voiceInputActive}
-                    canResume={showResumeAction}
-                    preserveComposerFocusOnPointerDown={isMobileViewport || isComposerResting}
-                    isEditingQueuedMessage={isEditingQueuedMessage}
-                    onSubmitMessage={handleSubmitMessageStable}
-                    onResume={onResume}
-                    onPreviousPendingQuestion={onPreviousActivePendingUserInputQuestion}
-                    onInterrupt={handleInterruptPrimaryActionStable}
-                    stopRef={footerStopRef}
-                    compactBeforeSendTokens={props.resumeCompactionTokens}
-                    hideCompactToggle={false}
-                    keepFullHistory={props.keepFullHistory}
-                    onToggleKeepFullHistory={props.onToggleKeepFullHistory}
-                    compactDisabled={compactDisabled || noProviderAvailable || isSendBusy}
-                    compactDisabledReason={resolvedCompactDisabledReason}
-                    {...(compactCommandAvailable
-                      ? { onCompactContext: compactThreadContextStable }
-                      : {})}
-                  >
-                    {speechControls}
-                    <VoiceInputSetup
-                      environmentId={speechInput.transcriptionEnvironmentId}
-                      open={speechInput.setup.open}
-                      step={speechInput.setup.step}
-                      status={speechInput.status}
-                      model={speechInput.setup.model}
-                      language={speechInput.setup.language}
-                      downloading={speechInput.setup.downloading}
-                      error={speechInput.setup.error}
-                      onOpenChange={speechInput.setup.setOpen}
-                      onRetryCatalog={speechInput.setup.retryCatalog}
-                      onDownload={() => void speechInput.setup.download()}
-                      onCancelDownload={() => void speechInput.setup.cancelDownload()}
-                      onStartRecording={() => void speechInput.setup.startRecording()}
-                    />
-                  </ComposerFooterPrimaryActions>
-                </div>
+                {actionsInPromptRow ? null : composerActions}
               </div>
             )}
             {showInlineRestingControls ? (

@@ -183,6 +183,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
    the variables and Settings -> Appearance can override them at runtime. The
    default stacks are mirrored in `appearanceFonts.ts`. */
 @theme {
+  /* Fork: the composer's wide band, read as @composer-wide/composer-surface. */
+  --container-composer-wide: 40rem;
   --font-sans:
     -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", system-ui, sans-serif;
   --font-mono:
@@ -1629,6 +1631,67 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --spacing: 0.2125rem;
   --text-xs: 0.6875rem;
   --text-sm: 0.6875rem;
+}
+/* Fork: the composer's prompt and its actions share one wrapping row (ChatComposer.tsx). The
+   prompt keeps its one-line width beside the actions while that fits, and the actions wrap
+   under it when it does not, so neither ever covers the other. */
+.composer-prompt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.5rem;
+  row-gap: 0.25rem;
+  min-height: 1.75rem;
+}
+/* The prompt takes nearly all the free space beside the actions. On a row of their own, the
+   actions take it instead, so the attachments start the row and the send button ends it. */
+.composer-prompt-row > .composer-prompt-slot {
+  flex: 1000 1 auto;
+  min-inline-size: min(7rem, 100%);
+  max-inline-size: 100%;
+}
+.composer-prompt-row[data-empty] > .composer-prompt-slot {
+  flex-basis: 9.5rem;
+}
+.composer-prompt-row[data-split] > .composer-prompt-slot {
+  flex-basis: 100%;
+}
+/* A resting prompt is clamped to one line, so it shrinks instead of wrapping the actions. */
+.composer-prompt-row[data-resting] {
+  flex-wrap: nowrap;
+}
+.composer-prompt-row > [data-chat-composer-actions] {
+  flex-grow: 1;
+}
+.composer-prompt-row[data-resting] > .composer-prompt-slot {
+  flex-basis: 0;
+  min-inline-size: 0;
+}
+/* Narrow composers start the actions on their own row when Compact, and attachments, would leave
+   the prompt only a few words. */
+@container composer-surface (width < 32rem) {
+  .composer-prompt-row[data-compact][data-media]:not([data-resting]) > .composer-prompt-slot {
+    flex-basis: 100%;
+  }
+}
+@container composer-surface (width < 22rem) {
+  .composer-prompt-row[data-compact]:not([data-resting]) > .composer-prompt-slot {
+    flex-basis: 100%;
+  }
+}
+@container composer-surface (width < 20rem) {
+  .composer-prompt-row:not([data-resting]) > .composer-prompt-slot {
+    flex-basis: 100%;
+  }
+}
+/* Fork: an attached file's chip in the prompt stays a short atom, cut in the middle. */
+.composer-tiptap [data-slot="context-chip"]:has(> [data-attachment-label]) {
+  max-inline-size: min(9rem, 100%);
+}
+@container composer-surface (width < 40rem) {
+  .composer-tiptap [data-slot="context-chip"]:has(> [data-attachment-label]) {
+    max-inline-size: min(5.5rem, 100%);
+  }
 }
 @utility surface-composer-tray {
   background: var(--composer-tray-fill);

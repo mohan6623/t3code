@@ -553,7 +553,7 @@ it("Enter on an empty prompt resumes an interrupted thread", async () => {
 });
 
 // Fork: the floating composer over a maximized panel.
-it("a wide composer gives the prompt the full width, over a maximized panel too", async () => {
+it("keeps the prompt clear of the actions, over a maximized panel too", async () => {
   const style = document.createElement("style");
   style.textContent = stylesheet;
   document.head.append(style);
@@ -576,25 +576,27 @@ it("a wide composer gives the prompt the full width, over a maximized panel too"
   });
   const editor = page.getByTestId("composer-editor");
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
-  const promptReachesUnderActions = () => {
+  // Fork: the actions sit beside a one-line prompt and under a longer one, never over it.
+  const actionsPlacement = () => {
     const actions = document.querySelector('[data-chat-composer-actions="right"]');
     expect(actions).not.toBeNull();
     const prompt = editor.element().getBoundingClientRect();
-    expect(prompt.width).toBeGreaterThan(480);
-    return prompt.right > actions!.getBoundingClientRect().left;
+    const box = actions!.getBoundingClientRect();
+    if (box.top >= prompt.bottom) return "below";
+    return prompt.right <= box.left ? "beside" : "overlapping";
   };
 
-  // Fork: one line too; only its last line keeps clear of the actions.
   await act(() => useComposerDraftStore.getState().setPrompt(threadRef, "One line"));
-  await vi.waitFor(() => expect(promptReachesUnderActions()).toBe(true));
+  await vi.waitFor(() => expect(actionsPlacement()).toBe("beside"));
   await act(() => useComposerDraftStore.getState().setPrompt(threadRef, "First\n\nSecond"));
-  await vi.waitFor(() => expect(promptReachesUnderActions()).toBe(true));
+  await vi.waitFor(() => expect(actionsPlacement()).toBe("below"));
+  expect(editor.element().getBoundingClientRect().width).toBeGreaterThan(480);
 
   await act(() => {
     useRightPanelStore.getState().open(threadRef, "files");
     useRightPanelStore.getState().setMaximized(threadRef, true);
   });
-  await vi.waitFor(() => expect(promptReachesUnderActions()).toBe(true));
+  await vi.waitFor(() => expect(actionsPlacement()).toBe("below"));
 });
 
 it("Escape in the empty composer shows Stop as Stopping, like a click", async () => {

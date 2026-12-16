@@ -9651,13 +9651,13 @@
   "d02690dfa6033e39": "Erneut anhängen",
   "96519fc477521468": "Zum Senden entfernen",
   "b25366e1da67a99e": "Entwurf",
-  "a86d0533b83a8d96": [
+  "e3c4f86b28bbb89c": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " weiteren Bildanhang anzeigen"],
-        "other": [["count"], " weitere Bildanhänge anzeigen"]
+        "one": ["Alle ", ["count"], " Anhänge anzeigen"],
+        "other": ["Alle ", ["count"], " Anhänge anzeigen"]
       }
     ]
   ],

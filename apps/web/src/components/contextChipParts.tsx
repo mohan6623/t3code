@@ -5,7 +5,7 @@ import { type ComponentProps, type CSSProperties, type MouseEvent, type ReactNod
 
 import { PULL_REQUEST_STATE_PRESENTATION } from "~/components/pullRequest/pullRequestIcons";
 import type { PullRequestContextDisplayState } from "~/lib/composerContextRecords";
-import { middleTruncateAttachmentName } from "./composerInlineChip";
+import { middleTruncateAttachmentName, splitAttachmentNameTail } from "./composerInlineChip";
 import { PullRequestContextDetails } from "./PullRequestContextDetails";
 import { ContextChip, ContextChipLabel, type ContextChipKind } from "./ContextChip";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "./ui/popover";
@@ -147,9 +147,12 @@ export function PullRequestChip(props: {
 
 /** An attachment where it was placed in the text: its name in the text's own color. */
 function AttachmentReferenceLabel(props: { name: string; suffix?: string | null | undefined }) {
+  // Fork: a capped chip cuts its name in the middle, so the extension stays readable.
+  const [head, tail] = splitAttachmentNameTail(middleTruncateAttachmentName(props.name));
   return (
-    <ContextChipLabel>
-      {middleTruncateAttachmentName(props.name)}
+    <ContextChipLabel data-attachment-label className="flex">
+      <span className="min-w-0 truncate">{head}</span>
+      {tail ? <span className="shrink-0">{tail}</span> : null}
       {props.suffix ? <span className="ms-[0.33em] text-3xs">{props.suffix}</span> : null}
     </ContextChipLabel>
   );

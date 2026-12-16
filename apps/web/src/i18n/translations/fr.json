@@ -9619,13 +9619,13 @@
   "d02690dfa6033e39": "Joindre à nouveau",
   "96519fc477521468": "Retirez pour envoyer",
   "b25366e1da67a99e": "Brouillon",
-  "a86d0533b83a8d96": [
+  "e3c4f86b28bbb89c": [
     [
       "count",
       "plural",
       {
-        "one": ["Afficher ", ["count"], " image jointe de plus"],
-        "other": ["Afficher ", ["count"], " images jointes de plus"]
+        "one": ["Afficher les ", ["count"], " pièces jointes"],
+        "other": ["Afficher les ", ["count"], " pièces jointes"]
       }
     ]
   ],

@@ -11,12 +11,53 @@ import {
   resolveContextStripLabelsCompact,
 } from "./BranchToolbar.logic";
 import {
+  getComposerAttachmentPreviewCounts,
   resolveComposerTimelineInset,
   resolveRestingComposerControlsCollapsedWidth,
   resolveRestingComposerControlsLayout,
   resolveRestingComposerControlsMinimumWidth,
   resolveRestingComposerControlsNaturalWidth,
 } from "./composerFooterLayout";
+
+describe("getComposerAttachmentPreviewCounts", () => {
+  it("counts every attachment once, as a preview or in +N", () => {
+    for (const count of [0, 1, 2, 3, 4, 7]) {
+      const { wide, narrow } = getComposerAttachmentPreviewCounts(count);
+      expect(wide.visibleCount + wide.overflowCount).toBe(count);
+      expect(narrow.visibleCount + narrow.overflowCount).toBe(count);
+    }
+  });
+
+  it("shows up to three previews when wide, then two and +N so +N is never one", () => {
+    expect(getComposerAttachmentPreviewCounts(3).wide).toEqual({
+      visibleCount: 3,
+      overflowCount: 0,
+    });
+    expect(getComposerAttachmentPreviewCounts(4).wide).toEqual({
+      visibleCount: 2,
+      overflowCount: 2,
+    });
+    expect(getComposerAttachmentPreviewCounts(9).wide).toEqual({
+      visibleCount: 2,
+      overflowCount: 7,
+    });
+  });
+
+  it("shows the first preview and +N when narrow", () => {
+    expect(getComposerAttachmentPreviewCounts(0).narrow).toEqual({
+      visibleCount: 0,
+      overflowCount: 0,
+    });
+    expect(getComposerAttachmentPreviewCounts(1).narrow).toEqual({
+      visibleCount: 1,
+      overflowCount: 0,
+    });
+    expect(getComposerAttachmentPreviewCounts(3).narrow).toEqual({
+      visibleCount: 1,
+      overflowCount: 2,
+    });
+  });
+});
 
 describe("resolveComposerTimelineInset", () => {
   it("keeps timeline padding stable when the model-only strip appears on collapse", () => {

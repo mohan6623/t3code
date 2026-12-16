@@ -9414,13 +9414,13 @@
   "d02690dfa6033e39": "Attach again",
   "96519fc477521468": "Remove to send",
   "b25366e1da67a99e": "Draft",
-  "a86d0533b83a8d96": [
+  "e3c4f86b28bbb89c": [
     [
       "count",
       "plural",
       {
-        "one": ["Show ", ["count"], " more image attachment"],
-        "other": ["Show ", ["count"], " more image attachments"]
+        "one": ["Show all ", ["count"], " attachment"],
+        "other": ["Show all ", ["count"], " attachments"]
       }
     ]
   ],

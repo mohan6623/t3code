@@ -10537,15 +10537,15 @@
   "d02690dfa6033e39": "Załącz ponownie",
   "96519fc477521468": "Usuń, aby wysłać",
   "b25366e1da67a99e": "Szkic",
-  "a86d0533b83a8d96": [
+  "e3c4f86b28bbb89c": [
     [
       "count",
       "plural",
       {
-        "few": ["Pokaż jeszcze ", ["count"], " załączniki graficzne"],
-        "many": ["Pokaż jeszcze ", ["count"], " załączników graficznych"],
-        "one": ["Pokaż jeszcze ", ["count"], " załącznik graficzny"],
-        "other": ["Pokaż jeszcze ", ["count"], " załączników graficznych"]
+        "few": ["Pokaż wszystkie ", ["count"], " załączniki"],
+        "many": ["Pokaż wszystkie ", ["count"], " załączników"],
+        "one": ["Pokaż ", ["count"], " załącznik"],
+        "other": ["Pokaż wszystkie ", ["count"], " załącznika"]
       }
     ]
   ],

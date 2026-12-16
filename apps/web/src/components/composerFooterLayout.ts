@@ -1,15 +1,31 @@
 const COMPOSER_FOOTER_COMPACT_BREAKPOINT_PX = 620;
 const COMPOSER_FOOTER_WIDE_ACTIONS_COMPACT_BREAKPOINT_PX = 780;
-const RESTING_COMPOSER_IMAGE_THUMBNAIL_LIMIT = 3;
+const WIDE_COMPOSER_ATTACHMENT_PREVIEW_LIMIT = 3;
 
-export function getRestingComposerImagePreviewCounts(imageCount: number): {
-  visibleCount: number;
-  overflowCount: number;
+export interface ComposerAttachmentPreviewBand {
+  /** Previews shown, from the first attachment. */
+  readonly visibleCount: number;
+  /** The +N count: every attachment without a preview of its own. */
+  readonly overflowCount: number;
+}
+
+/**
+ * Fork: how many 28px previews sit beside the composer's actions. A wide composer shows up to
+ * three, or two and +N from four on, so +N never stands for a single item. A narrow one shows
+ * the first and +N. The composer's container width picks the band in CSS.
+ */
+export function getComposerAttachmentPreviewCounts(count: number): {
+  readonly wide: ComposerAttachmentPreviewBand;
+  readonly narrow: ComposerAttachmentPreviewBand;
 } {
-  const visibleCount = Math.min(imageCount, RESTING_COMPOSER_IMAGE_THUMBNAIL_LIMIT);
+  const wideVisible =
+    count <= WIDE_COMPOSER_ATTACHMENT_PREVIEW_LIMIT
+      ? count
+      : WIDE_COMPOSER_ATTACHMENT_PREVIEW_LIMIT - 1;
+  const narrowVisible = Math.min(count, 1);
   return {
-    visibleCount,
-    overflowCount: Math.max(0, imageCount - visibleCount),
+    wide: { visibleCount: wideVisible, overflowCount: count - wideVisible },
+    narrow: { visibleCount: narrowVisible, overflowCount: count - narrowVisible },
   };
 }
 

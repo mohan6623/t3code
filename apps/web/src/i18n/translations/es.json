@@ -9557,13 +9557,13 @@
   "d02690dfa6033e39": "Volver a adjuntar",
   "96519fc477521468": "Quítalo para enviar",
   "b25366e1da67a99e": "Borrador",
-  "a86d0533b83a8d96": [
+  "e3c4f86b28bbb89c": [
     [
       "count",
       "plural",
       {
-        "one": ["Mostrar ", ["count"], " imagen adjunta más"],
-        "other": ["Mostrar ", ["count"], " imágenes adjuntas más"]
+        "one": ["Mostrar los ", ["count"], " adjuntos"],
+        "other": ["Mostrar los ", ["count"], " adjuntos"]
       }
     ]
   ],

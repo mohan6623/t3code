@@ -18,7 +18,7 @@ import {
   PlayIcon,
   XIcon,
 } from "lucide-react";
-import { type ComponentProps, type Ref, useLayoutEffect, useRef } from "react";
+import { type ComponentProps, type Ref, useLayoutEffect, useRef, useState } from "react";
 
 import {
   type ComposerFileAttachment,
@@ -41,7 +41,7 @@ import {
   shouldAnimateSnapShotArrival,
 } from "../../lib/snapShotAnimation";
 import { cn } from "~/lib/utils";
-import { getRestingComposerImagePreviewCounts } from "../composerFooterLayout";
+import { getComposerAttachmentPreviewCounts } from "../composerFooterLayout";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { AttachmentFilePreview } from "../files/AttachmentFilePreview";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
@@ -49,6 +49,7 @@ import { AttachmentImage } from "../media/AttachmentImage";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { ComposerImageThumbnail } from "./ComposerImageThumbnail";
 import { isQueuedFileAttachment } from "./queuedMessageEdit";
 import { fileFitsUploadLimit } from "./composerAttachmentFiles";
@@ -515,7 +516,9 @@ export function ComposerAttachmentFileList({
   canOperateThread,
   onPreviewFile,
   onRemoveFile,
+  className,
 }: {
+  readonly className?: string;
   readonly files: ReadonlyArray<ComposerFileAttachment>;
   readonly resolvedTheme: "light" | "dark";
   readonly supportsAttachmentUploads: boolean;
@@ -532,7 +535,7 @@ export function ComposerAttachmentFileList({
   const locale = useFormattingLocale();
   const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
   return (
-    <div className="mb-3 flex flex-col gap-1">
+    <div className={cn("mb-3 flex flex-col gap-1", className)}>
       {files.map((file) => {
         const fileCanUpload =
           supportsAttachmentUploads &&
@@ -660,110 +663,274 @@ export function ComposerFilePreviewDialog({
 }
 
 /** Thumbnails beside the single-line prompt while the composer rests. */
-export function ComposerRestingImagePreviews({
+const RAIL_TILE_CLASS =
+  "relative flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border/70 bg-muted/60 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+// Fork: which band shows a preview or count; the composer's width picks the band.
+const WIDE_ONLY_CLASS = "@max-composer-wide/composer-surface:hidden";
+const NARROW_ONLY_CLASS = "@composer-wide/composer-surface:hidden";
+
+function bandClassName(
+  index: number,
+  counts: ReturnType<typeof getComposerAttachmentPreviewCounts>,
+) {
+  const wide = index < counts.wide.visibleCount;
+  const narrow = index < counts.narrow.visibleCount;
+  return wide && narrow
+    ? undefined
+    : wide
+      ? WIDE_ONLY_CLASS
+      : narrow
+        ? NARROW_ONLY_CLASS
+        : "hidden";
+}
+
+function RailImageThumbnail({
+  image,
+  resolvedTheme,
+}: {
+  readonly image: ComposerImageAttachment;
+  readonly resolvedTheme: "light" | "dark";
+}) {
+  const icon = (
+    <PierreEntryIcon
+      pathValue={image.name}
+      kind="file"
+      theme={resolvedTheme}
+      className="m-auto size-3.5"
+    />
+  );
+  if (!image.previewUrl) return icon;
+  return (
+    <ComposerImageThumbnail
+      file={image.file}
+      alt=""
+      className="size-full object-cover"
+      fallback={
+        isHeicImageFile({ name: image.name, type: image.mimeType }) ? (
+          <AttachmentImage
+            name={image.name}
+            mimeType={image.mimeType}
+            src={image.previewUrl}
+            alt=""
+            className="size-full object-cover"
+          />
+        ) : (
+          icon
+        )
+      }
+    />
+  );
+}
+
+/**
+ * Fork: the composer's attachments as 28px previews beside its actions, the same footprint for
+ * images and files. +N opens the whole list, where every item can be previewed or removed.
+ */
+export function ComposerAttachmentRail({
   images,
   allImages,
+  files,
   resolvedTheme,
+  supportsAttachmentUploads,
+  maxFileAttachmentBytes,
+  fileStagingLimit,
+  environmentId,
+  attachmentDraftTarget,
+  canOperateThread,
   onExpandImage,
   onCopySnapshot,
   onSaveImageEdit,
-  onShowMore,
+  onPreviewFile,
   onRemoveImage,
+  onRemoveFile,
 }: {
   readonly images: ReadonlyArray<ComposerImageAttachment>;
   readonly allImages: ReadonlyArray<ComposerImageAttachment>;
+  readonly files: ReadonlyArray<ComposerFileAttachment>;
   readonly resolvedTheme: "light" | "dark";
+  readonly supportsAttachmentUploads: boolean;
+  readonly maxFileAttachmentBytes: number | null;
+  readonly fileStagingLimit: number | null;
+  readonly environmentId: EnvironmentId;
+  readonly attachmentDraftTarget: ScopedThreadRef | DraftId;
+  readonly canOperateThread: boolean;
   readonly onCopySnapshot: (imageId: string) => Promise<void>;
   readonly onSaveImageEdit: (imageId: string, file: File) => Promise<EditedImage | null>;
   readonly onExpandImage: (preview: ExpandedImagePreview) => void;
-  readonly onShowMore: () => void;
-  /** Fork: the thumbnails are the only view of an image while the strip is mounted. */
-  readonly onRemoveImage?: (imageId: string) => void;
+  readonly onPreviewFile: (fileId: string) => void;
+  readonly onRemoveImage: (imageId: string) => void;
+  readonly onRemoveFile: (fileId: string) => void;
 }) {
   const gt = useGT();
-  const counts = getRestingComposerImagePreviewCounts(images.length);
-  const visibleImages = images.slice(0, counts.visibleCount);
-  return (
-    <div data-chat-composer-resting-images="true" className="flex shrink-0 items-center gap-1 ps-1">
-      {visibleImages.map((image) => (
-        <span key={image.id} className="group/resting-image relative flex shrink-0">
-          <button
-            type="button"
-            className="relative size-7 shrink-0 cursor-zoom-in overflow-hidden rounded-md border border-border/70 bg-muted/60"
-            aria-label={gt`Preview ${{ name: image.name }}`}
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={() => {
-              const preview = buildExpandedImagePreview(
-                allImages,
-                image.id,
-                onCopySnapshot,
-                onSaveImageEdit,
-              );
-              if (preview) onExpandImage(preview);
-            }}
-          >
-            {image.previewUrl ? (
-              <ComposerImageThumbnail
-                file={image.file}
-                alt=""
-                className="size-full object-cover"
-                fallback={
-                  isHeicImageFile({ name: image.name, type: image.mimeType }) ? (
-                    <AttachmentImage
-                      name={image.name}
-                      mimeType={image.mimeType}
-                      src={image.previewUrl}
-                      alt=""
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    <PierreEntryIcon
-                      pathValue={image.name}
-                      kind="file"
-                      theme={resolvedTheme}
-                      className="m-auto size-3.5"
-                    />
-                  )
-                }
-              />
-            ) : (
-              <PierreEntryIcon
-                pathValue={image.name}
-                kind="file"
-                theme={resolvedTheme}
-                className="m-auto size-3.5"
-              />
-            )}
-          </button>
-          {onRemoveImage ? (
-            <button
-              type="button"
-              className="absolute -end-1 -top-1 flex size-3.5 cursor-pointer items-center justify-center rounded-full bg-foreground text-background opacity-0 outline-none transition-opacity group-hover/resting-image:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
-              aria-label={gt`Remove ${{ name: image.name }}`}
-              onPointerDown={(event) => event.preventDefault()}
-              onClick={() => onRemoveImage(image.id)}
-            >
-              <XIcon aria-hidden="true" className="size-2.5" />
-            </button>
-          ) : null}
-        </span>
-      ))}
-      {counts.overflowCount > 0 ? (
+  const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
+  const [listOpen, setListOpen] = useState(false);
+  const total = images.length + files.length;
+  // Removing the last hidden item leaves nothing behind +N, so the list closes with it.
+  if (listOpen && total <= 1) setListOpen(false);
+  const counts = getComposerAttachmentPreviewCounts(total);
+  const expandImage = (imageId: string) => {
+    const preview = buildExpandedImagePreview(allImages, imageId, onCopySnapshot, onSaveImageEdit);
+    if (preview) onExpandImage(preview);
+  };
+  const removeButton = (name: string, onRemove: () => void) => (
+    <button
+      type="button"
+      className="absolute -end-1 -top-1 flex size-3.5 cursor-pointer items-center justify-center rounded-full bg-foreground text-background opacity-0 outline-none transition-opacity group-hover/rail-item:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+      aria-label={gt`Remove ${{ name }}`}
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={onRemove}
+    >
+      <XIcon aria-hidden="true" className="size-2.5" />
+    </button>
+  );
+  const tiles = [
+    ...images.map((image) => (
+      <span key={image.id} className="group/rail-item relative flex shrink-0">
         <button
           type="button"
-          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border/70 bg-muted/60 font-medium text-secondary-label text-xs tabular-nums outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
-          aria-label={gt`${plural(
-            { count: counts.overflowCount },
-            {
-              one: part`Show ${{ count: counts.overflowCount }} more image attachment`,
-              other: part`Show ${{ count: counts.overflowCount }} more image attachments`,
-            },
-          )}`}
+          className={cn(RAIL_TILE_CLASS, "cursor-zoom-in")}
+          aria-label={gt`Preview ${{ name: image.name }}`}
           onPointerDown={(event) => event.preventDefault()}
-          onClick={onShowMore}
+          onClick={() => expandImage(image.id)}
         >
-          +{counts.overflowCount}
+          <RailImageThumbnail image={image} resolvedTheme={resolvedTheme} />
         </button>
+        {removeButton(image.name, () => onRemoveImage(image.id))}
+      </span>
+    )),
+    ...files.map((file) => {
+      const needsAttention =
+        composerFileNeedsReattach(file) || uploadsByImageId[file.id]?.status === "failed";
+      return (
+        <span key={file.id} className="group/rail-item relative flex shrink-0">
+          <button
+            type="button"
+            className={cn(RAIL_TILE_CLASS, "cursor-pointer")}
+            aria-label={gt`Preview ${{ name: file.name }}`}
+            onPointerDown={(event) => event.preventDefault()}
+            // A file that must be attached again or failed to upload has its fix in the list.
+            onClick={() => (needsAttention ? setListOpen(true) : onPreviewFile(file.id))}
+          >
+            <PierreEntryIcon
+              pathValue={file.name}
+              kind="file"
+              theme={resolvedTheme}
+              className="m-auto size-3.5"
+            />
+            {needsAttention ? (
+              <CircleAlertIcon
+                aria-hidden="true"
+                className="absolute end-0.5 bottom-0.5 size-2.5 text-destructive-foreground"
+              />
+            ) : null}
+          </button>
+          {removeButton(file.name, () => onRemoveFile(file.id))}
+        </span>
+      );
+    }),
+  ];
+  return (
+    <div
+      data-chat-composer-resting-images="true"
+      className="me-auto flex shrink-0 items-center gap-0.75 pe-1"
+    >
+      {tiles.map((tile, index) => {
+        const className = bandClassName(index, counts);
+        return className ? (
+          <span key={tile.key} className={cn("flex", className)}>
+            {tile}
+          </span>
+        ) : (
+          tile
+        );
+      })}
+      {counts.narrow.overflowCount > 0 ? (
+        <Popover open={listOpen} onOpenChange={setListOpen}>
+          <PopoverTrigger
+            render={
+              <button
+                type="button"
+                className={cn(
+                  RAIL_TILE_CLASS,
+                  "cursor-pointer font-medium text-secondary-label text-xs tabular-nums hover:bg-muted",
+                  counts.wide.overflowCount === 0 && NARROW_ONLY_CLASS,
+                )}
+              />
+            }
+            aria-label={gt`${plural(
+              { count: total },
+              {
+                one: part`Show all ${{ count: total }} attachment`,
+                other: part`Show all ${{ count: total }} attachments`,
+              },
+            )}`}
+            onPointerDown={(event) => event.preventDefault()}
+          >
+            {counts.wide.overflowCount > 0 ? (
+              <span className={NARROW_ONLY_CLASS}>+{counts.narrow.overflowCount}</span>
+            ) : null}
+            {counts.wide.overflowCount > 0 ? (
+              <span className={WIDE_ONLY_CLASS}>+{counts.wide.overflowCount}</span>
+            ) : (
+              <span>+{counts.narrow.overflowCount}</span>
+            )}
+          </PopoverTrigger>
+          <PopoverPopup
+            side="top"
+            align="end"
+            padding="compact"
+            className="w-56"
+            {...composerFloatingLayerProps}
+          >
+            <div className="flex flex-col gap-0.5">
+              {images.map((image) => (
+                <div key={image.id} className="flex min-w-0 items-center gap-2 text-sm">
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 items-center gap-2 rounded-md py-0.5 text-start outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    onClick={() => {
+                      setListOpen(false);
+                      expandImage(image.id);
+                    }}
+                  >
+                    <span className={cn(RAIL_TILE_CLASS, "size-6")}>
+                      <RailImageThumbnail image={image} resolvedTheme={resolvedTheme} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate" dir={textDirection(image.name)}>
+                      {image.name}
+                    </span>
+                  </button>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={() => onRemoveImage(image.id)}
+                    aria-label={gt`Remove ${{ name: image.name }}`}
+                  >
+                    <XIcon />
+                  </Button>
+                </div>
+              ))}
+              {files.length > 0 ? (
+                <ComposerAttachmentFileList
+                  files={files}
+                  resolvedTheme={resolvedTheme}
+                  supportsAttachmentUploads={supportsAttachmentUploads}
+                  maxFileAttachmentBytes={maxFileAttachmentBytes}
+                  fileStagingLimit={fileStagingLimit}
+                  environmentId={environmentId}
+                  attachmentDraftTarget={attachmentDraftTarget}
+                  canOperateThread={canOperateThread}
+                  className="mb-0"
+                  onPreviewFile={(fileId) => {
+                    setListOpen(false);
+                    onPreviewFile(fileId);
+                  }}
+                  onRemoveFile={onRemoveFile}
+                />
+              ) : null}
+            </div>
+          </PopoverPopup>
+        </Popover>
       ) : null}
     </div>
   );

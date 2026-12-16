@@ -9597,13 +9597,13 @@
   "d02690dfa6033e39": "Anexar novamente",
   "96519fc477521468": "Remova para enviar",
   "b25366e1da67a99e": "Rascunho",
-  "a86d0533b83a8d96": [
+  "e3c4f86b28bbb89c": [
     [
       "count",
       "plural",
       {
-        "one": ["Mostrar mais ", ["count"], " imagem anexada"],
-        "other": ["Mostrar mais ", ["count"], " imagens anexadas"]
+        "one": ["Mostrar todos os ", ["count"], " anexos"],
+        "other": ["Mostrar todos os ", ["count"], " anexos"]
       }
     ]
   ],

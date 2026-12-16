@@ -1,4 +1,5 @@
 import { ClientSettingsSchema, type ClientSettings } from "@t3tools/contracts";
+import { decodeClientSettingsJson } from "@t3tools/shared/clientSettingsFile";
 import { keepUnknownSettings } from "@t3tools/shared/keepUnknownSettings";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import { resolveSymlinkTarget } from "@t3tools/shared/symlink";
@@ -15,18 +16,11 @@ import * as Ref from "effect/Ref";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 
 const ClientSettingsJson = fromLenientJson(ClientSettingsSchema);
+const encodeClientSettingsJson = Schema.encodeEffect(ClientSettingsJson);
+// Fork: saving keeps settings another build wrote, so it reads and writes the raw document.
 const decodeClientSettingsDocument = Schema.decodeEffect(
   fromLenientJson(Schema.Record(Schema.String, Schema.Unknown)),
 );
-const decodeClientSettingsValue = Schema.decodeUnknownEffect(ClientSettingsSchema);
-const decodeClientSettingsJson = Effect.fnUntraced(function* (raw: string) {
-  const document = yield* decodeClientSettingsDocument(raw);
-  // Select the shape before validation so invalid legacy settings cannot become defaults.
-  return yield* decodeClientSettingsValue(
-    Object.hasOwn(document, "settings") ? document.settings : document,
-  );
-});
-const encodeClientSettingsJson = Schema.encodeEffect(ClientSettingsJson);
 const encodeClientSettingsDocument = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
 );

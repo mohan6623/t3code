@@ -1717,6 +1717,22 @@ html[data-theme-id]:not([data-theme-id=""]) {
   background-size: 5px 100%;
   background-repeat: repeat-x;
 }
+/* Fork: an attached banner leaves its surface to the composer tray (ComposerBanner.tsx), but the
+   stash and suggestion lists float above the page in the drawer layer, so they paint an opaque
+   card of their own. */
+[data-composer-drawer-layer] [data-composer-banner-surface="attached"]::before {
+  border: 1px solid var(--chat-composer-attached-outline);
+  border-radius: var(--radius-2xl);
+  background-color: var(--chat-composer-attached-surface);
+  background-image: linear-gradient(
+    var(--chat-composer-attached-tint),
+    var(--chat-composer-attached-tint)
+  );
+  box-shadow: var(--shadow-composer);
+}
+.dark [data-composer-drawer-layer] [data-composer-banner-surface="attached"]::before {
+  box-shadow: var(--shadow-composer-dark);
+}
 @utility surface-composer-tray {
   background: var(--composer-tray-fill);
   box-shadow: var(--composer-tray-shadow);

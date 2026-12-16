@@ -61,7 +61,9 @@ export function ComposerCommandMenuLayer(props: {
         setPosition(null);
         return;
       }
-      const composerOverlap = rootFontSizePx + 1;
+      // Fork: the lists sit on the composer's card rather than tucking 1rem under it, since its
+      // tray keeps only a thin edge above the prompt.
+      const composerOverlap = 0;
       const spaceAbove = rect.top + composerOverlap;
       const bottom = view.innerHeight - spaceAbove;
       const floorHeight = Math.max(96, spaceAbove - 24);

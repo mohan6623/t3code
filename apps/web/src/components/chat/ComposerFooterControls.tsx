@@ -35,6 +35,8 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
   runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   size?: "sm" | "xs";
   hidden?: boolean;
+  /** Fork: the dock shows only the icon; the mode's name is the tooltip and accessible name. */
+  iconOnly?: boolean;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
 }) {
   const gt = useGT();
@@ -56,18 +58,31 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
                 ref={triggerRef}
                 data-composer-shortcut="composer.mode"
                 size={size}
-                aria-label={gt`Runtime mode`}
+                aria-label={
+                  props.iconOnly
+                    ? gt`Access: ${{ mode: runtimeModeOption.label }}`
+                    : gt`Runtime mode`
+                }
               />
             }
           />
         }
-        label={runtimeModeOption.description}
+        label={
+          props.iconOnly ? (
+            <span className="flex flex-col">
+              <span className="font-medium">{runtimeModeOption.label}</span>
+              <span>{runtimeModeOption.description}</span>
+            </span>
+          ) : (
+            runtimeModeOption.description
+          )
+        }
       >
         <RuntimeModeIcon
           option={runtimeModeOption}
           className={size === "xs" ? "size-3" : "size-4"}
         />
-        <span data-composer-control-label>{runtimeModeOption.label}</span>
+        {props.iconOnly ? null : <span data-composer-control-label>{runtimeModeOption.label}</span>}
       </SharedTooltipTrigger>
       <PopoverPopup
         side="top"

@@ -32,6 +32,7 @@ import {
 import {
   renderComposerFastToggle,
   renderComposerTraitsPicker,
+  renderComposerTraitsSummary,
   renderProviderTraitsPanel,
 } from "./composerTraitsControls";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
@@ -234,8 +235,10 @@ export function ComposerControlsBar(props: {
     size: composerControlsCollapsed ? "xs" : "sm",
     hidden: restingHiddenBlockCount > 1,
   });
+  // Fork: in the dock, the effort reads after the model name ("Opus 5.5 · High") and the model
+  // picker sets it, so the dock has no effort control of its own.
   const restingBlockDefs = [
-    ...(providerTraitsPicker
+    ...(providerTraitsPicker && !composerControlsCollapsed
       ? [
           {
             id: "traits",
@@ -251,6 +254,7 @@ export function ComposerControlsBar(props: {
           runtimeModeOptions={compatibleRuntimeModeOptions}
           size={composerControlsCollapsed ? "xs" : "sm"}
           hidden={restingHiddenBlockCount > 0}
+          iconOnly={composerControlsCollapsed}
           onRuntimeModeChange={handleRuntimeModeChange}
         />
       ),
@@ -306,6 +310,12 @@ export function ComposerControlsBar(props: {
         ? { activeProviderIconClassName: modelPickerIconClassName }
         : {})}
       onOpenChange={onModelPickerOpenChange}
+      {...(composerControlsCollapsed
+        ? {
+            triggerDetail: renderComposerTraitsSummary(providerTraitsPickerInput),
+            triggerShortcut: "composer.effort",
+          }
+        : {})}
       footer={modelPickerFooter}
       onInstanceModelEffortChange={pickModelWithEffort}
       getModelEffort={getModelEffort}

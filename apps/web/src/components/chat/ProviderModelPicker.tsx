@@ -121,6 +121,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   triggerClassName?: string;
   triggerLabel?: string;
   triggerAriaLabel?: string;
+  /** Fork: shown after the model name (the dock's effort); the trigger then names itself from both. */
+  triggerDetail?: ReactNode;
+  /** Fork: composer shortcuts that open this picker (see ChatComposer's openControl). */
+  triggerShortcut?: string;
   onOpenChange?: (open: boolean) => void;
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
   /** Shows a + under the provider rail; the picker closes before this runs. */
@@ -280,10 +284,13 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           <ComposerControl
             ref={triggerRef}
             aria-label={
-              props.triggerAriaLabel ?? props.triggerLabel ?? allModelNames ?? triggerLabel
+              props.triggerDetail
+                ? undefined
+                : (props.triggerAriaLabel ?? props.triggerLabel ?? allModelNames ?? triggerLabel)
             }
             size={size}
             data-chat-provider-model-picker="true"
+            data-composer-shortcut={props.triggerShortcut}
             className={cn(
               "min-w-0 shrink justify-between whitespace-nowrap",
               props.compact
@@ -362,6 +369,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           >
             {props.triggerLabel ?? multipleLabel ?? triggerTitle}
           </SharedTooltipTrigger>
+          {props.triggerDetail}
           {selectedModel?.isUnavailable && !selectedEntries && props.triggerLabel === undefined ? (
             <Badge variant="outline" size="sm">
               <T context="badge on a model that cannot be selected">Unavailable</T>

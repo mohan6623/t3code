@@ -24082,5 +24082,6 @@
   "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
   "9eaa2e0f79d7d599": "Nom du fil",
   "2bd5d80bb7c668c9": "Nom du fil (facultatif)",
-  "aaefb1839efbbd8d": "Effacer le nom du fil"
+  "aaefb1839efbbd8d": "Effacer le nom du fil",
+  "e0bed51b432ceb64": ["Accès : ", ["mode"]]
 }

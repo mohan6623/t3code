@@ -25677,5 +25677,6 @@
   "3f03e263cdc77407": "Wyślij ponownie, gdy pojawią się w wersji roboczej.",
   "9eaa2e0f79d7d599": "Nazwa wątku",
   "2bd5d80bb7c668c9": "Nazwa wątku (opcjonalnie)",
-  "aaefb1839efbbd8d": "Wyczyść nazwę wątku"
+  "aaefb1839efbbd8d": "Wyczyść nazwę wątku",
+  "e0bed51b432ceb64": ["Dostęp: ", ["mode"]]
 }

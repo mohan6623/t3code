@@ -535,6 +535,40 @@ export const ComposerFastToggle = memo(function ComposerFastToggle(
  * Fork: the composer's effort control opens only the effort slider (plus any non-Fast trait chips
  * like Cyber Access underneath). Models without an effort slider fall back to the traits menu.
  */
+/**
+ * Fork: the effort and other traits, as the dock shows them after the model name ("High"). The
+ * model picker sets them; Fast has its own toggle, so it is left out.
+ */
+export function ComposerTraitsSummary(props: TraitsMenuContentProps & TraitsPersistence) {
+  const resolve = useMessages();
+  const { selected, modelSelection, reportedModelSelection } = useTraitsControls(props);
+  const { descriptors, primarySelectDescriptor, ultrathinkPromptControlled, modelIsUnavailable } =
+    selected;
+  if (modelIsUnavailable) return null;
+  const fastTrait = findFastTrait(descriptors, modelSelection, reportedModelSelection);
+  const visibleDescriptors = fastTrait
+    ? descriptors.filter((descriptor) => descriptor.id !== fastTrait.descriptor.id)
+    : descriptors;
+  if (visibleDescriptors.length === 0) return null;
+  const { label } = buildTraitsTriggerDisplay(
+    {
+      descriptors: visibleDescriptors.map(withShortEffortLabels),
+      primarySelectDescriptorId: primarySelectDescriptor?.id ?? null,
+      ultrathinkPromptControlled,
+      modelSelection,
+      reportedModelSelection,
+    },
+    resolve,
+  );
+  return label ? (
+    <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
+      <span aria-hidden>·</span>
+      <span className="sr-only">, </span>
+      {label}
+    </span>
+  ) : null;
+}
+
 export const ComposerEffortSliderPicker = memo(function ComposerEffortSliderPicker(
   props: TraitsMenuContentProps &
     TraitsPersistence & {

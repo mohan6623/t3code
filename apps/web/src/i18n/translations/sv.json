@@ -23807,5 +23807,6 @@
   "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
   "9eaa2e0f79d7d599": "Trådnamn",
   "2bd5d80bb7c668c9": "Trådnamn (valfritt)",
-  "aaefb1839efbbd8d": "Rensa trådnamn"
+  "aaefb1839efbbd8d": "Rensa trådnamn",
+  "e0bed51b432ceb64": ["Åtkomst: ", ["mode"]]
 }

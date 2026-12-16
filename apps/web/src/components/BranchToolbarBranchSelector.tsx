@@ -1,6 +1,7 @@
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { ComposerContextLabel } from "./ComposerContextLabel";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { useRightPanelStore } from "../rightPanelStore";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
@@ -1013,18 +1014,25 @@ export function BranchToolbarBranchSelector({
           }}
           onContextMenu={(event) => handleBranchContextMenu(event, resolvedActiveBranch)}
         >
-          <ComboboxTrigger
+          {/* Fork: the dock caps the branch name, so the full name shows on hover too. */}
+          <SharedTooltipTrigger
+            disabled={displayMode === "panel" || undefined}
+            label={triggerLabel}
             render={
-              displayMode === "panel" ? (
-                <ThreadDetailsControl part="select" />
-              ) : (
-                <ComposerControl size="xs" />
-              )
+              <ComboboxTrigger
+                render={
+                  displayMode === "panel" ? (
+                    <ThreadDetailsControl part="select" />
+                  ) : (
+                    <ComposerControl size="xs" />
+                  )
+                }
+                className="min-w-0 max-w-full active:scale-100"
+                disabled={isInitialBranchesLoadPending || isBranchActionPending}
+                // NVDA browse mode re-reads a combobox when its attributes change, not when its text does.
+                aria-label={gt`Branch: ${{ branch: triggerLabel }}`}
+              />
             }
-            className="min-w-0 max-w-full active:scale-100"
-            disabled={isInitialBranchesLoadPending || isBranchActionPending}
-            // NVDA browse mode re-reads a combobox when its attributes change, not when its text does.
-            aria-label={gt`Branch: ${{ branch: triggerLabel }}`}
           >
             <GitBranchIcon
               className={cn(
@@ -1034,7 +1042,7 @@ export function BranchToolbarBranchSelector({
               // Fork: keeps the gap the dock's other icons have; a bare icon pulls its label in.
               data-composer-control-icon={displayMode === "panel" ? undefined : true}
             />
-            <ComposerContextLabel displayMode={displayMode}>
+            <ComposerContextLabel displayMode={displayMode} narrow>
               <MiddleTruncate
                 value={triggerLabel}
                 variant={displayMode === "panel" ? "cap-aligned" : "default"}
@@ -1042,7 +1050,7 @@ export function BranchToolbarBranchSelector({
                 aria-hidden
               />
             </ComposerContextLabel>
-          </ComboboxTrigger>
+          </SharedTooltipTrigger>
         </span>
         {displayMode === "panel" && !isRepositoryScoped ? (
           <ThreadDetailsThreadPrRows

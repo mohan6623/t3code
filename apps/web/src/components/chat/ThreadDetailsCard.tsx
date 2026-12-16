@@ -27,6 +27,7 @@ import {
   useThreadDetailsPeekStore,
 } from "./threadDetailsPeek";
 import { useOwnerWindow } from "../../lib/ownerWindow";
+import { ThreadDetailsCardPinnedContext } from "./threadDetailsDockRows";
 
 export function ThreadDetailsCard({
   threadRef,
@@ -144,7 +145,12 @@ export function ThreadDetailsCard({
       data-thread-details-card
     >
       <ScrollArea scrollFade className="min-h-0">
-        <div ref={setContentElement}>{children(density)}</div>
+        <div ref={setContentElement}>
+          {/* Fork: an opened card's rows hide their twins in the composer dock; a peek's do not. */}
+          <ThreadDetailsCardPinnedContext value={!peekShown}>
+            {children(density)}
+          </ThreadDetailsCardPinnedContext>
+        </div>
       </ScrollArea>
     </div>
   );

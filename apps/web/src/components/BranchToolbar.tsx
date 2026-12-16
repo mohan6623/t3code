@@ -108,6 +108,10 @@ import { cn } from "~/lib/utils";
 import { observeResize } from "~/lib/observeResize";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { textDirection } from "~/textDirection";
+import {
+  ThreadDetailsDockRowsReport,
+  useThreadDetailsShowsRow,
+} from "./chat/threadDetailsDockRows";
 
 const isClipboardApiUnavailableError = Schema.is(ClipboardApiUnavailableError);
 const isClipboardWriteError = Schema.is(ClipboardWriteError);
@@ -917,6 +921,10 @@ export const BranchToolbar = memo(function BranchToolbar({
     canPickEnvironment: hasMultipleEnvironments,
   });
   const [attachStrip, stripFoldLevel] = useLabelsOverflow();
+  // Fork: while the thread details card is open, the dock leaves out the chips it repeats.
+  const detailsShowsMachine = useThreadDetailsShowsRow(threadRef, "machine");
+  const detailsShowsWorkspace = useThreadDetailsShowsRow(threadRef, "workspace");
+  const detailsShowsBranch = useThreadDetailsShowsRow(threadRef, "branch");
   const plainProjectBaseBranch = useWorktreeBaseBranch(activeProject ?? null);
 
   if (!activeProject) return null;
@@ -968,6 +976,14 @@ export const BranchToolbar = memo(function BranchToolbar({
     if (!showMachineRow && !showWorkspaceRow && !showBranchRow) return null;
     return (
       <div className="flex w-full flex-col" data-thread-panel-run-context>
+        <ThreadDetailsDockRowsReport
+          threadRef={threadRef}
+          rows={[
+            ...(showMachineRow ? (["machine"] as const) : []),
+            ...(showWorkspaceRow ? (["workspace"] as const) : []),
+            ...(showBranchRow ? (["branch"] as const) : []),
+          ]}
+        />
         {showMachineRow ? (
           <RunContextSelector
             {...runContextProps}
@@ -999,6 +1015,8 @@ export const BranchToolbar = memo(function BranchToolbar({
     );
   }
 
+  const dockShowsMachine = showEnvironmentIndicator && !detailsShowsMachine;
+  const dockShowsWorkspace = showGitControls && !detailsShowsWorkspace;
   return (
     <ComposerSurface.ContextStrip
       ref={attachStrip}
@@ -1022,12 +1040,12 @@ export const BranchToolbar = memo(function BranchToolbar({
           style={{ flex: `0 1000 var(${DOCK_CONTROLS_WIDTH}, 100%)` }}
         />
       ) : null}
-      {showGitControls ? (
+      {showGitControls && (dockShowsMachine || dockShowsWorkspace) ? (
         <div className="contents @3xl/composer-surface:hidden">
-          <RunContextSelector {...runContextProps} />
+          <RunContextSelector {...runContextProps} showEnvironmentIndicator={dockShowsMachine} />
         </div>
       ) : null}
-      {showGitControls || showEnvironmentIndicator ? (
+      {dockShowsMachine || dockShowsWorkspace ? (
         <div
           className={cn(
             // Fork: once the machine name folds, the icon alone is narrower than min-w-10, which
@@ -1037,7 +1055,7 @@ export const BranchToolbar = memo(function BranchToolbar({
             composerControlsHostRef ? "shrink" : "flex-1",
           )}
         >
-          {showEnvironmentIndicator && availableEnvironments && (
+          {dockShowsMachine && availableEnvironments && (
             <>
               <BranchToolbarEnvironmentSelector
                 autoEnvironmentLabel={autoEnvironmentLabel}
@@ -1048,7 +1066,7 @@ export const BranchToolbar = memo(function BranchToolbar({
                 {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
                 {...(addTargets.length > 0 ? { onAddToMachine: () => onAddToMachine(null) } : {})}
               />
-              {showGitControls ? (
+              {dockShowsWorkspace ? (
                 <Separator
                   orientation="vertical"
                   className="-mx-0.5 h-3.5!"
@@ -1057,7 +1075,7 @@ export const BranchToolbar = memo(function BranchToolbar({
               ) : null}
             </>
           )}
-          {showGitControls ? (
+          {dockShowsWorkspace ? (
             <BranchToolbarEnvModeSelector
               forceNewWorktree={forceNewWorktree}
               envLocked={envModeLocked}
@@ -1092,7 +1110,7 @@ export const BranchToolbar = memo(function BranchToolbar({
                 )}
           </span>
         ) : null
-      ) : !showBranchSelector ? null : (
+      ) : !showBranchSelector || detailsShowsBranch ? null : (
         <BranchToolbarBranchSelector
           forceNewWorktree={forceNewWorktree}
           ref={branchSelectorRef}

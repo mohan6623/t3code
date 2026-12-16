@@ -119,7 +119,6 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
               ? "color-mix(in oklab, var(--primary) 20%, var(--popover))"
               : "var(--popover)"
         }
-        {...(props.entry.accentColor ? { badgeClassName: "h-3 min-w-3 px-0.5 text-5xs" } : {})}
       />
     </Toolbar.Button>
   );

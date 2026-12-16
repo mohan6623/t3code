@@ -14,34 +14,22 @@ import { composerFloatingLayerProps } from "./composerEventScope";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 
-/** Each token kind's share of the foreground colour; close tones that blend into one bar. */
-const CONTEXT_SEGMENT_TONE: Record<ContextWindowSegmentKind, number> = {
-  cached: 78,
-  input: 62,
-  output: 50,
-  reasoning: 42,
-  other: 78,
+/**
+ * Fork: each token kind's own solid shade, after the redesign's ContextWindowSegments. Neighbours
+ * differ by at least 20 points so they stay apart in both themes; "other" follows reasoning, the
+ * lightest, so it takes the darkest shade.
+ */
+const CONTEXT_SEGMENT_CLASS: Record<ContextWindowSegmentKind, string> = {
+  cached: "bg-black/85 dark:bg-white/85",
+  input: "bg-black/60 dark:bg-white/60",
+  output: "bg-black/40 dark:bg-white/40",
+  reasoning: "bg-black/22 dark:bg-white/24",
+  other: "bg-black/85 dark:bg-white/85",
 };
 
-/** The fill's tones, each blended from the middle of its token kind's share into the next. */
-function contextFillBackground(usage: ContextWindowSnapshot): string {
-  const segments = contextWindowSegments(usage);
-  const total = segments.reduce((sum, segment) => sum + segment.tokens, 0);
-  const tone = (kind: ContextWindowSegmentKind) =>
-    `color-mix(in srgb, var(--foreground) ${CONTEXT_SEGMENT_TONE[kind]}%, transparent)`;
-  if (segments.length < 2 || total <= 0) return tone(segments[0]?.kind ?? "other");
-  let start = 0;
-  const stops = segments.map((segment) => {
-    const middle = start + segment.tokens / total / 2;
-    start += segment.tokens / total;
-    return `${tone(segment.kind)} ${(middle * 100).toFixed(1)}%`;
-  });
-  return `linear-gradient(to right, ${stops.join(", ")})`;
-}
-
 /**
- * Fork: the details card's context bar, after the redesign's ContextWindowSegments: a thin
- * rounded track with one rounded fill. Decorative; its row announces the values.
+ * Fork: the details card's context bar: a thin rounded track whose fill shows each token kind as
+ * its own segment, split by hairline gaps. Decorative; its row announces the values.
  */
 export function ContextWindowBar({ usage }: { usage: ContextWindowSnapshot }) {
   const used = Math.max(0, Math.min(100, usage.usedPercentage ?? 0));
@@ -53,9 +41,18 @@ export function ContextWindowBar({ usage }: { usage: ContextWindowSnapshot }) {
     >
       <span
         // A sliver of use still shows as a dot.
-        className={cn("block h-full rounded-full rtl:-scale-x-100", used > 0 && "min-w-1")}
-        style={{ width: `${used}%`, background: contextFillBackground(usage) }}
-      />
+        className={cn("flex h-full gap-px overflow-hidden rounded-full", used > 0 && "min-w-1")}
+        style={{ width: `${used}%` }}
+      >
+        {contextWindowSegments(usage).map((segment) => (
+          <span
+            key={segment.kind}
+            data-context-segment={segment.kind}
+            className={cn("h-full min-w-0.5 basis-0", CONTEXT_SEGMENT_CLASS[segment.kind])}
+            style={{ flexGrow: segment.tokens }}
+          />
+        ))}
+      </span>
     </span>
   );
 }

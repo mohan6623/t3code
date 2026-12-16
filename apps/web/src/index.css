@@ -1693,6 +1693,16 @@ html[data-theme-id]:not([data-theme-id=""]) {
     max-inline-size: min(5.5rem, 100%);
   }
 }
+/* Fork: the context bar's unused part (ThreadDetailsUsage.tsx): static 2px dots every 5px. */
+@utility context-unused-dots {
+  background-image: radial-gradient(
+    circle at 1px 50%,
+    color-mix(in srgb, currentColor 24%, transparent) 1px,
+    transparent 1.25px
+  );
+  background-size: 5px 100%;
+  background-repeat: repeat-x;
+}
 @utility surface-composer-tray {
   background: var(--composer-tray-fill);
   box-shadow: var(--composer-tray-shadow);

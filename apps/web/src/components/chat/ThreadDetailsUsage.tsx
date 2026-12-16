@@ -22,7 +22,6 @@ import * as Schema from "effect/Schema";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
 import {
   ChevronDownIcon,
-  GaugeIcon,
   type LucideIcon,
   Minimize2Icon,
   TimerIcon,
@@ -47,6 +46,7 @@ import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { AccountChip, accountInitials } from "../usage/UsageLimitsPooled";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
+import { ContextWindowBar } from "./ContextWindowMeter";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { THREAD_DETAILS_PANEL_CHEVRON_CLASS } from "./threadDetailsPanelStyles";
@@ -382,8 +382,8 @@ export function ThreadDetailsContext({
         <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(3rem,1fr)_auto] gap-x-3 text-xs">
           <UsageRow
             label={gt({ context: "context window row label" })`Context`}
-            icon={GaugeIcon}
             fill={used}
+            meter={maxTokens !== null ? <ContextWindowBar usage={usage} /> : null}
             tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
             muted
             value={
@@ -638,11 +638,14 @@ export function UsageRow({
   tooltip,
   muted = false,
   opensUsage = false,
+  meter = null,
 }: {
   readonly label: string;
   readonly icon?: LucideIcon;
   /** Bar fill from 0 to 100. Null hides the bar. */
   readonly fill: number | null;
+  /** Fork: a bar of the row's own in place of the fill bar. */
+  readonly meter?: ReactNode;
   readonly tone: UsageTone;
   /** A marker on the bar, from 0 to 100. */
   readonly tick?: number | null;
@@ -680,7 +683,9 @@ export function UsageRow({
           {Icon ? <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden /> : null}
           <span className="min-w-0 truncate">{label}</span>
         </span>
-        {fill !== null ? (
+        {meter !== null ? (
+          meter
+        ) : fill !== null ? (
           <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20 forced-colors:outline">
             {fill > 0 ? (
               <span
@@ -711,7 +716,7 @@ export function UsageRow({
           className={cn(
             // Text-only rows span the bar column so they never widen the shared value column.
             "text-end whitespace-nowrap tabular-nums",
-            fill === null && "col-span-2",
+            fill === null && meter === null && "col-span-2",
             tone === "error"
               ? "text-error-foreground"
               : tone === "warning"

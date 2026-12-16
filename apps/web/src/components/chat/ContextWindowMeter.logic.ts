@@ -58,3 +58,39 @@ export function formatContextWindowCost(cost: {
   const fractionDigits = Math.abs(cost.amount) > 0 && Math.abs(cost.amount) < 0.01 ? 4 : 2;
   return `${cost.currency} ${cost.amount.toFixed(fractionDigits)}`;
 }
+
+export type ContextWindowSegmentKind = "cached" | "input" | "output" | "reasoning" | "other";
+
+/**
+ * Fork: the used context split into cached input, new input, output and reasoning, in that order,
+ * after the redesign's ContextWindowSegments. Cache and reasoning are subsets of input and output,
+ * each is capped at what is left of the used tokens, and whatever no count covers is "other".
+ * Zero-token parts are left out; a snapshot with no counts is one "other" part.
+ */
+export function contextWindowSegments(usage: {
+  readonly usedTokens: number;
+  readonly inputTokens?: number | null | undefined;
+  readonly cachedInputTokens?: number | null | undefined;
+  readonly outputTokens?: number | null | undefined;
+  readonly reasoningOutputTokens?: number | null | undefined;
+}): ReadonlyArray<{ readonly kind: ContextWindowSegmentKind; readonly tokens: number }> {
+  const input = usage.inputTokens ?? usage.cachedInputTokens ?? 0;
+  const cached = Math.min(input, usage.cachedInputTokens ?? 0);
+  const output = usage.outputTokens ?? usage.reasoningOutputTokens ?? 0;
+  const reasoning = Math.min(output, usage.reasoningOutputTokens ?? 0);
+  const reported = [
+    { kind: "cached", tokens: cached },
+    { kind: "input", tokens: input - cached },
+    { kind: "output", tokens: output - reasoning },
+    { kind: "reasoning", tokens: reasoning },
+  ] as const;
+  let remaining = Math.max(0, usage.usedTokens);
+  const segments: Array<{ kind: ContextWindowSegmentKind; tokens: number }> = [];
+  for (const segment of reported) {
+    const tokens = Math.max(0, Math.min(remaining, segment.tokens));
+    remaining -= tokens;
+    if (tokens > 0) segments.push({ kind: segment.kind, tokens });
+  }
+  if (remaining > 0) segments.push({ kind: "other", tokens: remaining });
+  return segments;
+}

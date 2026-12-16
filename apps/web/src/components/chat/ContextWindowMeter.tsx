@@ -3,11 +3,72 @@ import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/contex
 import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
-import { formatContextWindowCost } from "./ContextWindowMeter.logic";
+import {
+  contextWindowSegments,
+  formatContextWindowCost,
+  type ContextWindowSegmentKind,
+} from "./ContextWindowMeter.logic";
 import { Minimize2Icon } from "lucide-react";
 import { T, useGT } from "gt-react";
 import { composerFloatingLayerProps } from "./composerEventScope";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
+import { cn } from "~/lib/utils";
+
+const CONTEXT_SEGMENT_FILL: Record<ContextWindowSegmentKind, string> = {
+  cached: "bg-black/80 dark:bg-white/80",
+  input: "bg-black/50 dark:bg-white/50",
+  output: "bg-black/32 dark:bg-white/32",
+  reasoning: "bg-black/20 dark:bg-white/20",
+  other: "bg-black/80 dark:bg-white/80",
+};
+
+/**
+ * Fork: the details card's context bar, after the redesign's ContextWindowSegments: the used part
+ * in tonal segments, the unused part in static dots. Decorative; its row announces the values.
+ */
+export function ContextWindowBar({ usage }: { usage: ContextWindowSnapshot }) {
+  const used = Math.max(0, Math.min(100, usage.usedPercentage ?? 0));
+  const segments = contextWindowSegments(usage);
+  const largest = segments.reduce(
+    (best, segment, index) => (segment.tokens > (segments[best]?.tokens ?? 0) ? index : best),
+    0,
+  );
+  // A 1px gap and 2px minimum per segment, both shrinking together when the whole fill is tiny;
+  // the largest segment gives up the width the minimums take.
+  const gap = `min(1px, calc(100% / ${Math.max(1, segments.length * 2 - 1)}))`;
+  const available = `(100% - ${Math.max(0, segments.length - 1)} * ${gap})`;
+  const minimum = `min(2px, calc(${available} / ${Math.max(1, segments.length)}))`;
+  const total = segments.reduce((sum, segment) => sum + segment.tokens, 0);
+  return (
+    <span
+      aria-hidden
+      data-context-window-bar
+      className="relative block h-1 min-w-0 overflow-hidden rounded-full bg-black/10 dark:bg-white/6 forced-colors:outline"
+    >
+      <span className="absolute inset-y-0 start-0 flex" style={{ width: `${used}%`, gap }}>
+        {segments.map((segment, index) => (
+          <span
+            key={segment.kind}
+            className={cn("h-full", CONTEXT_SEGMENT_FILL[segment.kind])}
+            style={{
+              minWidth: minimum,
+              flexGrow: index === largest ? 1 : 0,
+              flexShrink: index === largest ? 1 : 0,
+              flexBasis:
+                index === largest
+                  ? 0
+                  : `max(${minimum}, calc(${available} * ${segment.tokens / Math.max(1, total)}))`,
+            }}
+          />
+        ))}
+      </span>
+      <span
+        className="absolute inset-y-0 end-0 text-foreground context-unused-dots"
+        style={{ width: `${100 - used}%` }}
+      />
+    </span>
+  );
+}
 
 function formatPercentage(value: number | null): string | null {
   if (value === null || !Number.isFinite(value)) {

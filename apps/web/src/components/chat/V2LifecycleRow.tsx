@@ -277,7 +277,8 @@ function SubagentAvatar({
         plain && showBadge ? "h-6 min-w-6 pl-1" : "size-6",
         !plain && "rounded-full border border-border/70 bg-muted ring-2 ring-background",
         // Room for the account tab, so the next stacked avatar does not cover it.
-        driver && showBadge && !plain && "mr-5",
+        // Fork: less than upstream's, for the fork's smaller tab.
+        driver && showBadge && !plain && "mr-3",
       )}
     >
       {driver ? (

@@ -5,7 +5,6 @@ import {
   providerAccentForegroundColor,
   providerInstanceGlyphs,
   providerInstanceInitials,
-  providerInstanceTabMetrics,
 } from "@t3tools/client-runtime/state/provider-instance-display";
 
 import { ProviderDriverKind } from "@t3tools/contracts";
@@ -101,8 +100,8 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   badgeContent?: "initials" | "none";
   /**
    * "overlap" sets the tab on the logo's corner and keeps the logo's slot; "corner" hangs it
-   * outside, for round avatar slots; "inline" puts it beside the logo and takes its own room.
-   * Compact logos default to "inline": a 12px tab on a 14-16px logo would cover most of it.
+   * outside, for round avatar slots; "inline" sets it on the corner and takes the room it needs
+   * past the logo. Compact logos default to "inline".
    */
   badgePlacement?: "overlap" | "corner" | "inline";
   size?: "default" | "compact";
@@ -136,40 +135,34 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   });
 
   const compact = props.size === "compact";
-  const tab = providerInstanceTabMetrics(compact ? 14 : 20);
-  const rem = (px: number) => `${px / 16}rem`;
   const placement = props.badgePlacement ?? (compact ? "inline" : "overlap");
-  const corner = placement === "corner";
-  const inline = placement === "inline";
+  // Fork: upstream's readable-initials tab is nearly as tall as a compact logo. Ours keeps its
+  // contrast (accent fill, readable letters, a ring) at about half the logo's height, set on the
+  // logo's corner. "inline" still takes room for what reaches past the logo, so no row clips it.
   const initialsTab =
     !isCustomEndpoint && props.showBadge && badgeContent === "initials" ? (
       <span
         className={cn(
-          "pointer-events-none z-30 flex shrink-0 items-center justify-center font-bold leading-none tracking-wide whitespace-nowrap",
-          inline ? "relative self-end" : "absolute",
+          "pointer-events-none z-30 flex shrink-0 items-center justify-center rounded-xs font-bold leading-none whitespace-nowrap",
+          compact ? "h-2 min-w-2 px-px text-5xs" : "h-2.5 min-w-2.5 px-0.5 text-4xs",
+          placement === "inline"
+            ? "relative -ms-1.5 -mb-1 self-end"
+            : placement === "corner"
+              ? "absolute -bottom-0.5 left-full -ms-1"
+              : "absolute -right-1 -bottom-1",
           accentColor
             ? "bg-(--provider-accent) text-(--provider-accent-foreground)"
             : "text-foreground",
+          props.badgeClassName,
         )}
         style={{
-          height: rem(tab.height),
-          ...(corner
-            ? { width: rem(tab.cornerWidth) }
-            : { padding: `0 ${rem(compact ? 2.5 : tab.paddingHorizontal)}` }),
-          borderRadius: rem(tab.borderRadius),
-          fontSize: rem(tab.fontSize),
-          boxShadow: `0 0 0 ${rem(tab.ring)} ${indicatorBackground}`,
+          boxShadow: `0 0 0 1px ${indicatorBackground}`,
           ...(accentColor
             ? {}
             : {
                 background:
                   "light-dark(color-mix(in srgb, var(--foreground) 10%, var(--background)), color-mix(in srgb, var(--foreground) 24%, var(--background)))",
               }),
-          ...(inline
-            ? { marginLeft: rem(-tab.overlap), marginBottom: rem(-tab.drop) }
-            : corner
-              ? { left: `calc(100% - ${rem(tab.overlap)})`, bottom: rem(-tab.drop) }
-              : { right: rem(-2), bottom: rem(-4) }),
         }}
         aria-hidden
       >

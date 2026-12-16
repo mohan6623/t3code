@@ -1009,6 +1009,19 @@ export const BranchToolbar = memo(function BranchToolbar({
         !contextStripVisible && "pointer-events-none invisible absolute inset-x-0 top-full",
       )}
     >
+      {/* Fork: the model controls lead, then where the work runs, then one flexible gap, so the
+          usage badge always ends the strip, in the same place as in the strip without this context. */}
+      {composerControlsHostRef ? (
+        <div
+          ref={composerControlsHostRef}
+          data-composer-context-control
+          data-chat-resting-composer-controls-host="true"
+          className="flex min-w-0 items-center overflow-x-clip overflow-y-visible"
+          // The controls' own width. They give way long before the usage badge does, because
+          // only they can fold to icons.
+          style={{ flex: `0 1000 var(${DOCK_CONTROLS_WIDTH}, 100%)` }}
+        />
+      ) : null}
       {showGitControls ? (
         <div className="contents @3xl/composer-surface:hidden">
           <RunContextSelector {...runContextProps} />
@@ -1099,19 +1112,6 @@ export const BranchToolbar = memo(function BranchToolbar({
           {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
         />
       )}
-      {/* Fork: where the work runs, then the model controls, then one flexible gap, so the usage
-          badge always ends the strip, in the same place as in the strip without this context. */}
-      {composerControlsHostRef ? (
-        <div
-          ref={composerControlsHostRef}
-          data-composer-context-control
-          data-chat-resting-composer-controls-host="true"
-          className="flex min-w-0 items-center overflow-x-clip overflow-y-visible"
-          // The controls' own width. They give way long before the usage badge does, because
-          // only they can fold to icons.
-          style={{ flex: `0 1000 var(${DOCK_CONTROLS_WIDTH}, 100%)` }}
-        />
-      ) : null}
       <div className="-mx-0.5 flex-1" aria-hidden />
       {trailingContent}
     </ComposerSurface.ContextStrip>

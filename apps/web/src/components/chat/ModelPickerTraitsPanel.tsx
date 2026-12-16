@@ -532,12 +532,9 @@ export const ComposerFastToggle = memo(function ComposerFastToggle(
 });
 
 /**
- * Fork: the composer's effort control opens only the effort slider (plus any non-Fast trait chips
- * like Cyber Access underneath). Models without an effort slider fall back to the traits menu.
- */
-/**
  * Fork: the effort and other traits, as the dock shows them after the model name ("High"). The
- * model picker sets them; Fast has its own toggle, so it is left out.
+ * model picker sets them; Fast has its own toggle, and a choice left at its default ("Standard")
+ * says nothing, so both are left out.
  */
 export function ComposerTraitsSummary(props: TraitsMenuContentProps & TraitsPersistence) {
   const resolve = useMessages();
@@ -546,9 +543,17 @@ export function ComposerTraitsSummary(props: TraitsMenuContentProps & TraitsPers
     selected;
   if (modelIsUnavailable) return null;
   const fastTrait = findFastTrait(descriptors, modelSelection, reportedModelSelection);
-  const visibleDescriptors = fastTrait
-    ? descriptors.filter((descriptor) => descriptor.id !== fastTrait.descriptor.id)
-    : descriptors;
+  const visibleDescriptors = descriptors.filter(
+    (descriptor) =>
+      descriptor.id !== fastTrait?.descriptor.id &&
+      !(
+        descriptor.type === "select" &&
+        descriptor.id !== primarySelectDescriptor?.id &&
+        getDescriptorStringValue(descriptor, modelSelection, reportedModelSelection) ===
+          descriptor.options.find((option) => option.isDefault)?.id &&
+        !isReasoningSelect(descriptor)
+      ),
+  );
   if (visibleDescriptors.length === 0) return null;
   const { label } = buildTraitsTriggerDisplay(
     {
@@ -569,6 +574,10 @@ export function ComposerTraitsSummary(props: TraitsMenuContentProps & TraitsPers
   ) : null;
 }
 
+/**
+ * Fork: the composer's effort control opens only the effort slider (plus any non-Fast trait chips
+ * like Cyber Access underneath). Models without an effort slider fall back to the traits menu.
+ */
 export const ComposerEffortSliderPicker = memo(function ComposerEffortSliderPicker(
   props: TraitsMenuContentProps &
     TraitsPersistence & {

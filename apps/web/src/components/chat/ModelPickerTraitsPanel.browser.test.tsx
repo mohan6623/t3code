@@ -14,7 +14,11 @@ import { render } from "../../../test/render";
 import { Combobox, ComboboxList } from "../ui/combobox";
 import { ComposerFooterModeControls } from "./ComposerFooterControls";
 import { ModelListRow } from "./ModelListRow";
-import { ComposerEffortSliderPicker, ComposerFastToggle } from "./ModelPickerTraitsPanel";
+import {
+  ComposerEffortSliderPicker,
+  ComposerFastToggle,
+  ComposerTraitsSummary,
+} from "./ModelPickerTraitsPanel";
 import { resolveRuntimeModeOption } from "./runtimeModeConfig";
 import { StepSlider } from "./StepSlider";
 import { ScrollToEndButton } from "./TimelineOverlays";
@@ -214,6 +218,31 @@ it("toggles Fast from the standalone lightning button and keeps Fast out of the 
     expect.arrayContaining([{ id: "reasoningEffort", value: "high" }]),
   );
 });
+
+it.each([
+  { cyber: "standard", label: "Medium" },
+  { cyber: "verified", label: "Medium · Verified" },
+])(
+  "the dock's summary leaves out Fast and choices at their default ($cyber)",
+  async ({ cyber, label }) => {
+    await using screen = await render(
+      <ComposerTraitsSummary
+        provider={ProviderDriverKind.make("codex")}
+        instanceId={ProviderInstanceId.make("codex")}
+        models={[codexModel]}
+        model="gpt-5.4"
+        modelOptions={[
+          { id: "reasoningEffort", value: "medium" },
+          { id: "serviceTier", value: "fast" },
+          { id: "cyberAccessProgram", value: cyber },
+        ]}
+        onModelOptionsChange={() => {}}
+      />,
+      { router: false },
+    );
+    expect(screen.container.textContent).toBe(`·, ${label}`);
+  },
+);
 
 it.each([
   { current: "medium", stops: ["Low", "Medium"] },

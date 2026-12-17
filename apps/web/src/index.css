@@ -2391,6 +2391,12 @@ code {
   -webkit-app-region: initial;
 }
 
+/* Fork: the OS takes the mouse over a drag region, so the page sees the pointer leave and a
+   peeking sidebar closes under it. Regions ignore z-index, so the page header below counts too. */
+[data-sidebar-peeking] .drag-region {
+  -webkit-app-region: initial;
+}
+
 /* Keep parent scrollbar styles off iframe owners to avoid WebKit resize loops: https://webkit.org/b/324485 */
 :where(:not(iframe))::-webkit-scrollbar {
   width: var(--app-scrollbar-width);

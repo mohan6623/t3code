@@ -17,8 +17,10 @@ function PeekHarness() {
             <MenuItem>Sidebar item</MenuItem>
           </MenuPopup>
         </Menu>
+        <div className="drag-region" data-testid="sidebar-footer" />
       </Sidebar>
       <main className="fixed inset-y-0 right-0 w-1/2">
+        <header className="drag-region" data-testid="chat-header" />
         Chat
         <div role="menu" aria-label="Chat menu" />
       </main>
@@ -49,6 +51,26 @@ describe("Sidebar peek", () => {
     window.removeEventListener("mouseover", hideBoundaryEvents, true);
 
     await expect.element(sidebar).not.toHaveAttribute("data-peek");
+  });
+
+  // The OS takes the mouse over a window drag region, so one under the peek ends it.
+  it("turns off window drag regions only while it lasts", async () => {
+    await page.viewport(1280, 800);
+    await using screen = await render(<PeekHarness />, { router: false /* no routes involved */ });
+    const sidebar = screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
+    const dragRegions = () =>
+      ["sidebar-footer", "chat-header"].map((id) =>
+        getComputedStyle(screen.getByTestId(id).element()).getPropertyValue("-webkit-app-region"),
+      );
+    expect(dragRegions()).toEqual(["drag", "drag"]);
+
+    await userEvent.hover(screen.container.querySelector('[data-slot="sidebar-peek-edge"]')!);
+    await expect.element(sidebar).toHaveAttribute("data-peek", "true");
+    expect(dragRegions()).toEqual(["none", "none"]);
+
+    await userEvent.hover(screen.getByText("Chat"));
+    await expect.element(sidebar).not.toHaveAttribute("data-peek");
+    expect(dragRegions()).toEqual(["drag", "drag"]);
   });
 });
 

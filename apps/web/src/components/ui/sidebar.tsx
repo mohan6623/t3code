@@ -336,6 +336,8 @@ function SidebarProvider({
       <SidebarMobileContext value={mobileContextValue}>
         <div
           className={cn("group/sidebar-wrapper flex min-h-svh w-full", className)}
+          // Fork: turns off window drag regions while peeking (index.css).
+          data-sidebar-peeking={peeking || undefined}
           data-sidebar-state={state}
           data-slot="sidebar-wrapper"
           style={

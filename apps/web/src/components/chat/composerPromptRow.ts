@@ -93,6 +93,14 @@ export function observePromptRowActions(row: HTMLElement | null): (() => void) |
       "--composer-last-line-size",
       height > ONE_LINE_ACTIONS_PX ? `${height - LAST_LINE_INSET_PX}px` : "0px",
     );
+    // Zero where scrollbars overlay the text, as on phones.
+    const editor = row.querySelector<HTMLElement>(".composer-tiptap");
+    if (editor && !row.hasAttribute("data-resting")) {
+      row.style.setProperty(
+        "--composer-scrollbar-gutter",
+        `${editor.offsetWidth - editor.clientWidth}px`,
+      );
+    }
     row.toggleAttribute("data-cramped", row.clientWidth - reserve < MIN_PROMPT_BESIDE_ACTIONS_PX);
   };
   measure();

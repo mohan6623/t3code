@@ -620,13 +620,23 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 @utility prompt-scroll-fade {
   @supports (animation-timeline: scroll(self)) {
-    mask-image: linear-gradient(
-      to bottom,
-      transparent,
-      black var(--prompt-fade-top),
-      black calc(100% - var(--prompt-fade-bottom)),
-      transparent
-    );
+    mask-image:
+      linear-gradient(
+        to bottom,
+        transparent,
+        black var(--prompt-fade-top),
+        black calc(100% - var(--prompt-fade-bottom)),
+        transparent
+      ),
+      linear-gradient(black, black);
+    /* Fork: the scrollbar at the end edge does not fade with the text. */
+    mask-position:
+      0 0,
+      right;
+    mask-size:
+      100% 100%,
+      var(--app-scrollbar-width) 100%;
+    mask-repeat: no-repeat;
     animation:
       prompt-fade-top linear both,
       prompt-fade-bottom linear both;
@@ -1646,6 +1656,13 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --text-xs: 0.6875rem;
   --text-sm: 0.6875rem;
 }
+/* Fork: the composer body's inline padding (ChatComposer.tsx), for the editor to reach past it. */
+[data-chat-composer-body] {
+  --composer-body-inset: --spacing(3);
+  @variant sm {
+    --composer-body-inset: --spacing(4);
+  }
+}
 /* Fork: the composer's actions sit at the prompt row's bottom end (ChatComposer.tsx). A spacer
    as wide as the actions ends the prompt's last line, so every line keeps the full width and
    text wraps under the actions only when it reaches them. The width comes from
@@ -1665,8 +1682,20 @@ html[data-theme-id]:not([data-theme-id=""]) {
   inset-block-end: max(0.125rem, calc((2rem - var(--composer-actions-block-size, 1.75rem)) / 2));
   inset-inline-end: 0;
 }
+/* The editor runs on to the card's edge, which puts its scrollbar there; the text keeps the
+   row's width, scrolled or not. */
 .composer-prompt-row:not([data-resting]) .composer-tiptap {
   scroll-timeline: --composer-prompt block;
+  scroll-padding-block: 1.5rem;
+  scrollbar-gutter: stable;
+  margin-inline-end: calc(2px - var(--composer-body-inset, 0px));
+  padding-inline-end: max(
+    0px,
+    calc(
+      var(--composer-body-inset, 0px) - 2px -
+        var(--composer-scrollbar-gutter, var(--app-scrollbar-width))
+    )
+  );
 }
 .composer-prompt-row:not([data-resting]) .composer-tiptap > :last-child::after {
   content: "";

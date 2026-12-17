@@ -1028,6 +1028,78 @@ it.each([
   },
 );
 
+it("takes presses on the empty space around a long prompt as presses on its text", async () => {
+  const lines = Array.from({ length: 20 }, (_, index) => `line ${index}`);
+  const editorRef = createRef<ComposerPromptEditorHandle>();
+  await using screen = await render(
+    <div className="w-96 p-4">
+      <Composer value={lines.join("\n")} richTextEnabled skills={[]} editorRef={editorRef} />
+    </div>,
+  );
+  const editor = editorIn(screen.container);
+  const scroller = editor.view.dom;
+  const box = scroller.getBoundingClientRect();
+  const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+  const end = editor.state.doc.content.size - 1;
+  const press = (x: number, y: number) =>
+    act(() => {
+      editorRef.current!.selectFromEmptySpace(
+        new MouseEvent("mousedown", { clientX: x, clientY: y, cancelable: true }),
+      );
+    });
+  const lineAt = (position: number) => editor.state.doc.resolve(position).parent.textContent;
+  expect(maxScroll).toBeGreaterThan(0);
+
+  // Below the box the last line is out of sight; the caret still goes there, clear of the fade.
+  scroller.scrollTop = 0;
+  await press(box.left + 40, box.bottom + 12);
+  expect(editor.view.hasFocus()).toBe(true);
+  expect(editor.state.selection).toMatchObject({ from: end, to: end });
+  expect(scroller.scrollTop).toBeGreaterThanOrEqual(maxScroll - 1);
+
+  // Beside a line, the caret goes to that line's near end.
+  const { top, bottom } = editor.view.coordsAtPos(end - 20);
+  await press(box.left - 8, (top + bottom) / 2);
+  const beside = editor.state.selection.from;
+  expect(lineAt(beside)).toBe(lineAt(end - 20));
+  expect(editor.state.doc.resolve(beside).parentOffset).toBe(0);
+
+  // Dragging on from under the text selects it.
+  await press(box.left + 40, box.bottom + 12);
+  await act(() => {
+    document.dispatchEvent(
+      new MouseEvent("mousemove", {
+        clientX: box.left - 8,
+        clientY: (top + bottom) / 2,
+        buttons: 1,
+      }),
+    );
+    document.dispatchEvent(new MouseEvent("mouseup"));
+  });
+  expect(editor.state.selection).toMatchObject({ from: beside, to: end });
+
+  scroller.scrollTop = 0;
+  await act(() => editorRef.current!.focusAtEnd());
+  expect(editor.state.selection.from).toBe(end);
+  expect(scroller.scrollTop).toBeGreaterThanOrEqual(maxScroll - 1);
+});
+
+it("reveals the empty last line of a prompt whose actions share that line", async () => {
+  const editorRef = createRef<ComposerPromptEditorHandle>();
+  const value = `${Array.from({ length: 20 }, (_, index) => `line ${index}`).join("\n")}\n`;
+  await using screen = await render(
+    <div className="composer-prompt-row w-96">
+      <Composer value={value} richTextEnabled skills={[]} editorRef={editorRef} />
+    </div>,
+  );
+  const scroller = editorIn(screen.container).view.dom;
+  scroller.scrollTop = 0;
+  await act(() => editorRef.current!.focusAtEnd());
+  expect(scroller.scrollTop).toBeGreaterThanOrEqual(
+    scroller.scrollHeight - scroller.clientHeight - 1,
+  );
+});
+
 it("detects visual start and end edges for prompt history in a thread pop-out", async () => {
   const popoutWindow = window.open("about:blank", "", "popup,width=480,height=320");
   if (popoutWindow === null) throw new Error("expected pop-out window to open");

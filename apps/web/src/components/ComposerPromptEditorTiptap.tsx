@@ -31,6 +31,12 @@ import {
 } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import {
+  COMPOSER_CARET_ROOM_PX,
+  revealCaret,
+  revealCaretOnEmptyLine,
+  startSelectionFromEmptySpace,
+} from "./chat/composerCaret";
+import {
   Fragment,
   Slice,
   type Node as ProseMirrorNode,
@@ -190,6 +196,8 @@ export interface ComposerPromptEditorHandle {
   focus: () => void;
   focusAt: (cursor: number) => void;
   focusAtEnd: () => void;
+  /** Fork: places the caret for a press on the composer's empty space, outside the editor's box. */
+  selectFromEmptySpace: (event: MouseEvent) => void;
   pasteAtCodeBlockEnd: (clipboardData: DataTransfer) => boolean;
   readSelectionRange: () => { start: number; end: number };
   captureAttachmentInsertion: () => ComposerAttachmentInsertion | undefined;
@@ -1682,6 +1690,9 @@ function ComposerPromptEditorTiptapInner(
       enablePasteRules: false,
       editorProps: {
         attributes: editorAttributes,
+        scrollThreshold: COMPOSER_CARET_ROOM_PX,
+        scrollMargin: COMPOSER_CARET_ROOM_PX,
+        handleScrollToSelection: revealCaretOnEmptyLine,
         handleDOMEvents: {
           // Chromium shares one document undo stack across inputs, so undoing past another field's
           // edits can fire historyUndo/historyRedo on an unfocused composer.
@@ -2364,7 +2375,7 @@ function ComposerPromptEditorTiptapInner(
     // A redraw later in this commit drops the editor's scroll offset, so reveal on the next frame.
     else if (initialSelection) {
       window.requestAnimationFrame(() => {
-        if (!editor.isDestroyed) revealCaretInEditor(editor);
+        if (!editor.isDestroyed) revealCaret(editor.view);
       });
     }
     if (pendingCitation) {
@@ -2530,6 +2541,9 @@ function ComposerPromptEditorTiptapInner(
                 snapshotRef.current.value.length,
               ),
         );
+      },
+      selectFromEmptySpace: (event) => {
+        if (editor?.isEditable) startSelectionFromEmptySpace(editor.view, event);
       },
       pasteAtCodeBlockEnd: (clipboardData) => {
         if (!editor?.isEditable) return false;
@@ -2806,19 +2820,6 @@ function selectMarkdownOffset(
 /** Native scrolling follows only real input; explicitly reveal programmatically placed carets. */
 function scrollTiptapCaretIntoView(editor: TiptapEditor): void {
   editor.view.dispatch(editor.state.tr.scrollIntoView());
-}
-
-/** Scrolls only the editor's own box: a mounting composer must not move the timeline or page. */
-function revealCaretInEditor(editor: TiptapEditor): void {
-  const scroller = editor.view.dom;
-  const caret = editor.view.coordsAtPos(editor.state.selection.head);
-  const box = scroller.getBoundingClientRect();
-  // Padding can be reserved for controls drawn over the box, such as mobile pending-answer actions.
-  const style = getComputedStyle(scroller);
-  const bottom = box.bottom - parseFloat(style.paddingBottom);
-  const top = box.top + parseFloat(style.paddingTop);
-  if (caret.bottom > bottom) scroller.scrollTop += caret.bottom - bottom;
-  else if (caret.top < top) scroller.scrollTop -= top - caret.top;
 }
 
 function isTextNode(node: ChildNode | null): node is Text {

@@ -8,7 +8,7 @@ import { runnerSprite } from "./composerRunnerSprites";
 import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
 import type { ComposerAttachmentInsertion } from "../composerAttachmentInsertion";
 import { DESKTOP_PASTE_AS_TEXT_EVENT } from "../../lib/desktopPasteAsText";
-import { useOwnerWindow } from "../../lib/ownerWindow";
+import { isElementOfAnyWindow, useOwnerWindow } from "../../lib/ownerWindow";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
 import {
   draftRuntimeModeLimitsInstance,
@@ -741,6 +741,9 @@ function createComposerCitationVoiceDraft(input: {
     open: openDraftRoute,
   };
 }
+
+const COMPOSER_INTERACTIVE_SELECTOR =
+  'button, a, input, select, [role="button"], [role="menuitem"]';
 
 export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps) {
   const gt = useGT();
@@ -5036,9 +5039,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         if (isInsideRestingComposerControlScope(target)) return;
         if (isInsideCollapsedComposerControls(target)) return;
         if (!(target instanceof Element)) return;
-        const isInteractive = Boolean(
-          target.closest('button, a, input, select, [role="button"], [role="menuitem"]'),
-        );
+        const isInteractive = Boolean(target.closest(COMPOSER_INTERACTIVE_SELECTOR));
         if (isInteractive) return;
 
         setIsComposerScrollCollapsed(false);
@@ -5291,8 +5292,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 };
               }}
               data-chat-composer-body="true"
+              onMouseDown={(event) => {
+                // Fork: the card's empty space belongs to the prompt. Menus opened from here reach
+                // this handler through React although they render elsewhere.
+                const target = event.target;
+                if (event.button !== 0 || !isElementOfAnyWindow(target)) return;
+                if (!event.currentTarget.contains(target)) return;
+                if (
+                  target.closest(
+                    `[data-testid="composer-editor"], ${COMPOSER_INTERACTIVE_SELECTOR}, video`,
+                  )
+                ) {
+                  return;
+                }
+                composerEditorRef.current?.selectFromEmptySpace(event.nativeEvent);
+              }}
               className={cn(
-                "relative",
+                "relative cursor-text",
                 actionsInPromptRow
                   ? "px-3 py-1 sm:px-4 sm:py-2"
                   : "px-3 pt-3.5 pb-2 sm:px-4 sm:pt-4",

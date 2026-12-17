@@ -13,6 +13,12 @@ function measureComposerMultilinePrompt(body: HTMLElement): boolean | null {
   const lineHeight = Number.parseFloat(getComputedStyle(editor).lineHeight);
   const range = document.createRange();
   range.selectNodeContents(editor);
+  // Fork: from inside the first line to inside the last one, so the range leaves out the room the
+  // last line keeps for the actions, which the attachments' place depends on.
+  if (editor.firstChild && editor.lastChild) {
+    range.setStart(editor.firstChild, 0);
+    range.setEnd(editor.lastChild, editor.lastChild.childNodes.length);
+  }
   const bounds = range.getBoundingClientRect();
 
   // Measure against expanded width to prevent inline actions oscillating collapse.

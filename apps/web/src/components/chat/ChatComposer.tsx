@@ -3373,12 +3373,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Model and mode controls always live in the strip below the composer when
   // one is mounted; the composer itself only grows and shrinks around the prompt.
   const controlsInStrip = restingControlsHost !== null;
-  // Fork: with the strip, image attachments are thumbnails beside the actions in every state,
-  // so the large row above the prompt only plays a snapshot's arrival.
-  const expandedComposerImages =
-    isComposerResting || controlsInStrip
-      ? standaloneComposerImages.filter((image) => pendingSnapShotIdSet.has(image.id))
-      : standaloneComposerImages;
+  // Fork: a one-line composer shows its attachments as thumbnails beside the actions. Once the
+  // prompt or a video makes it taller, they move above the prompt, next to the video.
+  const attachmentsBesideActions =
+    isComposerResting ||
+    isComposerCollapsedMobile ||
+    (controlsInStrip && !hasMultilinePrompt && composerVideos.length === 0);
+  const expandedComposerImages = attachmentsBesideActions
+    ? standaloneComposerImages.filter((image) => pendingSnapShotIdSet.has(image.id))
+    : standaloneComposerImages;
   const composerControlsCollapsed =
     isComposerResting || isComposerCollapsedMobile || controlsInStrip;
   // With the controls in the strip, the prompt and actions share the resting
@@ -3391,7 +3394,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // A collapsed mobile composer hides that row, so its actions stay in the footer.
   const actionsInPromptRow = restingLayout && !isComposerCollapsedMobile;
   const composerRailAttachmentCount =
-    standaloneComposerImages.length + (restingLayout ? composerOtherFiles.length : 0);
+    standaloneComposerImages.length + (attachmentsBesideActions ? composerOtherFiles.length : 0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reports the resting state to ChatView's ref before paint
   useLayoutEffect(() => {
     onRestingChange(isComposerResting);
@@ -4844,8 +4847,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ],
   );
 
-  // Fork: with the resting row layout, files join the images as previews beside the actions.
-  const composerRailFiles = restingLayout ? composerOtherFiles : [];
+  // Fork: files join the images as previews beside the actions.
+  const composerRailFiles = attachmentsBesideActions ? composerOtherFiles : [];
   const composerAttachmentRail =
     composerRailAttachmentCount > 0 ? (
       <ComposerAttachmentRail
@@ -4898,7 +4901,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       />
     ) : null;
   const composerAttachmentFileList =
-    !isComposerCollapsedMobile && !restingLayout && composerOtherFiles.length > 0 ? (
+    !attachmentsBesideActions && composerOtherFiles.length > 0 ? (
       <ComposerAttachmentFileList
         files={composerOtherFiles}
         resolvedTheme={resolvedTheme}
@@ -4960,8 +4963,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           "hidden sm:flex",
       )}
     >
-      {/* Fork: attachments sit beside the actions, in every composer state. */}
-      {restingLayout ? composerAttachmentRail : null}
+      {attachmentsBesideActions && restingLayout ? composerAttachmentRail : null}
       {composerAttachButton ? (
         <span data-chat-composer-attach="true" className="flex">
           {composerAttachButton}

@@ -25,7 +25,7 @@ async function rowFor({
         <div className="composer-prompt-slot relative grid">
           <div
             className={cn(
-              "composer-tiptap col-start-1 row-start-1 leading-6 wrap-break-word whitespace-pre-wrap",
+              "composer-tiptap col-start-1 row-start-1 min-h-8 py-1 leading-6 wrap-break-word whitespace-pre-wrap",
               scrollCap && "max-h-12 overflow-y-auto",
             )}
           >
@@ -79,7 +79,7 @@ async function rowFor({
 it("keeps text on every line's full width, wrapping under the actions only when it reaches them", async () => {
   const short = await rowFor({ width: 400, lines: ["Review all three"] });
   expect(short.read()).toMatchObject({ covered: false, lineCount: 1, lastLineBesideActions: true });
-  expect(short.read().height).toBe(28);
+  expect(short.read().height).toBe(32);
   await short.screen[Symbol.asyncDispose]();
 
   // A long paragraph fills each line, the last one included, up to the actions.
@@ -92,13 +92,13 @@ it("keeps text on every line's full width, wrapping under the actions only when 
   // A last line that reaches the actions moves them a line down instead of running under them.
   const full = await rowFor({ width: 400, lines: ["x".repeat(48)] });
   expect(full.read()).toMatchObject({ covered: false, lineCount: 1, lastLineBesideActions: false });
-  expect(full.read().height).toBe(52);
+  expect(full.read().height).toBe(56);
   await full.screen[Symbol.asyncDispose]();
 
   // An empty last line (after Shift+Enter) is the line the actions sit on.
   const newline = await rowFor({ width: 400, lines: ["first", ""] });
   expect(newline.read()).toMatchObject({ covered: false, lineCount: 1 });
-  expect(newline.read().height).toBe(52);
+  expect(newline.read().height).toBe(56);
   await newline.screen[Symbol.asyncDispose]();
 });
 

@@ -1646,7 +1646,7 @@ html[data-theme-id]:not([data-theme-id=""]) {
    observePromptRowActions (composerPromptRow.ts). */
 .composer-prompt-row {
   position: relative;
-  min-height: 1.75rem;
+  min-height: 2rem;
   timeline-scope: --composer-prompt;
 }
 .composer-prompt-row:not([data-resting]) > .composer-prompt-slot {
@@ -1655,7 +1655,8 @@ html[data-theme-id]:not([data-theme-id=""]) {
 }
 .composer-prompt-row:not([data-resting]) > [data-chat-composer-actions] {
   position: absolute;
-  inset-block-end: 0;
+  /* Centred on the last line of text. */
+  inset-block-end: max(0.125rem, calc((2rem - var(--composer-actions-block-size, 1.75rem)) / 2));
   inset-inline-end: 0;
 }
 .composer-prompt-row:not([data-resting]) .composer-tiptap {
@@ -1665,28 +1666,31 @@ html[data-theme-id]:not([data-theme-id=""]) {
   content: "";
   display: inline-block;
   inline-size: var(--composer-actions-reserve, 0px);
-  /* As tall as the actions, so the last line grows to centre on them and no line above meets
-     them. */
-  block-size: var(--composer-actions-block-size, 1lh);
+  /* Set only for actions taller than a line (a phone's), so no line above meets them. */
+  block-size: var(--composer-last-line-size, 0px);
   vertical-align: middle;
 }
-/* The spacer gives the last line its height, so the break that would push it a line down goes. */
+/* The spacer holds the last line open, so the break that would push it a line down goes. */
 .composer-prompt-row:not([data-resting], [data-cramped])
   .composer-tiptap
   > :last-child
   > br.ProseMirror-trailingBreak {
   display: none;
 }
+.composer-prompt-row:not([data-resting]) > .composer-prompt-slot > [data-composer-placeholder] {
+  padding-block-start: 0.25rem;
+}
 .composer-prompt-row:not([data-resting], [data-cramped])
   > .composer-prompt-slot
   > [data-composer-placeholder] {
   padding-inline-end: var(--composer-actions-reserve, 0px);
-  padding-block-start: max(0px, calc((var(--composer-actions-block-size, 1.5rem) - 1.5rem) / 2));
+  padding-block-start: calc(0.25rem + max(0px, (var(--composer-last-line-size, 0px) - 1.5rem) / 2));
 }
 /* Too narrow for a few words beside the actions: they take a line of their own. */
 .composer-prompt-row[data-cramped]:not([data-resting]) .composer-tiptap > :last-child::after {
   display: block;
   inline-size: auto;
+  block-size: var(--composer-actions-block-size, 1.75rem);
 }
 /* Only while the prompt scrolls (its scroll timeline is active), the actions get room below it,
    so no line scrolled up behind them is covered. */

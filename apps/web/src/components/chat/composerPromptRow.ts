@@ -69,6 +69,10 @@ export function holdLastTextLine(editor: HTMLElement): () => void {
 
 /** The space between the prompt's last word and the actions. */
 const ACTIONS_GAP_PX = 8;
+/** Actions up to this tall centre on a line of text without meeting the line above it. */
+const ONE_LINE_ACTIONS_PX = 28;
+/** How much shorter than taller actions the last line may be and still clear the line above. */
+const LAST_LINE_INSET_PX = 4;
 /** Narrower than this beside the actions, the prompt gives them a line of their own. */
 const MIN_PROMPT_BESIDE_ACTIONS_PX = 80;
 
@@ -82,8 +86,13 @@ export function observePromptRowActions(row: HTMLElement | null): (() => void) |
   if (!actions) return undefined;
   const measure = () => {
     const reserve = actions.offsetWidth + ACTIONS_GAP_PX;
+    const height = actions.offsetHeight;
     row.style.setProperty("--composer-actions-reserve", `${reserve}px`);
-    row.style.setProperty("--composer-actions-block-size", `${actions.offsetHeight}px`);
+    row.style.setProperty("--composer-actions-block-size", `${height}px`);
+    row.style.setProperty(
+      "--composer-last-line-size",
+      height > ONE_LINE_ACTIONS_PX ? `${height - LAST_LINE_INSET_PX}px` : "0px",
+    );
     row.toggleAttribute("data-cramped", row.clientWidth - reserve < MIN_PROMPT_BESIDE_ACTIONS_PX);
   };
   measure();

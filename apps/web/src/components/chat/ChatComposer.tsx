@@ -5291,7 +5291,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               data-chat-composer-body="true"
               className={cn(
                 "relative",
-                actionsInPromptRow ? "ps-3 pe-2 py-1.5" : "px-3 pt-3.5 pb-2 sm:px-4 sm:pt-4",
+                actionsInPromptRow
+                  ? "px-3 py-1 sm:px-4 sm:py-2"
+                  : "px-3 pt-3.5 pb-2 sm:px-4 sm:pt-4",
                 isComposerCollapsedMobile && "hidden",
               )}
             >
@@ -5414,9 +5416,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         "my-0 max-h-8 min-h-8 overflow-hidden py-0 whitespace-pre! leading-8",
                       // Fork: the editor, its placeholder and selection share the slot's box,
                       // with no margin past its edge into the actions.
-                      controlsInStrip && "mx-0 my-0 min-h-6 px-0 py-0 leading-6",
-                      controlsInStrip && !isComposerResting && "prompt-scroll-fade",
-                      controlsInStrip && isComposerResting && "h-6 overflow-hidden",
+                      controlsInStrip && "mx-0 my-0 px-0 leading-6",
+                      controlsInStrip && !isComposerResting && "min-h-8 py-1 prompt-scroll-fade",
+                      controlsInStrip && isComposerResting && "h-6 min-h-6 overflow-hidden py-0",
                       floating && !isComposerResting && "max-h-32",
                     )}
                     placeholderClassName={cn(

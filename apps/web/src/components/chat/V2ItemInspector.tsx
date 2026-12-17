@@ -39,7 +39,7 @@ import { FileSearchResults } from "./FileSearchResults";
 import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
 import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
-import { ShellCommandBlock } from "./ShellCommandBlock";
+import { ShellCommandText } from "./ShellCommandBlock";
 import type { TurnItemSource } from "./timelineRowContext";
 import {
   fileChangeInspectorPaths,
@@ -383,7 +383,7 @@ function ToolCallBody(
           label={gt({ context: "section heading of a tool call" })`Command`}
           className="bg-muted/40"
         >
-          <ShellCommandBlock command={call.command} />
+          <ShellCommandText command={call.command} />
         </ToolCallSection>
       ) : null}
       {hasInput ? (
@@ -461,7 +461,10 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
   const fileSearchFailure = item.type === "file_search" ? fileSearchFailureText(item) : null;
   const outputState = fetched.output;
   return (
-    <div className="space-y-2 text-xs" data-v2-item-inspector={item.type}>
+    <div
+      className={cn("space-y-2 text-xs", item.type === "command_execution" && "pt-1")}
+      data-v2-item-inspector={item.type}
+    >
       {item.type === "reasoning" && (item.text || outputState.pending || outputState.error) ? (
         <div className="space-y-1.5">
           {item.text ? (
@@ -496,6 +499,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
                 threadId={props.projectedItem.sourceThreadId}
                 itemId={props.projectedItem.sourceItemId}
                 source={props.source?.commandOutput}
+                resizable="full"
               />
             ) : undefined
           }

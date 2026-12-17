@@ -330,6 +330,8 @@ export interface TraitsMenuContentProps {
   includePlanAgent?: boolean | undefined;
   triggerClassName?: string;
   isComposerOwned?: boolean;
+  /** Settings keep the menu open while several options change. */
+  closeOnClick?: boolean;
 }
 
 /** Fork: the trait values and their writers, shared by the traits menu and the model picker's panel. */
@@ -484,7 +486,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl(
                     key={option.id}
                     value={option.id}
                     hideIndicator
-                    closeOnClick
+                    closeOnClick={props.closeOnClick ?? true}
                     disabled={ultrathinkInBodyText && descriptor.id === primarySelectDescriptor?.id}
                   >
                     <span className="flex w-full min-w-0 flex-col">
@@ -524,7 +526,12 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl(
                 }}
               >
                 {(["on", "off"] as const).map((value) => (
-                  <MenuRadioItem key={value} value={value} hideIndicator closeOnClick>
+                  <MenuRadioItem
+                    key={value}
+                    value={value}
+                    hideIndicator
+                    closeOnClick={props.closeOnClick ?? true}
+                  >
                     <span className="flex w-full min-w-0 items-center justify-between gap-3">
                       <span>
                         {value === "on" ? (
@@ -560,6 +567,7 @@ export const TraitsPicker = memo(function TraitsPicker({
   includePlanAgent,
   triggerClassName,
   isComposerOwned,
+  closeOnClick,
   size = "sm",
   hidden = false,
   disabled = false,
@@ -667,6 +675,7 @@ export const TraitsPicker = memo(function TraitsPicker({
           reportedModelSelection={reportedModelSelection}
           allowPromptInjectedEffort={allowPromptInjectedEffort}
           includePlanAgent={includePlanAgent}
+          {...(closeOnClick === undefined ? {} : { closeOnClick })}
           {...persistence}
         />
       </MenuPopup>

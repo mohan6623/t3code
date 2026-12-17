@@ -29,7 +29,11 @@ import { modelEffortChoices } from "./composerProviderState";
 import { visibleEffortChoices } from "./effortLevels";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ModelEsque, getDisplayModelName, getTriggerDisplayModelName } from "./providerIconUtils";
-import { shouldShowInstanceBadge, type ProviderInstanceEntry } from "../../providerInstances";
+import {
+  resolveProviderInstanceInitials,
+  shouldShowInstanceBadge,
+  type ProviderInstanceEntry,
+} from "../../providerInstances";
 import { ComposerControl, type ComposerControlSize } from "./ComposerControl";
 import { useComposerMenuProps } from "./composerEventScope";
 import { useStillAnchor } from "./useStillAnchor";
@@ -188,6 +192,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
     : triggerTitle;
   const showInstanceBadge =
     activeEntry !== null && shouldShowInstanceBadge(activeEntry, props.instanceEntries);
+  const instanceBadgeText =
+    activeEntry !== null && showInstanceBadge
+      ? resolveProviderInstanceInitials(activeEntry, props.instanceEntries)
+      : undefined;
 
   const { triggerRef, anchor } = useStillAnchor(isMenuOpen);
   const setIsMenuOpen = (open: boolean) => {
@@ -324,6 +332,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               acpRegistryIconUrl={activeEntry.acpRegistryIconUrl}
               customLogoUrl={activeEntry.customLogoUrl}
               showBadge={showInstanceBadge}
+              badgeText={instanceBadgeText}
               className="size-4"
               iconClassName={cn("size-4", props.activeProviderIconClassName)}
               indicatorBackground={props.instanceIndicatorBackground ?? "var(--contrast-input)"}

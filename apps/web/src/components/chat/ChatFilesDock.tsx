@@ -21,7 +21,6 @@ import { ChatRightPanel } from "./ChatRightPanel";
 
 const FILES_DOCK_WIDTH_STORAGE_KEY = "t3code:files-dock-width";
 const FILES_DOCK_DEFAULT_WIDTH = 360;
-const NO_PREVIEW_SESSIONS = {};
 const NO_TERMINAL_LABELS: ReadonlyMap<string, string> = new Map();
 const unavailable = () => undefined;
 
@@ -62,6 +61,7 @@ export function ChatFilesDock(props: ChatFilesDockProps) {
   const renderedSurface = presence.value?.activeSurface ?? null;
   return (
     <ChatRightPanel
+      threadRef={props.threadRef}
       side="left"
       sheet={props.sheet}
       workspaceLayoutElement={props.workspaceLayoutElement}
@@ -77,8 +77,6 @@ export function ChatFilesDock(props: ChatFilesDockProps) {
       environmentId={props.threadRef.environmentId}
       activeSurfaceId={renderedSurface?.id ?? null}
       pendingSurfaceIds={props.pendingSurfaceIds}
-      previewSessions={NO_PREVIEW_SESSIONS}
-      desktopByTabId={NO_PREVIEW_SESSIONS}
       terminalLabelsById={NO_TERMINAL_LABELS}
       onActivate={(surface) => store().activateSurface(dockRef, surface.id)}
       onCloseSurface={(surface) => store().closeSurface(dockRef, surface.id)}

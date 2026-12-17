@@ -86,6 +86,7 @@ import { Badge } from "../ui/badge";
 import {
   isProviderInstancePickerReady,
   isProviderInstancePickerVisible,
+  resolveProviderInstanceInitials,
   type ProviderInstanceEntry,
 } from "../../providerInstances";
 import {
@@ -1002,6 +1003,12 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         )
       : [];
 
+  const badgeTextByInstanceId = new Map(
+    instanceEntries.map(
+      (entry) =>
+        [entry.instanceId, resolveProviderInstanceInitials(entry, instanceEntries)] as const,
+    ),
+  );
   const updateRequiredNotices = instanceEntries.flatMap((entry) => {
     const shown = isSearching
       ? matchesLockedProvider(entry)
@@ -1291,6 +1298,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                   view.requestAnimationFrame(focusSearchInput);
                 }}
                 instanceEntries={sidebarInstanceEntries}
+                badgeTextByInstanceId={badgeTextByInstanceId}
                 showFavorites
                 {...(providerRefresh.canRefresh
                   ? { onRefresh: providerRefresh.refresh, refreshing: providerRefresh.refreshing }

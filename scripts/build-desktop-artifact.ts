@@ -1084,10 +1084,10 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
   ];
 }
 
-// Fork: upstream allows 80, but it cross-builds Windows and so skips the server compile cache,
-// which the fork's native build ships (75 files of 142 on 2026-12-09). The guard is against
-// thousands of loose files, so headroom keeps nightly merges from blocking releases.
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 160;
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;
+// Fork: upstream cross-builds Windows and so skips this cache, which the fork's native build ships.
+// It holds one small file per server chunk, so counting it lets a nightly merge block releases.
+const WINDOWS_UNCOUNTED_PAYLOAD_DIRECTORY = "server-compile-cache";
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
@@ -3393,6 +3393,7 @@ const countPayloadFiles = Effect.fn("desktopArtifact.countPayloadFiles")(functio
       const entryPath = path.join(directory, name);
       const kind = yield* resolveEntryType(fs, entryPath, type);
       if (kind === "Directory") {
+        if (name === WINDOWS_UNCOUNTED_PAYLOAD_DIRECTORY) continue;
         pendingDirectories.push(entryPath);
       } else if (kind === "File") {
         count += 1;

@@ -205,7 +205,7 @@ When a preview asks for a file password, enter it and select **Unlock**. T3 Code
 
 Select an image or video attachment or link to preview it.
 
-- **Web and desktop**: Right-click media to save it or copy its path/URL.
+- **Web and desktop**: Press **F** for full screen, the arrow keys to step through the thread's images, and pinch to zoom. Right-click media to save it or copy its path/URL.
 - **Mobile**: Long-press a thumbnail and choose **Save or share**.
 
 File links point to the file on the environment's machine, so moving or deleting the original breaks the preview—save a copy if you need to keep it.

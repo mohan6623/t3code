@@ -475,10 +475,10 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
           displayName={providerName(provider)}
           accentColor={provider.accentColor}
           showBadge
-          className="me-1 size-3.5"
-          iconClassName="size-3.5"
+          className="h-4"
+          size="compact"
+          iconClassName="size-4"
           indicatorBackground="color-mix(in srgb, var(--chat-composer-glass-surface) var(--glass-opacity), transparent)"
-          badgeClassName="-right-1.5 -bottom-1 h-2 min-w-2 px-px text-5xs shadow-none"
         />
         {!limits ? (
           <span
@@ -536,7 +536,7 @@ export const ComposerUsageStrip = memo(function ComposerUsageStrip({
       </PopoverTrigger>
       <PopoverPopup
         side="top"
-        align="end"
+        align="start"
         // Fork: stay on the trigger's vertical axis instead of jumping sideways to the top corner.
         collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "none" }}
         width="md"

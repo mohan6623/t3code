@@ -4,6 +4,7 @@ import type { ProviderInstanceEntry } from "../../providerInstances";
 import { type AppModelOption } from "../../modelSelection";
 import { useGT } from "gt-react";
 import { CircleAlertIcon } from "lucide-react";
+import { Fragment } from "react";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
 import { ModelPickerPermissionsChip } from "./ModelPickerTraitsPanel";
 import { ComposerControl, ComposerControlSeparator } from "./ComposerControl";
@@ -32,7 +33,6 @@ import {
 import {
   renderComposerFastToggle,
   renderComposerTraitsPicker,
-  renderComposerTraitsSummary,
   renderProviderTraitsPanel,
 } from "./composerTraitsControls";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
@@ -235,10 +235,8 @@ export function ComposerControlsBar(props: {
     size: composerControlsCollapsed ? "xs" : "sm",
     hidden: restingHiddenBlockCount > 1,
   });
-  // Fork: in the dock, the effort reads after the model name ("Opus 5.5 · High") and the model
-  // picker sets it, so the dock has no effort control of its own.
   const restingBlockDefs = [
-    ...(providerTraitsPicker && !composerControlsCollapsed
+    ...(providerTraitsPicker
       ? [
           {
             id: "traits",
@@ -310,12 +308,6 @@ export function ComposerControlsBar(props: {
         ? { activeProviderIconClassName: modelPickerIconClassName }
         : {})}
       onOpenChange={onModelPickerOpenChange}
-      {...(composerControlsCollapsed
-        ? {
-            triggerDetail: renderComposerTraitsSummary(providerTraitsPickerInput),
-            triggerShortcut: "composer.effort",
-          }
-        : {})}
       footer={modelPickerFooter}
       onInstanceModelEffortChange={pickModelWithEffort}
       getModelEffort={getModelEffort}
@@ -350,29 +342,30 @@ export function ComposerControlsBar(props: {
         />
       ) : null}
       {composerModelPicker}
-      {composerFastToggle}
-
       <>
         {restingBlockDefs.map((def, index) => {
           const hidden = index >= restingBlockDefs.length - restingHiddenBlockCount;
           return (
-            <div
-              key={def.id}
-              data-resting-block={def.id}
-              data-composer-block-icon-only={
-                index >= restingBlockDefs.length - iconOnlyBlockCount ? "true" : "false"
-              }
-              aria-hidden={hidden || undefined}
-              inert={hidden || undefined}
-              className={cn(
-                "flex w-max min-w-max shrink-0 items-center gap-1",
-                hidden && "pointer-events-none invisible absolute",
-                index >= restingBlockDefs.length - iconOnlyBlockCount &&
-                  "[&_[data-composer-control-label]]:pointer-events-none [&_[data-composer-control-label]]:invisible [&_[data-composer-control-label]]:absolute [&_[data-composer-control-label]]:w-max [&_[data-composer-control-label]]:max-w-none [&_[data-composer-control-compact-icon]]:[visibility:inherit] [&_[data-composer-control-compact-icon]]:relative",
-              )}
-            >
-              {def.content}
-            </div>
+            <Fragment key={def.id}>
+              {/* Fork: Fast sits right after the effort it speeds up, ahead of the access mode. */}
+              {def.id === "mode" ? composerFastToggle : null}
+              <div
+                data-resting-block={def.id}
+                data-composer-block-icon-only={
+                  index >= restingBlockDefs.length - iconOnlyBlockCount ? "true" : "false"
+                }
+                aria-hidden={hidden || undefined}
+                inert={hidden || undefined}
+                className={cn(
+                  "flex w-max min-w-max shrink-0 items-center gap-1",
+                  hidden && "pointer-events-none invisible absolute",
+                  index >= restingBlockDefs.length - iconOnlyBlockCount &&
+                    "[&_[data-composer-control-label]]:pointer-events-none [&_[data-composer-control-label]]:invisible [&_[data-composer-control-label]]:absolute [&_[data-composer-control-label]]:w-max [&_[data-composer-control-label]]:max-w-none [&_[data-composer-control-compact-icon]]:[visibility:inherit] [&_[data-composer-control-compact-icon]]:relative",
+                )}
+              >
+                {def.content}
+              </div>
+            </Fragment>
           );
         })}
         <div

@@ -7,7 +7,6 @@ import { resolveTraitsControlProps, type TraitsRenderInput } from "./composerPro
 import {
   ComposerEffortSliderPicker,
   ComposerFastToggle,
-  ComposerTraitsSummary,
   ModelPickerTraitsPanel,
 } from "./ModelPickerTraitsPanel";
 
@@ -34,12 +33,6 @@ export function renderComposerFastToggle(
       {...(options?.disabled !== undefined ? { disabled: options.disabled } : {})}
     />
   );
-}
-
-/** Fork: the effort the dock shows after the model name; null when the model has no traits. */
-export function renderComposerTraitsSummary(input: TraitsRenderInput): ReactNode {
-  const props = resolveTraitsControlProps(input);
-  return props ? <ComposerTraitsSummary {...props} /> : null;
 }
 
 /** The composer's effort control. */

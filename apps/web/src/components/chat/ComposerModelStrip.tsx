@@ -29,13 +29,13 @@ export function ComposerModelStrip({
       inert={shown ? undefined : true}
       className={cn(!shown && "pointer-events-none invisible absolute inset-x-0 top-full")}
     >
-      {/* Fork: the model controls first and the usage badge at the end, as in the Git strip. */}
+      {/* Fork: usage on the left and the model controls on the right, as in the Git strip. */}
+      {children}
       <div
         ref={attachControlsHost}
         data-chat-resting-composer-controls-host="true"
-        className="flex min-w-0 flex-1"
+        className="flex min-w-0 flex-1 justify-end"
       />
-      {children}
     </ComposerSurface.ContextStrip>
   );
 }

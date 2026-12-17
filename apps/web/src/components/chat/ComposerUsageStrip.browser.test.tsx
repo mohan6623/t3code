@@ -148,8 +148,8 @@ it("shows Antigravity Gemini usage, Others labels, cache timer, and anchors the 
     const triggerRect = trigger.element().getBoundingClientRect();
     const popupRect = popupEl.getBoundingClientRect();
     expect(popupRect.bottom).toBeLessThanOrEqual(triggerRect.top + 1);
+    expect(popupRect.left).toBeGreaterThanOrEqual(triggerRect.left - 2);
     expect(popupRect.left).toBeLessThan(triggerRect.right);
-    expect(popupRect.right).toBeLessThanOrEqual(triggerRect.right + 2);
   });
 });
 

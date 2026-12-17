@@ -2377,7 +2377,7 @@ export default function ChatView(props: ChatViewProps) {
   const showComposerModelStrip = mountComposerModelStrip;
   // Fork: the model strip folds its labels (the usage figures) before the model
   // controls run out of room, the same way the Git strip does.
-  // Sits at the end of whichever strip hosts the model controls.
+  // Starts whichever strip hosts the model controls.
   const composerUsageStrip = (
     <ComposerUsageStrip
       provider={activeProviderStatus}
@@ -2388,14 +2388,13 @@ export default function ChatView(props: ChatViewProps) {
       lastRun={activeLatestRun}
     />
   );
-  // Fork: a maximized panel's minimize control sits just before the usage badge, which ends the strip.
   const composerUsageBadge = maximizedComposerShown ? (
     <>
+      {composerUsageStrip}
       <MaximizedComposerMinimizeButton
         shortcutLabel={maximizedComposerShortcutLabel}
         onMinimize={toggleMaximizedComposerStable}
       />
-      {composerUsageStrip}
     </>
   ) : (
     composerUsageStrip
@@ -5007,7 +5006,7 @@ export default function ChatView(props: ChatViewProps) {
                                   availableEnvironments={logicalProjectEnvironments}
                                   composerControlsHostRef={setRestingComposerControlsHost}
                                   contextStripVisible={showComposerContextStrip}
-                                  trailingContent={composerUsageBadge}
+                                  leadingContent={composerUsageBadge}
                                 />
                               </div>
                             )}

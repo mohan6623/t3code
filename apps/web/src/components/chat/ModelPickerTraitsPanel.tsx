@@ -532,49 +532,6 @@ export const ComposerFastToggle = memo(function ComposerFastToggle(
 });
 
 /**
- * Fork: the effort and other traits, as the dock shows them after the model name ("High"). The
- * model picker sets them; Fast has its own toggle, and a choice left at its default ("Standard")
- * says nothing, so both are left out.
- */
-export function ComposerTraitsSummary(props: TraitsMenuContentProps & TraitsPersistence) {
-  const resolve = useMessages();
-  const { selected, modelSelection, reportedModelSelection } = useTraitsControls(props);
-  const { descriptors, primarySelectDescriptor, ultrathinkPromptControlled, modelIsUnavailable } =
-    selected;
-  if (modelIsUnavailable) return null;
-  const fastTrait = findFastTrait(descriptors, modelSelection, reportedModelSelection);
-  const visibleDescriptors = descriptors.filter(
-    (descriptor) =>
-      descriptor.id !== fastTrait?.descriptor.id &&
-      !(
-        descriptor.type === "select" &&
-        descriptor.id !== primarySelectDescriptor?.id &&
-        getDescriptorStringValue(descriptor, modelSelection, reportedModelSelection) ===
-          descriptor.options.find((option) => option.isDefault)?.id &&
-        !isReasoningSelect(descriptor)
-      ),
-  );
-  if (visibleDescriptors.length === 0) return null;
-  const { label } = buildTraitsTriggerDisplay(
-    {
-      descriptors: visibleDescriptors.map(withShortEffortLabels),
-      primarySelectDescriptorId: primarySelectDescriptor?.id ?? null,
-      ultrathinkPromptControlled,
-      modelSelection,
-      reportedModelSelection,
-    },
-    resolve,
-  );
-  return label ? (
-    <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
-      <span aria-hidden>·</span>
-      <span className="sr-only">, </span>
-      {label}
-    </span>
-  ) : null;
-}
-
-/**
  * Fork: the composer's effort control opens only the effort slider (plus any non-Fast trait chips
  * like Cyber Access underneath). Models without an effort slider fall back to the traits menu.
  */
@@ -643,15 +600,27 @@ export const ComposerEffortSliderPicker = memo(function ComposerEffortSliderPick
     );
   }
 
-  const { label: triggerLabel } = buildTraitsTriggerDisplay(
-    {
-      descriptors: visibleDescriptors.map(withShortEffortLabels),
-      primarySelectDescriptorId: primarySelectDescriptor?.id ?? null,
-      ultrathinkPromptControlled,
-      modelSelection,
-      reportedModelSelection,
-    },
-    resolve,
+  const traitsLabel = (shown: typeof visibleDescriptors) =>
+    buildTraitsTriggerDisplay(
+      {
+        descriptors: shown.map(withShortEffortLabels),
+        primarySelectDescriptorId: effortDescriptor.id,
+        ultrathinkPromptControlled,
+        modelSelection,
+        reportedModelSelection,
+      },
+      resolve,
+    ).label;
+  const fullLabel = traitsLabel(visibleDescriptors);
+  // A choice left at its default ("Standard") says nothing, so only the tooltip names it.
+  const triggerLabel = traitsLabel(
+    visibleDescriptors.filter(
+      (descriptor) =>
+        descriptor === effortDescriptor ||
+        descriptor.type !== "select" ||
+        getDescriptorStringValue(descriptor, modelSelection, reportedModelSelection) !==
+          descriptor.options.find((option) => option.isDefault)?.id,
+    ),
   );
   const effortValue = ultrathinkPromptControlled
     ? "ultrathink"
@@ -674,7 +643,7 @@ export const ComposerEffortSliderPicker = memo(function ComposerEffortSliderPick
               <ComposerControl
                 ref={triggerRef}
                 disabled={disabled}
-                aria-label={triggerLabel}
+                aria-label={fullLabel}
                 data-composer-shortcut={isComposerOwned ? "composer.effort" : undefined}
                 size={size}
                 className={cn(
@@ -687,7 +656,7 @@ export const ComposerEffortSliderPicker = memo(function ComposerEffortSliderPick
             }
           />
         }
-        label={triggerLabel}
+        label={fullLabel}
       >
         {isCodexStyle ? (
           <span

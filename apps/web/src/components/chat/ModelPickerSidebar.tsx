@@ -81,6 +81,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
     <Toolbar.Button
       className={cn(
         RAIL_BUTTON_CLASS_NAME,
+        showInstanceBadge && "w-auto px-1",
         isDisabled && "opacity-50 cursor-not-allowed hover:bg-transparent",
       )}
       data-provider-accent-color={props.entry.accentColor}
@@ -112,7 +113,9 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
         customLogoUrl={props.entry.customLogoUrl}
         showBadge={showInstanceBadge}
         badgeText={props.badgeText}
-        className="size-4.5 z-30"
+        // Fork: this row clips at 28px high, so the initials sit beside the logo, as in the dock.
+        className="h-4"
+        size="compact"
         iconClassName="size-4"
         indicatorBackground={
           props.hovered && !isDisabled

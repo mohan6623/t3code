@@ -14,11 +14,7 @@ import { render } from "../../../test/render";
 import { Combobox, ComboboxList } from "../ui/combobox";
 import { ComposerFooterModeControls } from "./ComposerFooterControls";
 import { ModelListRow } from "./ModelListRow";
-import {
-  ComposerEffortSliderPicker,
-  ComposerFastToggle,
-  ComposerTraitsSummary,
-} from "./ModelPickerTraitsPanel";
+import { ComposerEffortSliderPicker, ComposerFastToggle } from "./ModelPickerTraitsPanel";
 import { resolveRuntimeModeOption } from "./runtimeModeConfig";
 import { StepSlider } from "./StepSlider";
 import { ScrollToEndButton } from "./TimelineOverlays";
@@ -223,10 +219,10 @@ it.each([
   { cyber: "standard", label: "Medium" },
   { cyber: "verified", label: "Medium · Verified" },
 ])(
-  "the dock's summary leaves out Fast and choices at their default ($cyber)",
+  "the effort control's label leaves out Fast and choices at their default ($cyber)",
   async ({ cyber, label }) => {
     await using screen = await render(
-      <ComposerTraitsSummary
+      <ComposerEffortSliderPicker
         provider={ProviderDriverKind.make("codex")}
         instanceId={ProviderInstanceId.make("codex")}
         models={[codexModel]}
@@ -240,7 +236,9 @@ it.each([
       />,
       { router: false },
     );
-    expect(screen.container.textContent).toBe(`·, ${label}`);
+    const effort = screen.getByRole("button", { name: /^Medium/ });
+    await expect.element(effort).toBeVisible();
+    expect(effort.element().textContent).toBe(label);
   },
 );
 

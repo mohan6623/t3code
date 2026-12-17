@@ -121,10 +121,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   triggerClassName?: string;
   triggerLabel?: string;
   triggerAriaLabel?: string;
-  /** Fork: shown after the model name (the dock's effort); the trigger then names itself from both. */
-  triggerDetail?: ReactNode;
-  /** Fork: composer shortcuts that open this picker (see ChatComposer's openControl). */
-  triggerShortcut?: string;
   onOpenChange?: (open: boolean) => void;
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
   /** Shows a + under the provider rail; the picker closes before this runs. */
@@ -284,13 +280,10 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           <ComposerControl
             ref={triggerRef}
             aria-label={
-              props.triggerDetail
-                ? undefined
-                : (props.triggerAriaLabel ?? props.triggerLabel ?? allModelNames ?? triggerLabel)
+              props.triggerAriaLabel ?? props.triggerLabel ?? allModelNames ?? triggerLabel
             }
             size={size}
             data-chat-provider-model-picker="true"
-            data-composer-shortcut={props.triggerShortcut}
             className={cn(
               "min-w-0 shrink justify-between whitespace-nowrap",
               props.compact
@@ -340,18 +333,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
               customLogoUrl={activeEntry.customLogoUrl}
               showBadge={showInstanceBadge}
               badgeText={instanceBadgeText}
-              // Fork: the dock's logo matches the usage badge's, with the initials on its corner.
-              className={size === "xs" ? cn("size-3.5", showInstanceBadge && "me-1") : "size-4"}
-              iconClassName={cn(
-                size === "xs" ? "size-3.5" : "size-4",
-                props.activeProviderIconClassName,
-              )}
+              className="h-4"
+              size="compact"
+              // The control's -mx-0.5 on SVGs would let the tab cover more of the logo.
+              iconClassName={cn("size-4 mx-0!", props.activeProviderIconClassName)}
               indicatorBackground={props.instanceIndicatorBackground ?? "var(--contrast-input)"}
-              badgeClassName={cn(
-                size === "xs"
-                  ? "-right-1.5 -bottom-1 h-2 min-w-2 px-px text-5xs shadow-none"
-                  : "right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs",
-              )}
             />
           ) : null}
           <SharedTooltipTrigger
@@ -369,7 +355,6 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
           >
             {props.triggerLabel ?? multipleLabel ?? triggerTitle}
           </SharedTooltipTrigger>
-          {props.triggerDetail}
           {selectedModel?.isUnavailable && !selectedEntries && props.triggerLabel === undefined ? (
             <Badge variant="outline" size="sm">
               <T context="badge on a model that cannot be selected">Unavailable</T>

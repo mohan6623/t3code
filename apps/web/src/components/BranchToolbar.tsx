@@ -94,7 +94,6 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "./ui/menu";
-import { Separator } from "./ui/separator";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { useComposerMenuProps } from "./chat/composerEventScope";
@@ -185,8 +184,8 @@ interface BranchToolbarProps {
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
   composerControlsHostRef?: (element: HTMLDivElement | null) => void;
   contextStripVisible?: boolean;
-  /** Shown right after the resting composer controls, e.g. the usage badge. */
-  trailingContent?: ReactNode;
+  /** Fork: shown first in the strip, e.g. the usage badge. */
+  leadingContent?: ReactNode;
 }
 
 function showWorkspaceContextMenu(event: ReactMouseEvent, workspacePath: string, m: M) {
@@ -853,7 +852,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   onEnvironmentChange,
   composerControlsHostRef,
   contextStripVisible = true,
-  trailingContent,
+  leadingContent,
 }: BranchToolbarProps) {
   const m = useMessages();
   const branchSelectorRef = useRef<BranchToolbarBranchSelectorHandle>(null);
@@ -1027,36 +1026,24 @@ export const BranchToolbar = memo(function BranchToolbar({
         !contextStripVisible && "pointer-events-none invisible absolute inset-x-0 top-full",
       )}
     >
-      {/* Fork: the model controls lead, then where the work runs, then one flexible gap, so the
-          usage badge always ends the strip, in the same place as in the strip without this context. */}
-      {composerControlsHostRef ? (
-        <div
-          ref={composerControlsHostRef}
-          data-composer-context-control
-          data-chat-resting-composer-controls-host="true"
-          className="flex min-w-0 items-center overflow-x-clip overflow-y-visible"
-          // The controls' own width. They give way long before the usage badge does, because
-          // only they can fold to icons.
-          style={{ flex: `0 1000 var(${DOCK_CONTROLS_WIDTH}, 100%)` }}
-        />
-      ) : null}
-      {showGitControls && (dockShowsMachine || dockShowsWorkspace) ? (
-        <div className="contents @3xl/composer-surface:hidden">
-          <RunContextSelector {...runContextProps} showEnvironmentIndicator={dockShowsMachine} />
-        </div>
-      ) : null}
-      {dockShowsMachine || dockShowsWorkspace ? (
-        <div
-          className={cn(
-            // Fork: once the machine name folds, the icon alone is narrower than min-w-10, which
-            // would leave a gap before the divider.
-            "min-h-7 min-w-10 items-center gap-1 sm:min-h-6 [[data-compact]_&]:min-w-0",
-            showGitControls ? "hidden @3xl/composer-surface:flex" : "flex",
-            composerControlsHostRef ? "shrink" : "flex-1",
-          )}
-        >
-          {dockShowsMachine && availableEnvironments && (
-            <>
+      {/* Fork: usage, then where the work runs, then one flexible gap, so the model controls always
+          end the strip, as in the strip without this context. */}
+      {leadingContent}
+      {dockShowsMachine ? (
+        <>
+          {/* A phone-width dock has room for one chip: the machine's, whose menu holds the workspace. */}
+          {dockShowsWorkspace ? (
+            <div className="contents @md/composer-surface:hidden">
+              <RunContextSelector {...runContextProps} />
+            </div>
+          ) : null}
+          {availableEnvironments ? (
+            <div
+              className={cn(
+                "min-w-0 shrink items-center [[data-compact]_&]:shrink-0",
+                dockShowsWorkspace ? "hidden @md/composer-surface:flex" : "flex",
+              )}
+            >
               <BranchToolbarEnvironmentSelector
                 autoEnvironmentLabel={autoEnvironmentLabel}
                 onAutoEnvironment={onAutoEnvironment}
@@ -1066,30 +1053,10 @@ export const BranchToolbar = memo(function BranchToolbar({
                 {...(showEnvironmentPicker ? { onEnvironmentChange } : {})}
                 {...(addTargets.length > 0 ? { onAddToMachine: () => onAddToMachine(null) } : {})}
               />
-              {dockShowsWorkspace ? (
-                <Separator
-                  orientation="vertical"
-                  className="-mx-0.5 h-3.5!"
-                  data-composer-context-control
-                />
-              ) : null}
-            </>
-          )}
-          {dockShowsWorkspace ? (
-            <BranchToolbarEnvModeSelector
-              forceNewWorktree={forceNewWorktree}
-              envLocked={envModeLocked}
-              effectiveEnvMode={effectiveEnvMode}
-              activeWorktreePath={activeWorktreePath}
-              onEnvModeChange={onEnvModeChange}
-              previousWorktreeLabel={previousWorktreeLabel}
-              previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
-              onUsePreviousWorktree={onUsePreviousWorktree}
-            />
+            </div>
           ) : null}
-        </div>
+        </>
       ) : null}
-
       {offersRepositoryChoice ? (
         <WorktreeRepositoriesControl
           project={activeProject}
@@ -1130,8 +1097,37 @@ export const BranchToolbar = memo(function BranchToolbar({
           {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
         />
       )}
+      {dockShowsWorkspace ? (
+        <div
+          className={cn(
+            "min-w-0 shrink items-center [[data-fold-workspace]_&]:shrink-0",
+            dockShowsMachine ? "hidden @md/composer-surface:flex" : "flex",
+          )}
+        >
+          <BranchToolbarEnvModeSelector
+            forceNewWorktree={forceNewWorktree}
+            envLocked={envModeLocked}
+            effectiveEnvMode={effectiveEnvMode}
+            activeWorktreePath={activeWorktreePath}
+            onEnvModeChange={onEnvModeChange}
+            previousWorktreeLabel={previousWorktreeLabel}
+            previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
+            onUsePreviousWorktree={onUsePreviousWorktree}
+          />
+        </div>
+      ) : null}
       <div className="-mx-0.5 flex-1" aria-hidden />
-      {trailingContent}
+      {composerControlsHostRef ? (
+        <div
+          ref={composerControlsHostRef}
+          data-composer-context-control
+          data-chat-resting-composer-controls-host="true"
+          className="flex min-w-0 items-center justify-end overflow-x-clip overflow-y-visible"
+          // The controls' own width. They give way long before the usage badge does, because
+          // only they can fold to icons.
+          style={{ flex: `0 1000 var(${DOCK_CONTROLS_WIDTH}, 100%)` }}
+        />
+      ) : null}
     </ComposerSurface.ContextStrip>
   );
 });

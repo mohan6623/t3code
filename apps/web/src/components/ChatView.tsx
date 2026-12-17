@@ -1345,7 +1345,9 @@ export default function ChatView(props: ChatViewProps) {
   // Names typed into a new thread's name field, by draft. The first send uses it as the title.
   // It outlives the local draft so a retry after a partly failed launch keeps the name.
   const [threadNamesByDraftId, setThreadNamesByDraftId] = useState<Record<string, string>>({});
-  const draftThreadNameInput = draftId ? (threadNamesByDraftId[draftId] ?? "") : "";
+  // With the field turned off, a name typed before that is ignored too.
+  const draftThreadNameInput =
+    draftId && settings.threadNameFieldEnabled ? (threadNamesByDraftId[draftId] ?? "") : "";
   const setDraftThreadName = (id: string, name: string) => {
     setThreadNamesByDraftId((names) => ({ ...names, [id]: name }));
   };
@@ -4821,7 +4823,9 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 threadNameField={
-                                  isLocalDraftThread && draftId ? (
+                                  isLocalDraftThread &&
+                                  draftId &&
+                                  settings.threadNameFieldEnabled ? (
                                     <ComposerThreadNameField
                                       name={draftThreadNameInput}
                                       onNameChange={(name) => setDraftThreadName(draftId, name)}

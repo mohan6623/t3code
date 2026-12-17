@@ -33,6 +33,7 @@ const clientSettings: ClientSettings = {
   confirmThreadUnpin: false,
   contextWindowMeterEnabled: false,
   composerCollapseOnScroll: true,
+  threadNameFieldEnabled: true,
   compactBeforeSendEnabled: true,
   diffFilesCollapsed: true,
   diffIgnoreWhitespace: true,

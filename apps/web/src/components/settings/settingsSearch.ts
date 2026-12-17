@@ -967,6 +967,13 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/chat",
     searchTerms: [msg("composer rest resting scroll wheel conversation timeline shrink minimize")],
   },
+  // Fork: the name field is the fork's own.
+  {
+    id: "thread-name-field",
+    title: msg("Thread name field"),
+    to: "/settings/chat",
+    searchTerms: [msg("composer new thread title name optional generated")],
+  },
   {
     id: "compact-before-send",
     title: msg("Compact and send"),

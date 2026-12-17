@@ -573,6 +573,8 @@ export const ClientSettingsSchema = Schema.Struct({
   contextWindowMeterEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   // Fork: upstream's composer redesign (nightly 3841) removed this setting; the fork keeps its collapse-on-scroll composer.
   composerCollapseOnScroll: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  // Fork: the optional name field above a new thread's composer.
+  threadNameFieldEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   // A stale Claude session offers to compact before the next send. Users who
   // compact by hand can turn the offer off and keep the plain send button.
   compactBeforeSendEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),

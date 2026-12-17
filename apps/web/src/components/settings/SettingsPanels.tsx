@@ -591,6 +591,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.composerCollapseOnScroll !== DEFAULT_UNIFIED_SETTINGS.composerCollapseOnScroll
       ? ["Collapse composer on scroll"]
       : []),
+    ...(settings.threadNameFieldEnabled !== DEFAULT_UNIFIED_SETTINGS.threadNameFieldEnabled
+      ? [gt`Thread name field`]
+      : []),
     ...(settings.compactBeforeSendEnabled !== DEFAULT_UNIFIED_SETTINGS.compactBeforeSendEnabled
       ? ["Compact and send"]
       : []),
@@ -748,6 +751,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       proactivePanelsEnabled: DEFAULT_UNIFIED_SETTINGS.proactivePanelsEnabled,
       showSkillsInSlashMenu: DEFAULT_UNIFIED_SETTINGS.showSkillsInSlashMenu,
       composerCollapseOnScroll: DEFAULT_UNIFIED_SETTINGS.composerCollapseOnScroll,
+      threadNameFieldEnabled: DEFAULT_UNIFIED_SETTINGS.threadNameFieldEnabled,
       compactBeforeSendEnabled: DEFAULT_UNIFIED_SETTINGS.compactBeforeSendEnabled,
       contextWindowMeterEnabled: DEFAULT_UNIFIED_SETTINGS.contextWindowMeterEnabled,
       composerRichTextEnabled: DEFAULT_UNIFIED_SETTINGS.composerRichTextEnabled,
@@ -1411,6 +1415,32 @@ export function ChatSettingsPanel() {
                 updateSettings({ composerCollapseOnScroll: Boolean(checked) })
               }
               aria-label={gt`Collapse composer on scroll`}
+            />
+          }
+        />
+        {/* Fork: the name field is the fork's own. */}
+        <SettingsRow
+          {...setting("thread-name-field")}
+          description={gt`Show an optional name field above the composer of a new thread. Without it, every thread gets a generated title.`}
+          resetAction={
+            settings.threadNameFieldEnabled !== DEFAULT_UNIFIED_SETTINGS.threadNameFieldEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset thread name field to default`}
+                onClick={() =>
+                  updateSettings({
+                    threadNameFieldEnabled: DEFAULT_UNIFIED_SETTINGS.threadNameFieldEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.threadNameFieldEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ threadNameFieldEnabled: Boolean(checked) })
+              }
+              aria-label={gt`Thread name field`}
             />
           }
         />

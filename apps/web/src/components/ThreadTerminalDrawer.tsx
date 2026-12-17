@@ -33,6 +33,7 @@ import * as Schema from "effect/Schema";
 import { AsyncResult } from "effect/reactivity";
 import {
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   useEffect,
   useContext,
   useEffectEvent,
@@ -40,7 +41,9 @@ import {
   useRef,
   useState,
 } from "react";
+import { XIcon } from "lucide-react";
 import { Button } from "~/components/ui/button";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { readTextFromClipboard, writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { cn } from "~/lib/utils";
@@ -1462,12 +1465,16 @@ function TerminalSessionViewport({
     // Output since the last step can add or move matches, so search again from the current one.
     const current = find.matches[find.active];
     const matches = terminal.findMatches(find.query);
-    const at = current
-      ? matches.findIndex(
-          (match) =>
-            match.row > current.row || (match.row === current.row && match.index >= current.index),
-        )
-      : -1;
+    const at =
+      matches === find.matches
+        ? find.active
+        : current
+          ? matches.findIndex(
+              (match) =>
+                match.row > current.row ||
+                (match.row === current.row && match.index >= current.index),
+            )
+          : -1;
     const after = at === -1 ? matches.length : at;
     const exact =
       at !== -1 && matches[at]!.row === current?.row && matches[at]!.index === current.index;
@@ -1478,6 +1485,7 @@ function TerminalSessionViewport({
   };
   const closeFind = () => {
     const terminal = terminalRef.current;
+    terminal?.clearFindCache();
     // A selected match would turn the next Ctrl+C into a copy.
     if (find.active >= 0) terminal?.clearSelection();
     setFind((current) => ({ ...current, open: false, query: "", matches: [], active: -1 }));
@@ -1561,6 +1569,8 @@ interface ThreadTerminalDrawerProps {
   onSplitTerminal: () => void;
   onSplitTerminalVertical: () => void;
   onNewTerminal: () => void;
+  onHideTerminal?: () => void;
+  toggleShortcutLabel?: string | undefined;
   splitShortcutLabel?: string | undefined;
   splitVerticalShortcutLabel?: string | undefined;
   newShortcutLabel?: string | undefined;
@@ -1572,6 +1582,16 @@ interface ThreadTerminalDrawerProps {
   keybindings: ResolvedKeybindingsConfig;
   terminalLabelsById?: ReadonlyMap<string, string>;
   terminalLaunchLocationsById?: ReadonlyMap<string, TerminalLaunchLocation>;
+}
+
+function FloatingTerminalToolbar({ children }: { children: ReactNode }) {
+  return (
+    <div className="pointer-events-none absolute right-2 top-2 z-20">
+      <div className="pointer-events-auto inline-flex items-center overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">
+        {children}
+      </div>
+    </div>
+  );
 }
 
 function TerminalSplitPanes({
@@ -1691,6 +1711,8 @@ export default function ThreadTerminalDrawer({
   onSplitTerminal,
   onSplitTerminalVertical,
   onNewTerminal,
+  onHideTerminal,
+  toggleShortcutLabel,
   splitShortcutLabel,
   splitVerticalShortcutLabel,
   newShortcutLabel,
@@ -1860,6 +1882,24 @@ export default function ThreadTerminalDrawer({
   const newTerminalActionLabel = newShortcutLabel
     ? gt`New Terminal (${{ shortcut: newShortcutLabel }})`
     : gt`New Terminal`;
+  const hideTerminalLabel = toggleShortcutLabel
+    ? gt`Hide Terminal (${{ shortcut: toggleShortcutLabel }})`
+    : gt`Hide Terminal`;
+  const hideTerminalButton = onHideTerminal && (
+    <SharedTooltipTrigger
+      render={
+        <Button
+          size="icon-xs"
+          variant="ghost-muted"
+          aria-label={hideTerminalLabel}
+          onClick={onHideTerminal}
+        >
+          <XIcon />
+        </Button>
+      }
+      label={hideTerminalLabel}
+    />
+  );
   const onSplitTerminalAction = () => {
     if (!canOperateTerminal || hasReachedSplitLimit) return;
     onSplitTerminal();
@@ -1987,6 +2027,11 @@ export default function ThreadTerminalDrawer({
     />
   );
 
+  const drawerClassName = cn(
+    "relative flex min-w-0 flex-col overflow-hidden bg-background",
+    isPanel ? "h-full flex-1" : "z-45 shrink-0 border-t border-foreground/17",
+  );
+
   if (normalizedTerminalIds.length === 0) {
     return (
       <aside
@@ -1994,13 +2039,13 @@ export default function ThreadTerminalDrawer({
         {...(!isPanel && visible ? terminalArea : {})}
         data-thread-terminal-drawer
         data-terminal-owner={isPanel ? "right-panel" : "drawer"}
-        className={cn(
-          "relative flex min-w-0 flex-col overflow-hidden bg-background",
-          isPanel ? "h-full flex-1" : "z-45 shrink-0 border-t border-border/80",
-        )}
+        className={drawerClassName}
         style={isPanel ? undefined : { height: `var(${DRAG_HEIGHT_PROPERTY}, ${drawerHeight}px)` }}
       >
         {resizeHandle}
+        {hideTerminalButton && (
+          <FloatingTerminalToolbar>{hideTerminalButton}</FloatingTerminalToolbar>
+        )}
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-4 py-6 text-center text-sm text-muted-foreground">
           <p>
             <T>No terminal sessions for this thread yet.</T>
@@ -2024,35 +2069,38 @@ export default function ThreadTerminalDrawer({
       {...(!isPanel && visible ? terminalArea : {})}
       data-thread-terminal-drawer
       data-terminal-owner={isPanel ? "right-panel" : "drawer"}
-      className={cn(
-        "relative flex min-w-0 flex-col overflow-hidden bg-background",
-        isPanel ? "h-full flex-1" : "z-45 shrink-0 border-t border-border/80",
-      )}
+      className={drawerClassName}
       style={isPanel ? undefined : { height: `var(${DRAG_HEIGHT_PROPERTY}, ${drawerHeight}px)` }}
     >
       {resizeHandle}
 
       {/* The right panel already has tabs; a split there gets a header per pane instead. */}
       {isPanel ? null : (
-        <TerminalTabStrip
-          groups={resolvedTerminalGroups}
-          activeGroupIndex={resolvedActiveGroupIndex}
-          activeTerminalId={resolvedActiveTerminalId}
-          labelById={terminalLabelById}
-          shortcuts={{
-            split: splitShortcutLabel,
-            splitVertical: splitVerticalShortcutLabel,
-            new: newShortcutLabel,
-            close: closeShortcutLabel,
-          }}
-          canOperate={canOperateTerminal}
-          canSplit={!hasReachedSplitLimit}
-          onActivate={onActiveTerminalChange}
-          onClose={confirmCloseTerminals}
-          onNew={onNewTerminalAction}
-          onSplit={onSplitTerminalAction}
-          onSplitVertical={onSplitTerminalVerticalAction}
-        />
+        // Fork: upstream's Hide Terminal button sits at the strip's end.
+        <div className="flex shrink-0 items-center bg-(--terminal-background) pr-2">
+          <div className="min-w-0 flex-1">
+            <TerminalTabStrip
+              groups={resolvedTerminalGroups}
+              activeGroupIndex={resolvedActiveGroupIndex}
+              activeTerminalId={resolvedActiveTerminalId}
+              labelById={terminalLabelById}
+              shortcuts={{
+                split: splitShortcutLabel,
+                splitVertical: splitVerticalShortcutLabel,
+                new: newShortcutLabel,
+                close: closeShortcutLabel,
+              }}
+              canOperate={canOperateTerminal}
+              canSplit={!hasReachedSplitLimit}
+              onActivate={onActiveTerminalChange}
+              onClose={confirmCloseTerminals}
+              onNew={onNewTerminalAction}
+              onSplit={onSplitTerminalAction}
+              onSplitVertical={onSplitTerminalVerticalAction}
+            />
+          </div>
+          {hideTerminalButton}
+        </div>
       )}
 
       <div className="min-h-0 w-full flex-1 bg-(--terminal-background)">

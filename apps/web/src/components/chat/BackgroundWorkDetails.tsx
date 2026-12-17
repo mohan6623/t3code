@@ -32,7 +32,7 @@ import { formatDayAwareTimestamp } from "~/timestampFormat";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
-import { ShellCommandBlock } from "./ShellCommandBlock";
+import { ShellCommandText } from "./ShellCommandBlock";
 import { WatchedPullRequests } from "./WatchedPullRequests";
 
 const MONO =
@@ -390,7 +390,7 @@ function BackgroundWorkItemDetails(props: {
             <T context="a background shell command">Command</T>
           </div>
           <div className={cn(MONO, "rounded-md bg-muted/40 px-2 py-1.5")}>
-            <ShellCommandBlock command={item.command} />
+            <ShellCommandText command={item.command} />
           </div>
         </div>
       ) : null}

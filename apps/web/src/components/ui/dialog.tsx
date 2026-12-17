@@ -141,6 +141,7 @@ function DialogPopup({
   bottomStickOnMobile = true,
   variant = "default",
   mediaControlsPlacement = "outside",
+  mediaLayout = "float",
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
@@ -148,6 +149,11 @@ function DialogPopup({
   bottomStickOnMobile?: boolean;
   variant?: "default" | "media";
   mediaControlsPlacement?: "inside" | "outside";
+  /**
+   * Fork: `popup` covers 95% of the window, `window` all of it, and `screen` also the native
+   * titlebar strip, which an element in browser fullscreen no longer has.
+   */
+  mediaLayout?: "float" | "popup" | "window" | "screen";
 }) {
   const gt = useGT();
   const opener = use(DialogOpenerContext);
@@ -171,6 +177,8 @@ function DialogPopup({
           variant === "media" ? DIALOG_MEDIA_POPUP_CLASS : DIALOG_POPUP_CLASS,
           "row-start-2 text-popover-foreground",
           variant === "default" && "max-h-full max-w-lg",
+          // Fork: the transparent border would show as a gap at the window's edge.
+          mediaLayout !== "float" && "border-0",
           bottomStickOnMobile && DIALOG_MOBILE_SHEET_CLASS,
           className,
         )}
@@ -207,6 +215,10 @@ function DialogPopup({
           variant === "media" &&
             mediaControlsPlacement === "inside" &&
             "pt-[min(calc(var(--media-dialog-titlebar-height,0px)+1.5rem),50dvh)]",
+          mediaLayout === "popup" &&
+            "px-[2.5vw] pt-[max(2.5dvh,calc(var(--media-dialog-titlebar-height,0px)+0.5rem))] pb-[2.5dvh]",
+          mediaLayout === "window" && "px-0 pt-(--media-dialog-titlebar-height) pb-0",
+          mediaLayout === "screen" && "p-0",
         )}
         style={
           variant === "media"
@@ -214,12 +226,15 @@ function DialogPopup({
             : undefined
         }
       >
-        {variant === "media" && mediaControlsPlacement === "inside" && nativeTitlebarHeight > 0 && (
-          <div
-            aria-hidden
-            className="absolute inset-x-0 top-0 h-(--media-dialog-titlebar-height) max-h-[50dvh] [-webkit-app-region:drag]"
-          />
-        )}
+        {variant === "media" &&
+          mediaControlsPlacement === "inside" &&
+          mediaLayout !== "screen" &&
+          nativeTitlebarHeight > 0 && (
+            <div
+              aria-hidden
+              className="absolute inset-x-0 top-0 h-(--media-dialog-titlebar-height) max-h-[50dvh] [-webkit-app-region:drag]"
+            />
+          )}
         {popup}
       </DialogViewport>
     </DialogPortal>

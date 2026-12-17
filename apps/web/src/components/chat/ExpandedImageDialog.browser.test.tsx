@@ -11,6 +11,37 @@ import { PortalContainerContext } from "../ui/portal-container";
 import { ExpandedImageDialog } from "./ExpandedImageDialog";
 import { ZoomableImage } from "./ZoomableImage";
 
+const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+// Fork: the test page cannot take the real screen, so these stand in for the Fullscreen API.
+function stubFullscreen(api: {
+  element: () => Element | null;
+  request: () => Promise<void>;
+  exit: () => Promise<void>;
+}) {
+  const root = document.documentElement;
+  Object.defineProperties(document, {
+    fullscreenEnabled: { configurable: true, get: () => true },
+    fullscreenElement: { configurable: true, get: api.element },
+    exitFullscreen: { configurable: true, value: api.exit },
+  });
+  Object.defineProperty(root, "requestFullscreen", { configurable: true, value: api.request });
+  return {
+    [Symbol.dispose]: () => {
+      for (const key of ["fullscreenEnabled", "fullscreenElement", "exitFullscreen"])
+        Reflect.deleteProperty(document, key);
+      Reflect.deleteProperty(root, "requestFullscreen");
+    },
+  };
+}
+
+const refuseFullscreen = () =>
+  stubFullscreen({
+    element: () => null,
+    request: () => Promise.reject(new TypeError("Permissions check failed")),
+    exit: async () => {},
+  });
+
 describe("ExpandedImageDialog", () => {
   it("cancels unfinished images when advancing and closing the gallery", async () => {
     const session = cdp();
@@ -289,8 +320,9 @@ describe("ExpandedImageDialog", () => {
       />,
       { router: false },
     );
-    const reset = screen.getByRole("button", { name: "Reset zoom" });
-    await expect.element(reset).toHaveTextContent("100%");
+    const percent = screen.getByText(/^\d+%$/);
+    const fit = screen.getByRole("button", { name: "Fit image" });
+    await expect.element(percent).toHaveTextContent("100%");
 
     const region = screen.getByRole("region", { name: "wide.png, zoomable image" });
     const box = region.element().getBoundingClientRect();
@@ -310,16 +342,105 @@ describe("ExpandedImageDialog", () => {
       deltaY: -100,
       modifiers: 2,
     });
-    await vi.waitFor(() => expect(reset.element().textContent).not.toBe("100%"));
+    await vi.waitFor(() => expect(percent.element().textContent).not.toBe("100%"));
     // The browser's own page zoom never sees it.
     expect(pinches).toEqual([true]);
 
-    await userEvent.click(reset);
-    await expect.element(reset).toHaveTextContent("100%");
+    await userEvent.click(fit);
+    await expect.element(percent).toHaveTextContent("100%");
     await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-    await expect.element(reset).toHaveTextContent("150%");
+    await expect.element(percent).toHaveTextContent("150%");
     await userEvent.keyboard("0");
-    await expect.element(reset).toHaveTextContent("100%");
+    await expect.element(percent).toHaveTextContent("100%");
+  });
+
+  it("fits an image to the pop-up and refits it when the pop-up fills the window", async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 4000;
+    canvas.height = 1000;
+    await using screen = await render(
+      <ExpandedImageDialog
+        preview={{ images: [{ src: canvas.toDataURL("image/png"), name: "wide.png" }], index: 0 }}
+        onClose={vi.fn()}
+      />,
+      { router: false },
+    );
+    const region = screen.getByRole("region", { name: "wide.png, zoomable image" });
+    const popup = screen.getByRole("dialog").element();
+    const widths = () => [popup, region.element()].map((el) => el.getBoundingClientRect().width);
+    // A border's width apart: no space is kept beside the image.
+    const filled = () => expect(Math.abs(widths()[0]! - widths()[1]!)).toBeLessThan(4);
+    await vi.waitFor(() => {
+      expect(widths()[0]).toBeCloseTo(window.innerWidth * 0.95, 0);
+      filled();
+    });
+
+    using _refused = refuseFullscreen();
+    await userEvent.keyboard("f");
+    await vi.waitFor(() => {
+      expect(widths()[0]).toBe(window.innerWidth);
+      filled();
+    });
+  });
+
+  it("leaves full screen on Escape before it closes", async () => {
+    using _refused = refuseFullscreen();
+    const onClose = vi.fn();
+    const images = ["one.png", "two.png"].map((name) => ({ src: PIXEL, name }));
+    await using screen = await render(
+      <ExpandedImageDialog preview={{ images, index: 0 }} onClose={onClose} />,
+      { router: false },
+    );
+    const exit = screen.getByRole("button", { name: "Exit full screen (F)" });
+
+    await expect.element(screen.getByRole("button", { name: "Close image preview" })).toHaveFocus();
+    await userEvent.keyboard("f");
+    await expect.element(exit).toBeVisible();
+    // Stepping through the thread stays in full screen.
+    await userEvent.keyboard("{ArrowRight}");
+    await expect.element(screen.getByText("2 / 2")).toBeVisible();
+    await expect.element(exit).toBeVisible();
+
+    await userEvent.keyboard("{Escape}");
+    await expect.element(screen.getByRole("button", { name: "Full screen (F)" })).toBeVisible();
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("follows the browser out of full screen and gives the screen back on close", async () => {
+    const root = document.documentElement;
+    let fullscreenElement: Element | null = null;
+    const change = (element: Element | null) => {
+      fullscreenElement = element;
+      document.dispatchEvent(new Event("fullscreenchange"));
+    };
+    using _api = stubFullscreen({
+      element: () => fullscreenElement,
+      request: async () => change(root),
+      exit: async () => change(null),
+    });
+    const screen = await render(
+      <ExpandedImageDialog
+        preview={{ images: [{ src: PIXEL, name: "one.png" }], index: 0 }}
+        onClose={vi.fn()}
+      />,
+      { router: false },
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Full screen (F)" }));
+    const exit = screen.getByRole("button", { name: "Exit full screen (F)" });
+    await expect.element(exit).toBeVisible();
+    expect(fullscreenElement).toBe(root);
+
+    // The browser's own Escape only reports the change.
+    await act(async () => change(null));
+    await expect.element(screen.getByRole("button", { name: "Full screen (F)" })).toBeVisible();
+
+    await userEvent.keyboard("f");
+    await expect.element(exit).toBeVisible();
+    expect(fullscreenElement).toBe(root);
+    await screen.unmount();
+    expect(fullscreenElement).toBeNull();
   });
 
   it("handles image annotation keyboard shortcuts in a thread pop-out", async () => {

@@ -745,8 +745,10 @@ export function useLabelsOverflow(): readonly [
         others += width;
       }
       const gaps = stripGap * Math.max(0, groups - 1);
-      // Rounded up, or a fraction short would fold a control that fits.
-      current.style.setProperty(DOCK_CONTROLS_WIDTH, `${Math.ceil(controlsNatural) + 1}px`);
+      // Rounded up, or a fraction short would fold a control that fits. The sums below use the
+      // same width, so the labels fold first when only that fraction is missing.
+      const controlsReserved = Math.ceil(controlsNatural) + 1;
+      current.style.setProperty(DOCK_CONTROLS_WIDTH, `${controlsReserved}px`);
       // Fork: every folding part counts at its natural width on the levels it shows on, and not
       // at all on the others, whatever the strip shows now.
       const naturalAtLevel = CONTEXT_STRIP_FOLD_STEPS.map(() => 0);
@@ -766,7 +768,7 @@ export function useLabelsOverflow(): readonly [
         level,
         neededWidths: naturalAtLevel.map(
           (parts, index) =>
-            (contextStripFoldUsesCollapsedControls(index) ? controlsCollapsed : controlsNatural) +
+            (contextStripFoldUsesCollapsedControls(index) ? controlsCollapsed : controlsReserved) +
             others +
             gaps +
             parts,
@@ -1057,6 +1059,25 @@ export const BranchToolbar = memo(function BranchToolbar({
           ) : null}
         </>
       ) : null}
+      {dockShowsWorkspace ? (
+        <div
+          className={cn(
+            "min-w-0 shrink items-center [[data-fold-workspace]_&]:shrink-0",
+            dockShowsMachine ? "hidden @md/composer-surface:flex" : "flex",
+          )}
+        >
+          <BranchToolbarEnvModeSelector
+            forceNewWorktree={forceNewWorktree}
+            envLocked={envModeLocked}
+            effectiveEnvMode={effectiveEnvMode}
+            activeWorktreePath={activeWorktreePath}
+            onEnvModeChange={onEnvModeChange}
+            previousWorktreeLabel={previousWorktreeLabel}
+            previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
+            onUsePreviousWorktree={onUsePreviousWorktree}
+          />
+        </div>
+      ) : null}
       {offersRepositoryChoice ? (
         <WorktreeRepositoriesControl
           project={activeProject}
@@ -1097,25 +1118,6 @@ export const BranchToolbar = memo(function BranchToolbar({
           {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
         />
       )}
-      {dockShowsWorkspace ? (
-        <div
-          className={cn(
-            "min-w-0 shrink items-center [[data-fold-workspace]_&]:shrink-0",
-            dockShowsMachine ? "hidden @md/composer-surface:flex" : "flex",
-          )}
-        >
-          <BranchToolbarEnvModeSelector
-            forceNewWorktree={forceNewWorktree}
-            envLocked={envModeLocked}
-            effectiveEnvMode={effectiveEnvMode}
-            activeWorktreePath={activeWorktreePath}
-            onEnvModeChange={onEnvModeChange}
-            previousWorktreeLabel={previousWorktreeLabel}
-            previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
-            onUsePreviousWorktree={onUsePreviousWorktree}
-          />
-        </div>
-      ) : null}
       <div className="-mx-0.5 flex-1" aria-hidden />
       {composerControlsHostRef ? (
         <div

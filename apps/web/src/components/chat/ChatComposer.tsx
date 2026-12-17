@@ -160,7 +160,7 @@ import {
 } from "./composerContextUndo";
 import type { ThreadSyncPhase } from "../../threadSync";
 import { ComposerBanner } from "./ComposerBanner";
-import { ComposerSurface } from "./ComposerSurface";
+import { ComposerSurface, observeComposerTrayTop } from "./ComposerSurface";
 import { ReadAloudBar } from "./ReadAloudBar";
 import { CollapsedComposerPromptPreview } from "./CollapsedComposerPromptPreview";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./ComposerBannerStack";
@@ -5171,7 +5171,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           onPickFiles={addComposerAttachmentsAndFocus}
         />
       ) : null}
-      <div className="relative">
+      <div ref={observeComposerTrayTop} className="relative">
         {composerRunner ? (
           <ComposerRunner running={phase === "running"} sprite={composerRunner} />
         ) : null}

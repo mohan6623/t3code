@@ -1,11 +1,31 @@
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import type { ComponentProps } from "react";
 
+import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
 import { ComposerContextWindowContext } from "./composerContextWindow";
 
-// Fork: the redesign's tray. It holds the attached banners, the text card and the row under
-// it, and draws its rim on top so the card's edge never covers it.
+/**
+ * Fork: the tray starts at the text card this ref is on, so the notices, the thread name and the
+ * stash above the card keep their own shapes instead of joining one band.
+ */
+export function observeComposerTrayTop(card: HTMLElement | null): (() => void) | undefined {
+  const shell = card?.closest<HTMLElement>('[data-slot="composer-shell"]');
+  if (!card || !shell) return undefined;
+  const measure = () => {
+    const top = card.getBoundingClientRect().top - shell.getBoundingClientRect().top;
+    shell.style.setProperty("--composer-tray-top", `${top}px`);
+  };
+  measure();
+  const stopObserving = observeResize([shell, card], measure);
+  return () => {
+    stopObserving();
+    shell.style.removeProperty("--composer-tray-top");
+  };
+}
+
+// Fork: the redesign's tray. It holds the text card and the row under it, and draws its rim on
+// top so the card's edge never covers it.
 function Shell({
   contextStrip = false,
   className,
@@ -16,9 +36,10 @@ function Shell({
       data-slot="composer-shell"
       data-with-context={contextStrip || undefined}
       className={cn(
-        "@container/composer-surface group/composer-surface relative isolate mx-auto w-full max-w-(--chat-content-max-width) rounded-2xl surface-composer-tray",
-        "after:pointer-events-none after:absolute after:inset-0 after:z-20 after:rounded-[inherit] after:border after:border-(--composer-tray-stroke)",
-        "[--chat-composer-drawer-inset:0px] [--chat-composer-glass-surface:var(--composer-tray-fill)] [--chat-composer-outline:var(--composer-tray-stroke)] [--glass-opacity:100%]",
+        "@container/composer-surface group/composer-surface relative isolate mx-auto w-full max-w-(--chat-content-max-width) rounded-2xl",
+        "before:pointer-events-none before:absolute before:inset-x-0 before:top-(--composer-tray-top,0px) before:bottom-0 before:-z-1 before:rounded-2xl before:surface-composer-tray",
+        "after:pointer-events-none after:absolute after:inset-x-0 after:top-(--composer-tray-top,0px) after:bottom-0 after:z-20 after:rounded-2xl after:border after:border-(--composer-tray-stroke)",
+        "[--chat-composer-drawer-inset:1.375rem] [--chat-composer-glass-surface:var(--composer-tray-fill)] [--chat-composer-outline:var(--composer-tray-stroke)] [--glass-opacity:100%]",
         className,
       )}
       {...props}

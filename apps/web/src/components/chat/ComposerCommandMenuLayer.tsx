@@ -50,20 +50,14 @@ export function ComposerCommandMenuLayer(props: {
         '[data-chat-composer-main-surface="true"]',
       );
       const rect = (mainSurface ?? form ?? anchor).getBoundingClientRect();
-      const rootFontSizePx =
-        Number.parseFloat(view.getComputedStyle(view.document.documentElement).fontSize) || 16;
-      const drawerInsetRem = Number.parseFloat(
-        view.getComputedStyle(form ?? anchor).getPropertyValue("--chat-composer-drawer-inset"),
-      );
-      const drawerInset = drawerInsetRem * rootFontSizePx;
-      const width = rect.width - drawerInset * 2;
+      const width = rect.width;
       if (width <= 0) {
         setPosition(null);
         return;
       }
-      // Fork: the lists sit on the composer's card rather than tucking 1rem under it, since its
-      // tray keeps only a thin edge above the prompt.
-      const composerOverlap = 0;
+      // Fork: an open list is the top of the composer's card, as wide as it and joined to it
+      // (see data-composer-drawer-open in index.css), so it only covers the pixel they share.
+      const composerOverlap = 1;
       const spaceAbove = rect.top + composerOverlap;
       const bottom = view.innerHeight - spaceAbove;
       const floorHeight = Math.max(96, spaceAbove - 24);
@@ -71,7 +65,7 @@ export function ComposerCommandMenuLayer(props: {
       const next = {
         // With too little room above, the menu slides down over the composer instead of past the window top.
         bottom: canOverflowTop ? bottom : Math.min(bottom, view.innerHeight - maxHeight),
-        left: rect.left + drawerInset,
+        left: rect.left,
         maxHeight,
         width,
       };
@@ -96,6 +90,15 @@ export function ComposerCommandMenuLayer(props: {
       view.removeEventListener("scroll", updatePosition, true);
     };
   }, [anchor, canOverflowTop]);
+
+  const joined = position !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- marks the composer this portal opens on, which another component renders
+  useLayoutEffect(() => {
+    const shell = anchor?.closest('[data-slot="composer-shell"]');
+    if (!shell || !joined) return;
+    shell.setAttribute("data-composer-drawer-open", "");
+    return () => shell.removeAttribute("data-composer-drawer-open");
+  }, [anchor, joined]);
 
   if (!anchor || !position) return null;
 

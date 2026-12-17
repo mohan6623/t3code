@@ -19,12 +19,7 @@ export const ComposerThreadNameField = memo(function ComposerThreadNameField(pro
 
   return (
     <ComposerBanner.Attachment>
-      <ComposerBanner.Root
-        density="comfortable"
-        // Fork: the pencil starts where the prompt's text and the dock's first icon start.
-        className="ps-2.5"
-        data-composer-thread-name="true"
-      >
+      <ComposerBanner.Root density="comfortable" data-composer-thread-name="true">
         <ComposerBanner.Row>
           <ComposerBanner.Icon>
             <PencilLineIcon />

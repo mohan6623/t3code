@@ -1590,10 +1590,15 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --composer-tray-stroke: color-mix(in srgb, var(--foreground) 6%, transparent);
   --composer-tray-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 6px 18px rgb(0 0 0 / 5%);
   --composer-card-fill: var(--card);
+  /* The card's colour at its top edge, for what joins it there. */
+  --composer-card-top: var(--card);
+  --composer-drawer-shadow: 0 -4px 18px rgb(0 0 0 / 6%);
   --composer-card-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 3px 10px rgb(0 0 0 / 4%);
 
   @variant dark {
     --composer-tray-fill: #191919;
+    --composer-card-top: #202020;
+    --composer-drawer-shadow: 0 -4px 18px rgb(0 0 0 / 24%);
     --composer-tray-stroke: rgb(255 255 255 / 5%);
     --composer-tray-shadow: 0 1px 2px rgb(0 0 0 / 16%), 0 3px 10px rgb(0 0 0 / 8%);
     --composer-card-fill: linear-gradient(180deg, #202020, #1c1c1c);
@@ -1604,6 +1609,7 @@ html[data-theme-id]:not([data-theme-id=""]) {
   --composer-tray-fill: var(--app-theme-surface);
   --composer-tray-stroke: var(--app-theme-toolbar-border);
   --composer-card-fill: var(--app-theme-surface-raised);
+  --composer-card-top: var(--app-theme-surface-raised);
 }
 /* Fork: the thread details card is one step flatter than the composer, as in the redesign. Its
    rim sits outside the fill, so it blends with the page instead of lightening the card. */
@@ -1719,28 +1725,35 @@ html[data-theme-id]:not([data-theme-id=""]) {
     max-inline-size: min(5.5rem, 100%);
   }
 }
-/* Fork: the banner on top of the text card runs on under it, so its tint fills the corners the
-   card's curve leaves and the two join as one shape. The card paints over the rest. */
-[data-slot="composer-banner-attachment"]:not(:has(+ [data-slot="composer-banner-attachment"]))
-  > [data-composer-banner-surface="attached"]::before {
-  bottom: calc(-1 * var(--radius-2xl));
+/* Fork: the open stash or suggestion list is the top of the composer's card: the card's width
+   and fill, no edge where they meet, and one rim around both (ComposerCommandMenuLayer.tsx). */
+[data-composer-drawer-layer] [data-composer-banner-surface="attached"] {
+  --chat-composer-attachment-overlap: 0.25rem;
 }
-/* Fork: an attached banner leaves its surface to the composer tray (ComposerBanner.tsx), but the
-   stash and suggestion lists float above the page in the drawer layer, so they paint an opaque
-   card of their own. */
 [data-composer-drawer-layer] [data-composer-banner-surface="attached"]::before {
-  bottom: 0;
-  border: 1px solid var(--chat-composer-attached-outline);
-  border-radius: var(--radius-2xl);
-  background-color: var(--chat-composer-attached-surface);
-  background-image: linear-gradient(
-    var(--chat-composer-attached-tint),
-    var(--chat-composer-attached-tint)
-  );
-  box-shadow: var(--shadow-composer);
+  border: 1px solid var(--composer-tray-stroke);
+  border-bottom: 0;
+  border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+  background: var(--composer-card-top);
+  box-shadow: var(--composer-drawer-shadow);
+  /* Keeps the shadow off the card below. */
+  clip-path: inset(-3rem -3rem 0);
+  mask: none;
 }
-.dark [data-composer-drawer-layer] [data-composer-banner-surface="attached"]::before {
-  box-shadow: var(--shadow-composer-dark);
+[data-composer-drawer-open]::before,
+[data-composer-drawer-open]::after,
+[data-composer-drawer-open] [data-chat-composer-main-surface],
+[data-composer-drawer-open] [data-chat-composer-surface] {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+[data-composer-drawer-open]::after {
+  border-block-start: 0;
+}
+/* The list stands where these were; opacity, so the stash tab that opened it keeps focus. */
+[data-composer-drawer-open] [data-slot="composer-banner-attachment"] {
+  opacity: 0;
+  pointer-events: none;
 }
 @utility surface-composer-tray {
   background: var(--composer-tray-fill);

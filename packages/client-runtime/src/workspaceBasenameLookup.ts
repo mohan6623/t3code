@@ -18,6 +18,11 @@ export interface WorkspaceEntryCandidate {
   readonly kind: "file" | "directory";
 }
 
+interface WorkspaceSearch {
+  readonly root: string;
+  readonly entries: ReadonlyArray<WorkspaceEntryCandidate>;
+}
+
 function basenameOfPath(path: string): string {
   const separatorIndex = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return separatorIndex >= 0 ? path.slice(separatorIndex + 1) : path;
@@ -122,15 +127,26 @@ function workspaceQualifiedPathMatches(
   if (strippedMatch !== null) return [strippedMatch];
   // Fork: suffixes fold case on Windows, and nested worktree copies lose to the shallowest file.
   const caseInsensitive = isWindowsAbsolutePath(cwd);
-  const key = (path: string) => {
-    const normalized = `/${path.replaceAll("\\", "/").replace(/^\/+/, "")}`;
-    return caseInsensitive ? normalized.toLowerCase() : normalized;
-  };
-  const suffix = key(relativePath);
-  const matches = entries.filter(
-    (entry) => entry.kind === "file" && key(entry.path).endsWith(suffix),
+  const matches = new Set(
+    suffixMatches(relativePath, entries, (path) => {
+      const normalized = path.replaceAll("\\", "/").replace(/^\/+/, "");
+      return caseInsensitive ? normalized.toLowerCase() : normalized;
+    }),
   );
-  return shallowest(matches).map((entry) => entry.path);
+  return shallowest(entries.filter((entry) => matches.has(entry.path))).map((entry) => entry.path);
+}
+
+function suffixMatches(
+  relativePath: string,
+  entries: ReadonlyArray<WorkspaceEntryCandidate>,
+  key: (path: string) => string,
+): ReadonlyArray<string> {
+  const suffix = key(relativePath);
+  return entries.flatMap((entry) => {
+    if (entry.kind !== "file") return [];
+    const path = key(entry.path);
+    return path === suffix || path.endsWith(`/${suffix}`) ? [entry.path] : [];
+  });
 }
 
 function pickStrippedWorkspaceMatch(
@@ -154,10 +170,7 @@ function pickStrippedWorkspaceMatch(
  */
 export function pickProjectLinkMatch(
   relativePath: string,
-  searches: ReadonlyArray<{
-    readonly root: string;
-    readonly entries: ReadonlyArray<WorkspaceEntryCandidate>;
-  }>,
+  searches: ReadonlyArray<WorkspaceSearch>,
 ): string | null {
   const target = relativePath.trim();
   const isBasename = needsWorkspaceBasenameLookup(target);
@@ -194,6 +207,34 @@ export function pickProjectLinkMatch(
   return matches.size === 1 ? ([...matches.values()][0] ?? null) : null;
 }
 
+/**
+ * The one file a path with a folder names once case is ignored, as Windows reads paths: in the
+ * thread's workspace, else its absolute path across `projects`. Callers try it only after every
+ * lookup that keeps case has missed, so it never replaces a file a link spells exactly.
+ */
+export function pickCaseInsensitiveLinkMatch(
+  relativePath: string,
+  own: WorkspaceSearch,
+  projects: ReadonlyArray<WorkspaceSearch>,
+): string | null {
+  const target = relativePath.trim();
+  if (needsWorkspaceBasenameLookup(target)) return null;
+  const matchesIn = ({ root, entries }: WorkspaceSearch) =>
+    isWindowsAbsolutePath(root)
+      ? suffixMatches(target, entries, (path) => path.replaceAll("\\", "/").toLowerCase())
+      : [];
+  const ownMatches = matchesIn(own);
+  if (ownMatches.length === 1) return ownMatches[0] ?? null;
+  const matches = new Map<string, string>();
+  for (const search of [own, ...projects]) {
+    for (const match of matchesIn(search)) {
+      const path = resolveWorkspaceFilePath(match, search.root);
+      matches.set(path.replaceAll("/", "\\"), path);
+    }
+  }
+  return matches.size === 1 ? ([...matches.values()][0] ?? null) : null;
+}
+
 const AGENT_DIRECTORY_SEARCH_LIMIT = 4;
 
 /**
@@ -219,7 +260,7 @@ export async function findAgentDirectoryMatch(
 // A quoted string or a comment is one token, so `cd` inside either is not read as a command.
 const SHELL_TOKEN = /(?<![^\s;&|()])#[^\n]*|"[^"]*"|'[^']*'|[;&|()\n]|[ \t]+|[^\s;&|()"']+/g;
 const SHELL_NAME = /(?:^|\/)(?:ba|z|da|k|mk|a)?sh$/;
-const CD_OPTION = /^-[LPe@]*$|^--$/;
+const CD_OPTION = /^-[LPe@]+$/;
 
 /** The operands of the `cd` commands in `script`, in order, through `sh -c "<script>"`. */
 function cdOperands(script: string): Array<string> {
@@ -229,8 +270,11 @@ function cdOperands(script: string): Array<string> {
   const endCommand = () => {
     const [name = "", ...rest] = words;
     if (name === "cd") {
-      const operand = rest.find((word) => !CD_OPTION.test(word));
-      if (operand !== undefined) operands.push(operand);
+      let index = 0;
+      while (index < rest.length && CD_OPTION.test(rest[index]!)) index++;
+      if (rest[index] === "--") index++;
+      const operand = rest[index];
+      if (operand !== "-") operands.push(operand ?? "~");
     } else if (SHELL_NAME.test(name)) {
       const endOfOptions = rest.indexOf("--");
       const options = endOfOptions < 0 ? rest : rest.slice(0, endOfOptions);

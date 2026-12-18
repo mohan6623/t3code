@@ -608,6 +608,75 @@ it("keeps the prompt clear of the actions, over a maximized panel too", async ()
   await vi.waitFor(() => expect(actionsPlacement()).not.toBe("overlapping"));
 });
 
+// Fork: a long draft rests while the reader scrolls; quoting and reaching the end leave it so.
+it("a resting composer stays resting through a saved quote and the end of the conversation", async () => {
+  const style = document.createElement("style");
+  style.textContent = stylesheet;
+  document.head.append(style);
+  using _style = { [Symbol.dispose]: () => style.remove() };
+  const thread = threadWithHistory("resting-quote", 12);
+  using _environment = installFakeEnvironment([thread]);
+  await page.viewport(1440, 900);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText(`Answer 11 for ${thread.id}.`)).toBeVisible();
+  await act(() =>
+    useComposerDraftStore.getState().setPrompt(threadRef, "First note\nSecond note\nThird note"),
+  );
+  const resting = () => document.querySelector("[data-resting]") !== null;
+  const frame = window.frameElement?.getBoundingClientRect() ?? { left: 0, top: 0 };
+  const wheel = (deltaY: number) =>
+    cdp().send("Input.dispatchMouseEvent", {
+      type: "mouseWheel",
+      x: frame.left + 900,
+      y: frame.top + 300,
+      deltaX: 0,
+      deltaY,
+    });
+  for (let step = 0; step < 4; step++) await wheel(-200);
+  await vi.waitFor(() => expect(resting()).toBe(true));
+
+  const answer = Array.from(
+    document.querySelectorAll<HTMLElement>('[data-message-role="assistant"] p'),
+  ).find((paragraph) => {
+    const box = paragraph.getBoundingClientRect();
+    return box.top > 80 && box.bottom < 600;
+  });
+  expect(answer).toBeDefined();
+  await userEvent.tripleClick(page.getByText(answer!.textContent!, { exact: true }));
+  await userEvent.click(page.getByRole("button", { name: "Cite selection in composer" }));
+  await expect
+    .element(page.getByRole("textbox", { name: "Comment on selected text" }))
+    .toBeVisible();
+  await userEvent.keyboard("why{Enter}");
+  await expect
+    .element(page.getByRole("textbox", { name: "Comment on selected text" }))
+    .not.toBeInTheDocument();
+  // Saving hands focus back to the prompt, which must not open it.
+  await expect.element(page.getByTestId("composer-editor")).toHaveFocus();
+  expect(resting()).toBe(true);
+
+  const scrollToEnd = page.getByRole("button", { name: "Scroll to end" });
+  await expect.element(scrollToEnd).toBeVisible();
+  for (let step = 0; step < 6; step++) await wheel(400);
+  await expect.element(scrollToEnd).not.toBeInTheDocument();
+  expect(resting()).toBe(true);
+
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await vi.waitFor(() => expect(resting()).toBe(false));
+});
+
 it("Escape in the empty composer shows Stop as Stopping, like a click", async () => {
   const history = threadWithHistory("stopping", 1);
   const runningRun = { ...history.runs[0]!, status: "running" as const, completedAt: null };

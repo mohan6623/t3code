@@ -416,7 +416,6 @@ function consumePasteAsTextShortcut(deadline: { current: number }): boolean {
 export interface ChatComposerHandle {
   focusAtEnd: () => void;
   focusAt: (cursor: number) => void;
-  restoreAfterTimelineReachedEnd: () => void;
   collapseForTimelineScrollKey: (key: string) => void;
   addDroppedFiles: (files: File[]) => void;
   readonly acceptsNewAttachments: boolean;
@@ -1417,7 +1416,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     setIsComposerFocused,
     isComposerScrollCollapsed,
     setIsComposerScrollCollapsed,
-    restoreAfterTimelineReachedEnd,
+    holdRestWhileQuoting,
+    releaseRestHold,
+    isRestHeld,
   } = useComposerFocusState();
   const [composerSubmissionError, setComposerSubmissionError] = useState<string | null>(null);
   const [composerMenuAnchor, setComposerMenuAnchor] = useState<HTMLDivElement | null>(null);
@@ -2069,6 +2070,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   ]);
 
   const expandComposerForEditorChange = () => {
+    if (isRestHeld()) return;
     suppressActiveComposerScrollGesture(
       composerScrollGestureRef.current,
       window.performance.now(),
@@ -4453,6 +4455,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       if (mobileComposerExpandReleaseFrameRef.current !== null) {
         window.cancelAnimationFrame(mobileComposerExpandReleaseFrameRef.current);
       }
+      releaseRestHold();
     };
   }, []);
 
@@ -4468,12 +4471,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     composerRef,
     () => ({
       focusAtEnd: () => {
+        releaseRestHold();
         composerEditorRef.current?.focusAtEnd();
       },
       focusAt: (cursor: number) => {
+        releaseRestHold();
         composerEditorRef.current?.focusAt(cursor);
       },
-      restoreAfterTimelineReachedEnd,
       collapseForTimelineScrollKey: (key) => {
         const scrollNode = getTimelineScrollableNode();
         if (
@@ -4532,9 +4536,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       hasPendingAttachments: () =>
         countPreparingComposerImages(attachmentTargetKey) > 0 ||
         pendingDraftWork.has(attachmentTargetKey),
-      insertTextAtEnd: insertComposerTextAtEndStable,
+      insertTextAtEnd: (text, options) => {
+        releaseRestHold();
+        return insertComposerTextAtEndStable(text, options);
+      },
       pasteTextAtEnd: (clipboardData, options) => {
         if (!canInsertComposerText) return false;
+        releaseRestHold();
         const shortcutArmed = consumePasteAsTextShortcut(pasteAsTextShortcutUntilRef);
         const bypassAutoAttachment = options.bypassAutoAttachment || shortcutArmed;
         const routed = routeClipboardFilesStable(
@@ -4562,12 +4570,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         }
         return insertComposerTextAtEndStable(paste.text);
       },
-      citeAssistantText: (citation, sourceAnchor) =>
-        insertComposerTextStable(
+      citeAssistantText: (citation, sourceAnchor) => {
+        // Fork: a quote taken while reading leaves the resting composer where it is.
+        const ownerDocument = composerFormRef.current?.ownerDocument;
+        if (isComposerResting && ownerDocument) holdRestWhileQuoting(ownerDocument);
+        return insertComposerTextStable(
           formatAssistantCitationForComposer(citation, citation.comment),
           "cursor",
           { ensureLeadingBoundary: true, citationCommentAnchor: sourceAnchor },
-        ),
+        );
+      },
       replyToResponse: (response) => {
         // An open question owns the composer, and its answer would not carry the reply.
         if (speechInput.freezesEditor || pendingUserInputs.length > 0 || projectSelectionRequired)
@@ -4841,7 +4853,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       selectedProvider,
       selectedProviderModels,
       compactThreadContextStable,
-      restoreAfterTimelineReachedEnd,
+      holdRestWhileQuoting,
+      releaseRestHold,
+      isComposerResting,
       getTimelineScrollableNode,
       isTimelineAtLogicalEnd,
       setIsComposerScrollCollapsed,
@@ -5074,7 +5088,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         if (isInsideCollapsedComposerControls(activeElement)) {
           return;
         }
-        if (!windowRefocusInFlightRef.current) {
+        if (!windowRefocusInFlightRef.current && !isRestHeld()) {
           setIsComposerScrollCollapsed(false);
         }
         if (composerBlurFrameRef.current !== null) {

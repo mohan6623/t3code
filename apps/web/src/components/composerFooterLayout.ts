@@ -40,7 +40,7 @@ export function shouldUseCompactComposerFooter(
 }
 
 // Fork: a long draft rests too, clamped to one line, so a scroll frees the
-// timeline behind it; focusing the prompt or reaching the end expands it again.
+// timeline behind it. Only pressing, focusing or typing in the prompt expands it again.
 export function shouldUseRestingComposerLayout(input: {
   isExistingThread: boolean;
   isMobileViewport: boolean;

@@ -366,6 +366,8 @@ export function AssistantCitationChip({
                   : undefined
               }
               ref={commentPopupRef}
+              // Fork: presses and keys in here keep a resting composer resting (useComposerFocusState).
+              data-citation-comment-popup="true"
               aria-label={gt`Edit citation comment`}
               width="md"
               padding="compact"

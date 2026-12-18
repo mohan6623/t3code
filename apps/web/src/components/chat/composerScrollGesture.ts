@@ -49,10 +49,7 @@ export function suppressActiveComposerScrollGesture(
   }
 }
 
-/**
- * Reaching the end expands the composer again, so a collapse this close to the end would bounce
- * the composer on every small trackpad move there.
- */
+/** Small trackpad moves at the end of the conversation leave the composer as it is. */
 export const COMPOSER_SCROLL_COLLAPSE_DEAD_ZONE_PX = 96;
 
 export function recordComposerScrollGestureEvent(

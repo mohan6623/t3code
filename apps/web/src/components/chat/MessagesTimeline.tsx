@@ -378,7 +378,6 @@ interface MessagesTimelineProps {
   /** Disable while reading history to prevent LegendList re-pinning near the bottom. */
   liveFollowEnabled: boolean;
   onContentOverflowChange?: (overflows: boolean) => void;
-  onToolOutputCollapsedAtEnd?: () => void;
   /** Receives the list's viewport when it mounts; the returned cleanup runs when it goes away. */
   onViewportAttach?: (viewport: TimelineViewport) => () => void;
   /** The footer's content grew, such as a new queued turn or status line. */
@@ -503,7 +502,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onIsAtEndChange,
   onContentOverflowChange,
   liveFollowEnabled,
-  onToolOutputCollapsedAtEnd,
   onViewportAttach,
   onFooterGrow,
   hideEmptyPlaceholder = false,
@@ -593,27 +591,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const normalizedFindQuery = findQuery.trim();
   const findActive = findExpanded;
 
-  // Fork: a collapse that leaves the reader at the end lets the composer open again.
-  const collapsedAtEndFrameRef = useRef<number | null>(null);
-  const cancelCollapsedAtEndCheck = () => {
-    if (collapsedAtEndFrameRef.current !== null) {
-      cancelAnimationFrame(collapsedAtEndFrameRef.current);
-      collapsedAtEndFrameRef.current = null;
-    }
-  };
-  // Two frames, so the list has measured the collapsed rows.
-  const scheduleCollapsedAtEndCheck = () => {
-    cancelCollapsedAtEndCheck();
-    collapsedAtEndFrameRef.current = requestAnimationFrame(() => {
-      collapsedAtEndFrameRef.current = requestAnimationFrame(() => {
-        collapsedAtEndFrameRef.current = null;
-        if (resolveTimelineIsAtEnd(listRef.current?.getState()) === true) {
-          onToolOutputCollapsedAtEnd?.();
-        }
-      });
-    });
-  };
-
   const preserveDisclosurePosition = (anchorKey: string, pauseLiveFollow = false) => {
     const list = listRef.current;
     if (!list || (!pauseLiveFollow && isWorking && list.getState().isFollowingEnd)) return;
@@ -636,7 +613,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
   };
   const onToggleWorkGroup = (groupId: string, anchorKey: string) => {
     preserveDisclosurePosition(anchorKey, true);
-    if (expandedWorkGroupIds.has(groupId)) scheduleCollapsedAtEndCheck();
     setExpandedWorkGroupIds((existing) => {
       const next = new Set(existing);
       if (next.has(groupId)) {
@@ -1787,7 +1763,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
       viewport?.dispose();
       if (viewportRef.current === viewport) viewportRef.current = null;
       cancelContentOverflowFrame();
-      cancelCollapsedAtEndCheck();
       setAttachedViewport((current) => (current === viewport ? null : current));
       if (minimapRefreshFrameRef.current !== null) {
         cancelAnimationFrame(minimapRefreshFrameRef.current);

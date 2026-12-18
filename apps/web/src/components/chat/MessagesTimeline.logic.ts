@@ -506,7 +506,8 @@ export function resolveTimelineMinimapHasPersistentGutter(sideGutter: number): b
   return sideGutter >= TIMELINE_MINIMAP_PERSISTENT_GUTTER;
 }
 
-const TIMELINE_MINIMAP_HIT_STRIP_LEFT = 32;
+// Fork: hugs the sidebar, just clear of its resize rail (8px) and the restore handle (6-10px).
+const TIMELINE_MINIMAP_HIT_STRIP_LEFT = 10;
 const TIMELINE_MINIMAP_HIT_STRIP_MAX_WIDTH = 40;
 const TIMELINE_MINIMAP_NAVIGATION_REACH = 14;
 

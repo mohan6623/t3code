@@ -241,6 +241,8 @@ export interface ComposerPromptEditorProps {
   containerClassName?: string;
   className?: string;
   placeholderClassName?: string;
+  /** Fork: attachments shown outside the prompt leave its placeholder in place. */
+  placeholderBesideContext?: boolean;
   onChange: (
     nextValue: string,
     nextCursor: number,
@@ -1353,6 +1355,7 @@ function ComposerPromptEditorTiptapInner(
     containerClassName,
     className,
     placeholderClassName,
+    placeholderBesideContext,
     placeholderSuffix,
     onChange,
     onVisibleSelectionChange,
@@ -2705,7 +2708,7 @@ function ComposerPromptEditorTiptapInner(
               onCopyCapture={(event) => handleCopyCut(event, false)}
               onCutCapture={(event) => handleCopyCut(event, true)}
             />
-            {isEmpty && contextRecords.size === 0 && placeholder ? (
+            {isEmpty && (contextRecords.size === 0 || placeholderBesideContext) && placeholder ? (
               <div
                 dir="auto"
                 data-composer-placeholder

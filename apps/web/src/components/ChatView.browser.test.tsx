@@ -11,6 +11,7 @@ import {
   type OrchestrationV2ThreadLaunchInput,
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import type * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
@@ -112,6 +113,19 @@ vi.mock(import("~/lib/imageCompression"), async (original) => {
     prepareImageForAttachment: async (...args) => {
       await compression.gate;
       return actual.prepareImageForAttachment(...args);
+    },
+  };
+});
+
+// Null keeps the real dictation state; a test sets one to show its note without a microphone.
+const speech = vi.hoisted(() => ({ state: null as VoiceInputState | null }));
+vi.mock(import("~/speech/useEnvironmentSpeechInput"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    useEnvironmentSpeechInput: (...args) => {
+      const live = actual.useEnvironmentSpeechInput(...args);
+      return speech.state ? { ...live, state: speech.state, available: true } : live;
     },
   };
 });
@@ -675,6 +689,74 @@ it("a resting composer stays resting through a saved quote and the end of the co
 
   await userEvent.click(page.getByTestId("composer-editor"));
   await vi.waitFor(() => expect(resting()).toBe(false));
+});
+
+// Fork: the notes and the mascot float above the whole composer, never on it or its tabs.
+it("keeps a dictation note, the working mascot and the placeholder clear of each other", async () => {
+  const style = document.createElement("style");
+  style.textContent = stylesheet;
+  document.head.append(style);
+  using _style = { [Symbol.dispose]: () => style.remove() };
+  speech.state = {
+    phase: "error",
+    error: "No speech heard",
+    errorAction: null,
+    errorCode: "no-speech",
+  };
+  using _speech = { [Symbol.dispose]: () => (speech.state = null) };
+  const history = threadWithHistory("floating-notes", 1);
+  const runningRun = { ...history.runs[0]!, status: "running" as const, completedAt: null };
+  const thread = { ...history, runs: [runningRun] };
+  using _environment = installFakeEnvironment([thread]);
+  await page.viewport(1440, 900);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await insertText("Later");
+  await userEvent.keyboard("{Control>}s{/Control}");
+  const stash = page.getByRole("button", { name: /^Stashed prompts/ });
+  const note = page.getByRole("status").filter({ hasText: "No speech heard" });
+  await expect.element(stash).toBeVisible();
+  await expect.element(note).toBeVisible();
+
+  const card = document
+    .querySelector('[data-chat-composer-main-surface="true"]')!
+    .getBoundingClientRect();
+  const stashTop = stash.element().getBoundingClientRect().top;
+  const pill = note.element().closest('[data-slot="voice-input-pill"]')!.getBoundingClientRect();
+  const noteLines = new Set(
+    Array.from(note.element().getClientRects(), (rect) => Math.round(rect.top)),
+  );
+  expect(noteLines.size).toBe(1);
+  expect(pill.bottom).toBeLessThanOrEqual(Math.min(card.top, stashTop));
+  expect(pill.right).toBeLessThanOrEqual(card.right + 1);
+  const mascot = document.querySelector(".t3-runner-body");
+  expect(mascot).not.toBeNull();
+  expect(mascot!.getBoundingClientRect().bottom).toBeLessThanOrEqual(stashTop + 1);
+
+  const clipboardData = new DataTransfer();
+  clipboardData.items.add(new File([PNG], "shot.png", { type: "image/png" }));
+  page
+    .getByTestId("composer-editor")
+    .element()
+    .dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+  const surface = document.querySelector('[data-chat-composer-main-surface="true"]')!;
+  await vi.waitFor(() =>
+    expect(surface.querySelector('img[src^="data:image/png"]')).not.toBeNull(),
+  );
+  expect(surface.querySelector("[data-composer-placeholder]")?.textContent).toMatch(
+    /^Ask anything/,
+  );
 });
 
 it("Escape in the empty composer shows Stop as Stopping, like a click", async () => {

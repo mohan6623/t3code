@@ -2533,17 +2533,24 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   });
   const dictationLevelFloats =
     speechInput.state.phase === "recording" || speechInput.state.phase === "transcribing";
+  const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
+  // Fork: dictation's notes float there too. Inside the actions they were as narrow as the
+  // buttons, so their text wrapped and they sat on the card's edge.
+  const speechNoticeFloats =
+    speechInput.state.phase === "error" ||
+    speechInput.state.phase === "post-processing" ||
+    speechDownload !== null;
   // The stack holds this form and the cards a parent renders above it, so the meter clears them all.
   const [dictationPillHost, setDictationPillHost] = useState<HTMLElement | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- finds the composer stack a parent renders, in the DOM
   useLayoutEffect(() => {
     setDictationPillHost(
-      dictationLevelFloats
+      dictationLevelFloats || speechNoticeFloats
         ? (composerFormRef.current?.closest<HTMLElement>('[data-chat-composer-stack="true"]') ??
             null)
         : null,
     );
-  }, [dictationLevelFloats]);
+  }, [dictationLevelFloats, speechNoticeFloats]);
   const dictationPill = dictationLevelFloats ? (
     <div
       data-chat-composer-dictation-pill="true"
@@ -2559,24 +2566,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       />
     </div>
   ) : null;
-  const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
+  const speechNotice = (
+    <ComposerSpeechNotice
+      state={speechInput.state}
+      download={speechDownload}
+      disabled={
+        dictationDisabled ||
+        (!speechInput.available && speechInput.state.errorAction !== "settings")
+      }
+      onStart={() => void speechInput.start()}
+      onCancel={() => speechInput.cancel()}
+      onCancelDownload={() => void speechInput.setup.cancelDownload()}
+      onSkipPostProcessing={() => speechInput.skipPostProcessing()}
+    />
+  );
   // Another draft's recording dims this mic in place, so the footer keeps its width.
   const showMic = speechInput.available || speechDownload || speechInput.busyElsewhere;
   const speechControls =
     showMic || speechInput.state.phase === "error" ? (
       <>
-        <ComposerSpeechNotice
-          state={speechInput.state}
-          download={speechDownload}
-          disabled={
-            dictationDisabled ||
-            (!speechInput.available && speechInput.state.errorAction !== "settings")
-          }
-          onStart={() => void speechInput.start()}
-          onCancel={() => speechInput.cancel()}
-          onCancelDownload={() => void speechInput.setup.cancelDownload()}
-          onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-        />
+        {dictationPillHost ? null : speechNotice}
         {showMic ? (
           <ComposerSpeechControls
             floatingStatus
@@ -5139,12 +5148,33 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             restingControlsHost,
           )
         : null}
+      {speechNoticeFloats && dictationPillHost
+        ? createPortal(
+            <div
+              data-chat-composer-speech-notice="true"
+              className={cn(
+                "pointer-events-none absolute inset-x-0 bottom-full z-20",
+                // The scroll button sits centered above the composer; a wide note steps over it.
+                props.scrollToEndShown && "mb-10",
+              )}
+            >
+              <div className="pointer-events-auto relative">{speechNotice}</div>
+            </div>,
+            dictationPillHost,
+          )
+        : null}
       {dictationPill === null || composerSuggestionsVisible ? null : dictationPillHost ? (
         createPortal(dictationPill, dictationPillHost)
       ) : (
         // Zero height, so the composer and its banners keep their place under the floating meter.
         <div className="relative">{dictationPill}</div>
       )}
+      {composerRunner ? (
+        // Fork: zero height at the top of the banners and stash tab, so the mascot walks above them.
+        <div className="relative">
+          <ComposerRunner running={phase === "running"} sprite={composerRunner} />
+        </div>
+      ) : null}
       <ComposerBanner.Dock>
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
@@ -5189,9 +5219,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         />
       ) : null}
       <div ref={observeComposerTrayTop} className="relative">
-        {composerRunner ? (
-          <ComposerRunner running={phase === "running"} sprite={composerRunner} />
-        ) : null}
         <ComposerSurface.Main
           ref={composerMainSurfaceRef}
           data-inline-resting-controls={restingControlsHost === null ? "true" : undefined}
@@ -5453,6 +5480,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       controlsInStrip && isComposerResting && "h-6 min-h-6 overflow-hidden py-0",
                       floating && !isComposerResting && "max-h-32",
                     )}
+                    placeholderBesideContext={attachmentsBesideActions}
                     placeholderClassName={cn(
                       // The placeholder is one line, cut with an ellipsis at the slot's end.
                       restingLayout && "truncate",

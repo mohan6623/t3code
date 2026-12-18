@@ -8,8 +8,8 @@ It is intentionally not an xterm compatibility layer.
 - `core.ts` owns per-terminal Ghostty handles and translates the C ABI into render snapshots.
 - `renderer.ts` batches backgrounds and style runs into a Canvas 2D frame.
 - `surface.ts` owns browser input, IME, selection, scrolling, sizing, links, and cursor blinking.
-- `boxGlyphs.ts` (fork) draws box lines and blocks from the cell's edges, so borders join at any
-  line height.
+- `shadeGlyphs.ts` (fork) fills shade characters to the cell's edges, so shaded rows join at
+  any line height.
 - `fonts/` vendors the faces the surface registers lazily: the symbols-only Nerd Font (MIT), so
   prompt glyphs render without a locally installed Nerd Font, and (fork) JetBrains Mono 2.304
   (OFL) as the default face. Its variable files keep weights 400-700 and drop the ligature

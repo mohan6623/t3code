@@ -326,6 +326,7 @@ function ModelPickerList({
   extraData: unknown;
   renderItem: (props: { item: string; index: number }) => ReactNode;
 }) {
+  const gt = useGT();
   const [showTopScrollFade, setShowTopScrollFade] = useState(false);
   const [showBottomScrollFade, setShowBottomScrollFade] = useState(false);
   const updateScrollFades = () => {
@@ -370,7 +371,7 @@ function ModelPickerList({
         onDragEnd={handleDragEnd}
       >
         <SortableContext items={[...itemKeys]} strategy={verticalListSortingStrategy}>
-          <ComboboxListVirtualized>
+          <ComboboxListVirtualized aria-label={gt`Models`}>
             <LegendList<string>
               ref={scrollRef}
               data={itemKeys}

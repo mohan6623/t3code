@@ -7,7 +7,15 @@ import {
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { MessagesSquareIcon, QuoteIcon, Volume2Icon } from "lucide-react";
-import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  type MouseEvent,
+  use,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import {
@@ -18,9 +26,9 @@ import { isEditableFocused } from "~/lib/editableFocus";
 import {
   isSelectionRectVisible,
   observeSelectionActions,
-  resolveSelectionActionPosition,
   resolveSelectionToolbarMaxWidth,
-  type SelectionActionPoint,
+  resolveSelectionToolbarPosition,
+  type SelectionPoint,
 } from "~/lib/selectionActions";
 import { isEditableTarget } from "../SelectionNote";
 import { useOwnerWindow } from "~/lib/ownerWindow";
@@ -53,7 +61,10 @@ export function AssistantSelectionToolbar({
 }) {
   const [selection, setSelection] = useState<{
     citation: AssistantCitation;
-    placement: { bounds: DOMRect; selectionRect: DOMRect; pointer: SelectionActionPoint | null };
+    placement: Pick<
+      Parameters<typeof resolveSelectionToolbarPosition>[0],
+      "bounds" | "selection" | "anchorLeft" | "release"
+    >;
     sourceAnchor: AssistantCitationSourceAnchor;
   } | null>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -129,8 +140,9 @@ export function AssistantSelectionToolbar({
     // an earlier position near the right edge would wrap them sooner.
     toolbar.style.left = "0px";
     toolbar.style.maxWidth = `${resolveSelectionToolbarMaxWidth({ bounds: selection.placement.bounds, viewport })}px`;
-    const position = resolveSelectionActionPosition({
+    const position = resolveSelectionToolbarPosition({
       ...selection.placement,
+      release: onCite ? (selection.placement.release ?? null) : null,
       size: { width: toolbar.offsetWidth, height: toolbar.offsetHeight },
       viewport,
     });
@@ -147,7 +159,7 @@ export function AssistantSelectionToolbar({
   useEffect(() => {
     if (!viewport) return;
     const clear = () => setSelection(null);
-    const update = (pointer: SelectionActionPoint | null) => {
+    const update = (release: SelectionPoint | null) => {
       const nativeSelection = view.getSelection();
       const captured = captureAssistantTextSelection(viewport, nativeSelection);
       const messageId = captured?.source.dataset.assistantCitationSource;
@@ -207,17 +219,6 @@ export function AssistantSelectionToolbar({
         clear();
         return;
       }
-      const selectionLines = captured.range.getClientRects();
-      // Fork: the actions open where the pointer let go of the selection, when that was on it.
-      const pointerOnText =
-        pointer !== null &&
-        Array.from(selectionLines).some(
-          (line) =>
-            pointer.x >= line.left - 8 &&
-            pointer.x <= line.right + 8 &&
-            pointer.y >= line.top - 8 &&
-            pointer.y <= line.bottom + 8,
-        );
       setSelection({
         sourceAnchor: { source: captured.source, range: captured.range, viewport },
         citation: {
@@ -228,8 +229,10 @@ export function AssistantSelectionToolbar({
         },
         placement: {
           bounds: viewportRect,
-          selectionRect: selectionLines.item(selectionLines.length - 1) ?? rect,
-          pointer: pointerOnText ? pointer : null,
+          selection: rect,
+          // The message's own edge, so selections without a release point share one column.
+          anchorLeft: captured.source.getBoundingClientRect().left,
+          release,
         },
       });
     };
@@ -259,8 +262,20 @@ export function AssistantSelectionToolbar({
     actionsRef.current?.cancel();
     setSelection(null);
   };
-  const cite = () => {
-    if (tooLong || !onCite?.(selection.citation, selection.sourceAnchor)) return false;
+  const cite = (event: MouseEvent<HTMLButtonElement>) => {
+    let { sourceAnchor } = selection;
+    // Keyboard activation reports detail 0. Keep the editor clear of a tapping finger.
+    if (
+      event.detail > 0 &&
+      !("pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "touch")
+    ) {
+      const source = sourceAnchor.source.getBoundingClientRect();
+      sourceAnchor = {
+        ...sourceAnchor,
+        clickedAt: { x: event.clientX - source.left, y: event.clientY - source.top },
+      };
+    }
+    if (tooLong || !onCite?.(selection.citation, sourceAnchor)) return false;
     view.getSelection()?.removeAllRanges();
     dismiss();
     return true;

@@ -14,6 +14,7 @@ import { observeResize } from "~/lib/observeResize";
 import { AttachmentImage } from "../media/AttachmentImage";
 import { Button } from "../ui/button";
 import { cancelDetachedImage } from "../media/cancelDetachedImage";
+import { isPressMove } from "~/lib/pressPointer";
 
 const MAX_ZOOM = 8;
 // Fork: a small image grows toward the viewer's size, but not until its pixels are all you see.
@@ -86,6 +87,7 @@ export function ZoomableImage({
   }
   const dragRef = useRef<{
     pointerId: number;
+    pointerType: string;
     x: number;
     y: number;
     left: number;
@@ -284,6 +286,7 @@ export function ZoomableImage({
               return;
             dragRef.current = {
               pointerId: event.pointerId,
+              pointerType: event.pointerType,
               x: event.clientX,
               y: event.clientY,
               left: viewport.scrollLeft,
@@ -294,7 +297,7 @@ export function ZoomableImage({
           }}
           onPointerMove={(event) => {
             const drag = dragRef.current;
-            if (!drag || drag.pointerId !== event.pointerId) return;
+            if (!drag || !isPressMove(drag, event)) return;
             if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 4) {
               suppressClickRef.current = true;
             }

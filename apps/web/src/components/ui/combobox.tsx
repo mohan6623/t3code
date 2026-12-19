@@ -5,6 +5,7 @@ import * as React from "react";
 import { cn } from "~/lib/utils";
 import { Input } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
+import { Spinner } from "~/components/ui/spinner";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
 import { usePortalContainer } from "./portal-container";
 
@@ -111,10 +112,12 @@ function ComboboxInput({
 
 function ComboboxSearchInput({
   variant = "underline",
+  pending = false,
   ...props
 }: React.ComponentProps<typeof ComboboxInput> & {
   /** Fork: `filled` is a rounded field that shares a row with buttons of its own height. */
   variant?: "underline" | "filled";
+  pending?: boolean;
 }) {
   const filled = variant === "filled";
   return (
@@ -142,11 +145,22 @@ function ComboboxSearchInput({
             filled
               ? "[&_input]:h-8 [&_input]:ps-7.5 [&_input]:leading-8"
               : "[&_input]:h-6.5 [&_input]:ps-5 [&_input]:leading-6.5",
+            pending && (filled ? "[&_input]:pe-7.5" : "[&_input]:pe-5"),
           )}
           showTrigger={false}
           size="sm"
           unstyled
         />
+        {pending ? (
+          <span
+            className={cn(
+              "pointer-events-none absolute inline-flex",
+              filled ? "top-2 end-2" : "top-1.75 end-0",
+            )}
+          >
+            <Spinner size="sm" tone="muted" />
+          </span>
+        ) : null}
       </div>
     </label>
   );
@@ -169,6 +183,7 @@ function ComboboxPopup({
   align = "start",
   collisionAvoidance,
   anchor: anchorProp,
+  maxHeight = "default",
   ...props
 }: ComboboxPrimitive.Popup.Props & {
   align?: ComboboxPrimitive.Positioner.Props["align"];
@@ -177,6 +192,7 @@ function ComboboxPopup({
   side?: ComboboxPrimitive.Positioner.Props["side"];
   anchor?: ComboboxPrimitive.Positioner.Props["anchor"];
   collisionAvoidance?: ComboboxPrimitive.Positioner.Props["collisionAvoidance"];
+  maxHeight?: "default" | "available";
 }) {
   const { chipsRef, multiple } = React.use(ComboboxContext);
   const anchor = anchorProp ?? (multiple ? chipsRef : undefined);
@@ -202,7 +218,12 @@ function ComboboxPopup({
         >
           <ComboboxPrimitive.Popup
             // Electron drag hit-testing ignores z-index; items over a drag region would swallow clicks.
-            className="flex min-w-0 max-h-[min(var(--available-height),23rem)] flex-1 flex-col overflow-hidden text-foreground [-webkit-app-region:no-drag]"
+            className={cn(
+              "flex min-w-0 flex-1 flex-col overflow-hidden text-foreground [-webkit-app-region:no-drag]",
+              maxHeight === "available"
+                ? "max-h-(--available-height)"
+                : "max-h-[min(var(--available-height),23rem)]",
+            )}
             data-slot="combobox-popup"
             {...props}
           >

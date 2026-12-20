@@ -8,7 +8,7 @@ import { act, render } from "../../../test/render";
 import { OwnerWindowContext } from "../../lib/ownerWindow";
 import { isMacPlatform } from "~/lib/utils";
 import { PortalContainerContext } from "../ui/portal-container";
-import { ExpandedImageDialog } from "./ExpandedImageDialog";
+import { ExpandedImageDialog, VIEWER_TOOLBAR_PINNED_KEY } from "./ExpandedImageDialog";
 import { ZoomableImage } from "./ZoomableImage";
 
 const PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
@@ -41,6 +41,41 @@ const refuseFullscreen = () =>
     request: () => Promise.reject(new TypeError("Permissions check failed")),
     exit: async () => {},
   });
+
+// Fork: real mouse input, so a press, a drag and a hover reach the viewer as a person's would.
+function mouseAt(
+  type: "mousePressed" | "mouseMoved" | "mouseReleased",
+  x: number,
+  y: number,
+  held = type === "mousePressed",
+) {
+  const frame = window.frameElement?.getBoundingClientRect() ?? { left: 0, top: 0 };
+  return cdp().send("Input.dispatchMouseEvent", {
+    type,
+    x: frame.left + x,
+    y: frame.top + y,
+    button: type === "mouseMoved" && !held ? "none" : "left",
+    buttons: held ? 1 : 0,
+    clickCount: 1,
+  });
+}
+
+// Fork: the pin is stored for every viewer, so a test starts and ends without one.
+function freshToolbarPin() {
+  localStorage.removeItem(VIEWER_TOOLBAR_PINNED_KEY);
+  return { [Symbol.dispose]: () => localStorage.removeItem(VIEWER_TOOLBAR_PINNED_KEY) };
+}
+
+function canvasImage(width: number, height: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Expected a 2d canvas context");
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, width, height);
+  return canvas.toDataURL("image/png");
+}
 
 describe("ExpandedImageDialog", () => {
   it("cancels unfinished images when advancing and closing the gallery", async () => {
@@ -565,5 +600,128 @@ describe("ExpandedImageDialog", () => {
     const modKey = isMacPlatform(navigator.platform) ? { metaKey: true } : { ctrlKey: true };
     await press("z", modKey);
     expect(overlay.querySelector("text")).toBeNull();
+  });
+  it("closes on a press anywhere outside the image and its controls, never after a drag", async () => {
+    const onClose = vi.fn();
+    await using _screen = await render(
+      <ExpandedImageDialog
+        preview={{ images: [{ src: canvasImage(400, 300), name: "wide.png" }], index: 0 }}
+        onClose={onClose}
+      />,
+      { router: false },
+    );
+    const popup = page.getByRole("dialog").element().getBoundingClientRect();
+    const toolbar = page.getByRole("group", { name: "Image viewer" });
+    await expect.element(toolbar).toBeVisible();
+    const row = toolbar.element().getBoundingClientRect();
+    const image = page.getByRole("region", { name: "wide.png, zoomable image" });
+    const box = image.element().getBoundingClientRect();
+
+    // A press on the image zooms it, and a drag that starts beside it pans nothing and closes nothing.
+    await mouseAt("mousePressed", box.left + 20, box.top + 20);
+    await mouseAt("mouseReleased", box.left + 20, box.top + 20);
+    await mouseAt("mousePressed", popup.left + 4, popup.bottom - 4);
+    await mouseAt("mouseMoved", popup.left + 60, popup.bottom - 40, true);
+    await mouseAt("mouseReleased", popup.left + 60, popup.bottom - 40);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // The toolbar's empty space is outside the image too.
+    await mouseAt("mousePressed", row.left + 3, row.top + row.height / 2);
+    await mouseAt("mouseReleased", row.left + 3, row.top + row.height / 2);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("hides the toolbar on zoom, brings it back on a mouse move, and remembers a pin", async () => {
+    using _pin = freshToolbarPin();
+    const preview = { images: [{ src: canvasImage(400, 300), name: "wide.png" }], index: 0 };
+    const first = await render(<ExpandedImageDialog preview={preview} onClose={vi.fn()} />, {
+      router: false,
+    });
+    const toolbar = page.getByRole("group", { name: "Image viewer" });
+    const pin = page.getByRole("button", { name: "Keep toolbar shown" });
+    await expect.element(pin).toHaveAttribute("aria-pressed", "false");
+    await expect.element(toolbar).toHaveAttribute("data-state", "shown");
+
+    await userEvent.keyboard("+");
+    await expect.element(toolbar).toHaveAttribute("data-state", "hidden");
+    const image = page.getByRole("region", { name: "wide.png, zoomable image" });
+    const box = image.element().getBoundingClientRect();
+    // The pointer left resting where the zoom happened; a real move brings the toolbar back.
+    await vi.waitFor(
+      async () => {
+        await mouseAt("mouseMoved", box.left + 40, box.top + 60);
+        await mouseAt("mouseMoved", box.left + 80, box.top + 90);
+        expect(toolbar.element().getAttribute("data-state")).toBe("shown");
+      },
+      { timeout: 3000, interval: 100 },
+    );
+
+    await userEvent.click(pin);
+    await expect.element(pin).toHaveAttribute("aria-pressed", "true");
+    await expect.element(toolbar).toHaveAttribute("data-state", "pinned");
+    expect(localStorage.getItem(VIEWER_TOOLBAR_PINNED_KEY)).toBe("true");
+    await first.unmount();
+
+    await using _second = await render(
+      <ExpandedImageDialog preview={preview} onClose={vi.fn()} />,
+      {
+        router: false,
+      },
+    );
+    const reopened = page.getByRole("group", { name: "Image viewer" });
+    await expect.element(reopened).toHaveAttribute("data-state", "pinned");
+    await userEvent.keyboard("+");
+    await expect.element(reopened).toHaveAttribute("data-state", "pinned");
+    await userEvent.click(page.getByRole("button", { name: "Keep toolbar shown" }));
+    expect(localStorage.getItem(VIEWER_TOOLBAR_PINNED_KEY)).toBe("false");
+  });
+
+  it("Done on a sent image attaches the marked-up copy and closes, leaving the original", async () => {
+    const src = canvasImage(200, 120);
+    const onClose = vi.fn();
+    const attached: Array<{ file: File; focus: boolean | undefined }> = [];
+    const onAttachFile = vi.fn(
+      async (readFile: () => Promise<File>, options?: { readonly focus?: boolean }) => {
+        attached.push({ file: await readFile(), focus: options?.focus });
+      },
+    );
+    const preview = { images: [{ src, name: "sent.png", mimeType: "image/png" }], index: 0 };
+    await using _screen = await render(
+      <ExpandedImageDialog preview={preview} onClose={onClose} onAttachFile={onAttachFile} />,
+      { router: false },
+    );
+
+    await userEvent.click(page.getByRole("button", { name: "Draw on image" }));
+    const overlay = page.getByRole("img", { name: "Draw on sent.png" });
+    await expect.element(overlay).toBeVisible();
+    const box = overlay.element().getBoundingClientRect();
+    await mouseAt("mousePressed", box.left + 10, box.top + 20);
+    await mouseAt("mouseMoved", box.left + 60, box.top + 20, true);
+    await mouseAt("mouseReleased", box.left + 60, box.top + 20);
+    await vi.waitFor(() =>
+      expect(overlay.element().querySelectorAll(":scope > path").length).toBe(1),
+    );
+    await userEvent.click(page.getByRole("button", { name: "Done" }));
+
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(attached).toHaveLength(1));
+    expect(attached[0]?.focus).toBe(true);
+    expect(attached[0]?.file.type).toBe("image/png");
+    const bitmap = await createImageBitmap(attached[0]!.file);
+    expect([bitmap.width, bitmap.height]).toEqual([200, 120]);
+    bitmap.close();
+    expect(preview.images[0]?.src).toBe(src);
+  });
+
+  it("offers no drawing on a sent image when nothing can take the copy", async () => {
+    await using _screen = await render(
+      <ExpandedImageDialog
+        preview={{ images: [{ src: canvasImage(40, 30), name: "sent.png" }], index: 0 }}
+        onClose={vi.fn()}
+      />,
+      { router: false },
+    );
+    await expect.element(page.getByText("sent.png")).toBeVisible();
+    expect(page.getByRole("button", { name: "Draw on image" }).query()).toBeNull();
   });
 });

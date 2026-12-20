@@ -47,6 +47,7 @@ export function ZoomableImage({
   onError,
   overlay,
   controlsContainer,
+  onGesture,
   ref,
 }: {
   src: string;
@@ -57,6 +58,8 @@ export function ZoomableImage({
   overlay?: ReactNode;
   /** Fork: where the zoom controls render; the viewer's toolbar, so they never cover the image. */
   controlsContainer?: HTMLElement | null;
+  /** Fork: a zoom or a pan, so the viewer can hand the image its toolbar's room. */
+  onGesture?: () => void;
   ref?: Ref<ZoomableImageHandle>;
 }) {
   const gt = useGT();
@@ -131,6 +134,7 @@ export function ZoomableImage({
     const clientY = bounds.top + y;
     // The new size must be laid out before the scroll position can keep the anchor in place.
     flushSync(() => setZoom(clamped));
+    onGesture?.();
     const resized = viewport.getBoundingClientRect();
     viewport.scrollLeft = anchorX * clamped - (clientX - resized.left);
     viewport.scrollTop = anchorY * clamped - (clientY - resized.top);
@@ -300,6 +304,7 @@ export function ZoomableImage({
             if (!drag || !isPressMove(drag, event)) return;
             if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 4) {
               suppressClickRef.current = true;
+              onGesture?.();
             }
             event.currentTarget.scrollLeft = drag.left - (event.clientX - drag.x);
             event.currentTarget.scrollTop = drag.top - (event.clientY - drag.y);

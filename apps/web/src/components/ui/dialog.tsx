@@ -226,9 +226,11 @@ function DialogPopup({
             : undefined
         }
       >
+        {/* Fork: the pop-up's margin closes it, so no drag region may swallow a press there. */}
         {variant === "media" &&
           mediaControlsPlacement === "inside" &&
           mediaLayout !== "screen" &&
+          mediaLayout !== "popup" &&
           nativeTitlebarHeight > 0 && (
             <div
               aria-hidden

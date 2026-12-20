@@ -64,6 +64,8 @@ interface FileBrowserPanelProps {
   selectedPathRevealId: number;
   onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
   onOpenFilePreview?: (relativePath: string) => void;
+  /** Fork: opens an image in the pop-up; false leaves it to the panel. */
+  onOpenImage?: (relativePath: string) => boolean;
   /** Host-folder entries use absolute paths. Avoid full traversal: disable expand-all and search only
    * loaded folders. */
   hostFolder?: boolean;
@@ -181,6 +183,7 @@ export default function FileBrowserPanel({
   selectedPathRevealId,
   onOpenFile,
   onOpenFilePreview,
+  onOpenImage,
   onRefreshSelectedFile,
   workspaceMutationId,
   hostFolder = false,
@@ -188,6 +191,7 @@ export default function FileBrowserPanel({
 }: FileBrowserPanelProps) {
   const panelPath = (relativePath: string) =>
     hostFolder ? joinHostPath(cwd, relativePath) : relativePath;
+  const pointerSelectRef = useRef(false);
   const gt = useGT();
   const messages = useMessages();
   const { resolvedTheme } = useTheme();
@@ -363,6 +367,8 @@ export default function FileBrowserPanel({
       const selectedPath = selectedPaths.at(-1)?.replace(/\/$/, "");
       if (selectedPath && entryKindsRef.current.get(selectedPath) === "file") {
         treeSelectionPathRef.current = selectedPath;
+        // Fork: a clicked image opens in the pop-up; arrowing through the tree still previews here.
+        if (pointerSelectRef.current && onOpenImage?.(panelPath(selectedPath))) return;
         onOpenFile(panelPath(selectedPath), "preview");
       }
     },
@@ -669,10 +675,14 @@ export default function FileBrowserPanel({
       onDragStartCapture={(event) => dragMention.handleDragStart(event.nativeEvent)}
       onDragEnd={() => dragMention.handleDragEnd((path) => model.getItem(path)?.deselect())}
       onWheel={stopFollowingReveal}
-      onPointerDown={stopFollowingReveal}
+      onPointerDown={() => {
+        stopFollowingReveal();
+        pointerSelectRef.current = true;
+      }}
       onTouchStart={stopFollowingReveal}
       onKeyDown={(event) => {
         stopFollowingReveal();
+        pointerSelectRef.current = false;
         const isModPressed = isMacPlatform(navigator.platform) ? event.metaKey : event.ctrlKey;
         if (!isModPressed || event.altKey || event.shiftKey || event.key.toLowerCase() !== "f")
           return;
@@ -776,6 +786,7 @@ export default function FileBrowserPanel({
               );
             if (!clickedSelectedRow) return;
             treeSelectionPathRef.current = path;
+            if (onOpenImage?.(panelPath(path))) return;
             onOpenFile(panelPath(path), event.detail >= 2 ? "kept" : "preview");
           }}
           style={pierreTreeStyle(resolvedTheme)}

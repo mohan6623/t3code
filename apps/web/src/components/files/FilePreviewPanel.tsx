@@ -1,5 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
+import { openWorkspaceImagePreview } from "~/components/chat/ExpandedImageDialog";
 import {
   DownloadIcon,
   CopyIcon,
@@ -2438,6 +2439,7 @@ function FilePreviewPanelContent({
                 }
                 selectedPathRevealId={revealRequestId}
                 onOpenFile={onOpenFile}
+                onOpenImage={(path) => openWorkspaceImagePreview(threadRef, path)}
                 onOpenFilePreview={(path) => {
                   setRenderMarkdownPreferred(true);
                   onOpenFile(path);

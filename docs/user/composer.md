@@ -206,7 +206,8 @@ When a preview asks for a file password, enter it and select **Unlock**. T3 Code
 
 Select an image or video attachment or link to preview it.
 
-- **Web and desktop**: Press **F** for full screen, the arrow keys to step through the thread's images, and pinch to zoom. Right-click media to save it or copy its path/URL.
+- **Web and desktop**: Press **F** for full screen, the arrow keys to step through the thread's images, and pinch to zoom. Right-click media to save it or copy its path/URL. The toolbar steps aside while you look; move the mouse or point at the top edge to bring it back, or pin it to keep it shown. Click anywhere outside the image to close. Images you pick from the file list, file search, or an `@` mention open the same way.
+- **Drawing on an image**: Select **Draw on image** on any image. On an image already in the thread or project, **Done** attaches the marked-up copy to your message and leaves the original as it was. On an image in your draft, **Done** updates that draft image.
 - **Mobile**: Long-press a thumbnail and choose **Save or share**.
 
 File links point to the file on the environment's machine, so moving or deleting the original breaks the preview—save a copy if you need to keep it.

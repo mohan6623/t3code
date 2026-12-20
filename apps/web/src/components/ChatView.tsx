@@ -4075,6 +4075,13 @@ export default function ChatView(props: ChatViewProps) {
         pendingDraftWork.end(draftKey);
       });
   });
+  // Fork: a drawing's marked-up copy leaves the cursor waiting in the message box.
+  const onAttachPreviewFileAndFocus = useStableCallback(
+    async (readFile: () => Promise<File>, options?: { readonly focus?: boolean }) => {
+      await onAttachPreviewFile(readFile);
+      if (options?.focus) focusComposerStable();
+    },
+  );
   const steerShortcuts = effectiveShortcutsForCommand(keybindings, "thread.steerQueuedMessage", {
     context: { terminalFocus: false },
   });
@@ -5341,7 +5348,17 @@ export default function ChatView(props: ChatViewProps) {
       <ThreadVisitWatermark threadRef={routeThreadRef} />
       <ExpandedImageDialogHost
         threadKey={routeThreadKey}
-        onAttachFile={canAttachPreviewFile ? onAttachPreviewFile : undefined}
+        onAttachFile={canAttachPreviewFile ? onAttachPreviewFileAndFocus : undefined}
+        workspace={
+          activeWorkspaceRoot === undefined
+            ? undefined
+            : {
+                environmentId,
+                threadRef: routeThreadRef,
+                workspaceRoot: activeWorkspaceRoot,
+                draft: typeof composerDraftTarget === "string",
+              }
+        }
       />
     </div>
   );

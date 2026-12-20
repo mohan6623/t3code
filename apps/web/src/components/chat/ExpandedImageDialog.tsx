@@ -1,13 +1,15 @@
 import {
   memo,
+  useEffect,
   useRef,
   useState,
   type ComponentProps,
   type ReactNode,
   type KeyboardEvent,
+  type PointerEvent,
 } from "react";
 import { flushSync } from "react-dom";
-import { useGT } from "gt-react";
+import { getMessages, useGT } from "gt-react";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -20,6 +22,7 @@ import {
   MessageSquarePlusIcon,
   Minimize2Icon,
   PencilIcon,
+  PinIcon,
   TextIcon,
   XIcon,
 } from "lucide-react";
@@ -59,8 +62,46 @@ import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { expandedImageKey } from "./ExpandedImagePreview";
 import { registerChatOverlay } from "./threadOverlayRetention";
 import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
-import { mediaMimeType, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
+import {
+  isWorkspaceImagePreviewPath,
+  mediaMimeType,
+  mediaMimeTypeFromExtension,
+} from "@t3tools/shared/mediaPreview";
+import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
+import { workspaceAssetResource } from "../files/filePreviewMode";
+import { useRightPanelStore } from "~/rightPanelStore";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import * as Schema from "effect/Schema";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { toastManager } from "../ui/toast";
+
+/** Fork: whether the viewer's toolbar stays shown or hides while you look at the image. */
+export const VIEWER_TOOLBAR_PINNED_KEY = "t3code:image-viewer:toolbar-pinned";
+const TOOLBAR_IDLE_MS = 1800;
+// After a zoom or a pan, the hand settling on the mouse is not a request for the toolbar.
+const TOOLBAR_QUIET_MS = 600;
+const TOOLBAR_EDGE_PX = 64;
+const TOOLBAR_REVEAL_MOVE_PX = 8;
+
+/**
+ * Fork: what Done does with a drawing on an image that is not a draft: the copy goes to the
+ * message box with the cursor, and the original stays as it was. Change it here.
+ */
+const DRAWING_DONE = { attach: true, close: true, focusComposer: true } as const;
+
+/** Fork: a press here is outside the image and its controls, so it closes the viewer. */
+function closesViewer(target: EventTarget | null) {
+  return (
+    target instanceof Element &&
+    target.closest(
+      "button, a, input, textarea, select, video, audio, [role=region], [data-viewer-keep]",
+    ) === null
+  );
+}
 
 interface ExpandedImageDialogProps {
   preview: ExpandedImagePreview;
@@ -258,8 +299,86 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
     popup.addEventListener("wheel", wheel, { passive: false });
     return () => popup.removeEventListener("wheel", wheel);
   };
-  // Only a press that starts and ends on the empty area closes; a drag across it does not.
-  const emptyAreaPressRef = useRef(false);
+  // Fork: only a press that starts and ends outside the image closes; a drag never does.
+  const outsidePressRef = useRef<{ x: number; y: number } | null>(null);
+  const [toolbarPinned, setToolbarPinned] = useLocalStorage(
+    VIEWER_TOOLBAR_PINNED_KEY,
+    false,
+    Schema.Boolean,
+  );
+  // Drawing keeps the toolbar in its row: its tools float above the image, in that room.
+  const toolbarDocked = toolbarPinned || editing;
+  const [toolbarHidden, setToolbarHidden] = useState(false);
+  const toolbarRef = useRef<{
+    timer: number | undefined;
+    quietUntil: number;
+    hovering: boolean;
+    keyboard: boolean;
+    tabbed: boolean;
+    anchor: { x: number; y: number } | null;
+  }>({
+    timer: undefined,
+    quietUntil: 0,
+    hovering: false,
+    keyboard: false,
+    tabbed: false,
+    anchor: null,
+  });
+  const scheduleToolbarHide = () => {
+    const toolbar = toolbarRef.current;
+    window.clearTimeout(toolbar.timer);
+    toolbar.timer = window.setTimeout(() => {
+      if (!toolbar.hovering && !toolbar.keyboard) setToolbarHidden(true);
+    }, TOOLBAR_IDLE_MS);
+  };
+  const revealToolbar = () => {
+    toolbarRef.current.anchor = null;
+    setToolbarHidden(false);
+    scheduleToolbarHide();
+  };
+  const hideToolbarForGesture = () => {
+    const toolbar = toolbarRef.current;
+    window.clearTimeout(toolbar.timer);
+    toolbar.quietUntil = performance.now() + TOOLBAR_QUIET_MS;
+    toolbar.anchor = null;
+    if (!toolbar.hovering && !toolbar.keyboard) setToolbarHidden(true);
+  };
+  const attachToolbar = (element: HTMLDivElement | null) => {
+    if (!element) return;
+    scheduleToolbarHide();
+    return () => window.clearTimeout(toolbarRef.current.timer);
+  };
+  const onViewerPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (toolbarDocked || event.pointerType !== "mouse") return;
+    const toolbar = toolbarRef.current;
+    // A pan's moves, and the ones just after a zoom, never bring the toolbar back.
+    if (event.buttons !== 0 || performance.now() < toolbar.quietUntil) {
+      toolbar.anchor = null;
+      return;
+    }
+    if (event.clientY - event.currentTarget.getBoundingClientRect().top < TOOLBAR_EDGE_PX) {
+      window.clearTimeout(toolbar.timer);
+      toolbar.anchor = null;
+      setToolbarHidden(false);
+      return;
+    }
+    if (!toolbarHidden) {
+      scheduleToolbarHide();
+      return;
+    }
+    const point = { x: event.clientX, y: event.clientY };
+    const anchor = toolbar.anchor;
+    if (!anchor) {
+      toolbar.anchor = point;
+      return;
+    }
+    if (Math.hypot(point.x - anchor.x, point.y - anchor.y) >= TOOLBAR_REVEAL_MOVE_PX) {
+      revealToolbar();
+    }
+  };
+  // Fork: images that are not drafts are drawn on as a copy; the original is never changed.
+  const [drawingCopy, setDrawingCopy] = useState<{ index: number; file: File } | null>(null);
+  const [preparingDrawing, setPreparingDrawing] = useState(false);
   const imageCount = preview.images.length;
   const index =
     imageCount > 0 ? (((preview.index + imageOffset) % imageCount) + imageCount) % imageCount : 0;
@@ -323,6 +442,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         },
       }
     : source;
+  const { readAttachmentFile } = useMediaActions(actionsSource);
 
   const exitEdit = () => {
     // Commit the exit before focusing so the hidden header and its draw button show again.
@@ -345,6 +465,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Tab") toolbarRef.current.tabbed = true;
     if (event.defaultPrevented || isContextMenuOpen() || event.target instanceof HTMLVideoElement)
       return;
     if (
@@ -385,7 +506,54 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
 
   if (!item) return null;
   const isVideo = item.type === "video";
-  const editTarget = editing && !isVideo ? item.edit : undefined;
+  const copyTarget =
+    drawingCopy?.index === index
+      ? {
+          file: drawingCopy.file,
+          name: drawingCopy.file.name,
+          mimeType: drawingCopy.file.type,
+          save: async (file: File) => ({ src: item.src ?? "", file }),
+        }
+      : undefined;
+  const editTarget = editing && !isVideo ? (item.edit ?? copyTarget) : undefined;
+  const canDraw = !isVideo && (item.edit !== undefined || onAttachFile !== undefined);
+  const startDrawing = () => {
+    if (item.edit) {
+      setEditing(true);
+      return;
+    }
+    if (!onAttachFile || preparingDrawing) return;
+    const drawnIndex = index;
+    setPreparingDrawing(true);
+    void readAttachmentFile()
+      .then(
+        (file) => {
+          setDrawingCopy({ index: drawnIndex, file });
+          setEditing(true);
+        },
+        async (error: unknown) => {
+          toastManager.add({
+            type: "error",
+            title: gt`Unable to draw on image`,
+            description: thrownErrorMessage(error, await getMessages()) ?? undefined,
+          });
+        },
+      )
+      .finally(() => setPreparingDrawing(false));
+  };
+  const finishDrawing = (edited: EditedImage) => {
+    if (DRAWING_DONE.attach && onAttachFile) {
+      void onAttachFile(async () => edited.file, { focus: DRAWING_DONE.focusComposer });
+    }
+    if (DRAWING_DONE.close) {
+      // The message box takes the cursor, so focus does not go back to the opener.
+      if (DRAWING_DONE.focusComposer && onAttachFile) flushSync(onClose);
+      else close();
+      return;
+    }
+    setEditedImages((current) => ({ ...current, [index]: edited }));
+    exitEdit();
+  };
   const imageUnavailable = item.src === null || failedImageSrc === item.src;
   const openOriginalLink =
     item.originalUrl && resolveExternalWebLinkHost(item.originalUrl) !== null ? (
@@ -436,6 +604,31 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         className="row-start-1 h-full max-h-full w-full max-w-full"
         ref={attachPinchZoom}
         onKeyDown={onKeyDown}
+        onPointerMove={onViewerPointerMove}
+        onPointerDown={(event) => {
+          toolbarRef.current.tabbed = false;
+          outsidePressRef.current =
+            event.button === 0 &&
+            !editing &&
+            !isContextMenuOpen() &&
+            event.currentTarget.contains(event.target as Node) &&
+            closesViewer(event.target)
+              ? { x: event.clientX, y: event.clientY }
+              : null;
+        }}
+        onClick={(event) => {
+          const press = outsidePressRef.current;
+          outsidePressRef.current = null;
+          if (
+            !press ||
+            editing ||
+            !event.currentTarget.contains(event.target as Node) ||
+            !closesViewer(event.target) ||
+            Math.hypot(event.clientX - press.x, event.clientY - press.y) > 4
+          )
+            return;
+          close();
+        }}
         initialFocus={closeButtonRef}
         finalFocus={() => returnFocus.target}
       >
@@ -445,13 +638,52 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         <MediaActions source={actionsSource} showTooltip={false}>
           <div
             className={cn(
-              "isolate flex size-full min-h-0 flex-col bg-popover outline-none",
+              "relative isolate flex size-full min-h-0 flex-col bg-popover outline-none",
               fullScreen.mode === "off" && "rounded-xl border border-border shadow-2xl",
             )}
           >
-            <div className="flex h-11 shrink-0 items-center gap-1 px-2">
+            {/* Fork: unpinned, the toolbar floats over the image and steps aside while you look. */}
+            <div
+              ref={attachToolbar}
+              role="group"
+              aria-label={gt`Image viewer`}
+              data-state={
+                toolbarPinned ? "pinned" : toolbarDocked || !toolbarHidden ? "shown" : "hidden"
+              }
+              className={cn(
+                "flex h-11 shrink-0 items-center gap-1 px-2",
+                !toolbarDocked &&
+                  "absolute inset-x-0 top-0 z-30 bg-popover/90 backdrop-blur-md transition-opacity duration-150 ease-out motion-reduce:transition-none",
+                !toolbarDocked && fullScreen.mode === "off" && "rounded-t-xl",
+                !toolbarDocked && toolbarHidden && "opacity-0",
+              )}
+              onPointerEnter={(event) => {
+                if (event.pointerType !== "mouse" || event.buttons !== 0) return;
+                toolbarRef.current.hovering = true;
+                window.clearTimeout(toolbarRef.current.timer);
+                setToolbarHidden(false);
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType !== "mouse") return;
+                toolbarRef.current.hovering = false;
+                scheduleToolbarHide();
+              }}
+              onFocus={() => {
+                const toolbar = toolbarRef.current;
+                if (!toolbar.tabbed) return;
+                toolbar.keyboard = true;
+                window.clearTimeout(toolbar.timer);
+                setToolbarHidden(false);
+              }}
+              onBlur={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                toolbarRef.current.keyboard = false;
+                scheduleToolbarHide();
+              }}
+            >
               <div className={cn("flex min-w-0 flex-1 items-center gap-1", editing && "invisible")}>
                 <span
+                  data-viewer-keep
                   className="me-auto flex min-w-0 items-center gap-2 ps-1 text-sm font-medium"
                   aria-live="polite"
                   aria-atomic="true"
@@ -490,12 +722,12 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                     onAttach={onAttachFile}
                   />
                 ) : null}
-                {item.edit && !isVideo ? (
+                {canDraw ? (
                   <ToolbarButton
                     ref={editButtonRef}
                     label={gt`Draw on image`}
-                    disabled={showingAccessibilityDetails || imageUnavailable}
-                    onClick={() => setEditing(true)}
+                    disabled={showingAccessibilityDetails || imageUnavailable || preparingDrawing}
+                    onClick={startDrawing}
                   >
                     <PencilIcon aria-hidden="true" />
                   </ToolbarButton>
@@ -510,6 +742,19 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                   hideCopy={Boolean(item.onCopySnapshot)}
                 />
                 <div ref={setZoomControls} className="flex shrink-0 items-center sm:mx-1" />
+                <ToolbarButton
+                  label={gt`Keep toolbar shown`}
+                  aria-pressed={toolbarPinned}
+                  onClick={() => {
+                    setToolbarPinned(!toolbarPinned);
+                    if (toolbarPinned) revealToolbar();
+                  }}
+                >
+                  <PinIcon
+                    aria-hidden="true"
+                    className={toolbarPinned ? "fill-current" : undefined}
+                  />
+                </ToolbarButton>
               </div>
               <ToolbarButton
                 label={fullScreen.mode === "off" ? gt`Full screen (F)` : gt`Exit full screen (F)`}
@@ -543,29 +788,19 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 "relative flex min-h-0 flex-1 items-center justify-center bg-muted [--media-height:100cqh] [--media-width:100cqw] [container-type:size]",
                 // The drawing toolbar floats above the image, over the hidden part of the row above.
                 !editing && "overflow-hidden",
-                fullScreen.mode === "off" && "rounded-b-xl",
+                fullScreen.mode === "off" && (toolbarDocked ? "rounded-b-xl" : "rounded-xl"),
               )}
-              onPointerDown={(event) => {
-                emptyAreaPressRef.current = event.target === event.currentTarget;
-              }}
-              // A press released on the image still clicks this area, their common ancestor.
-              onPointerUp={(event) => {
-                if (event.target !== event.currentTarget) emptyAreaPressRef.current = false;
-              }}
-              onClick={(event) => {
-                const pressed = emptyAreaPressRef.current && event.target === event.currentTarget;
-                emptyAreaPressRef.current = false;
-                if (pressed && !editing && fullScreen.mode === "off") close();
-              }}
             >
               {item.type === "video" ? (
                 <ExpandedVideo key={index} item={item} />
               ) : showingAccessibilityDetails ? (
                 accessibilityDetails ? (
-                  <SnapShotAccessibilityData
-                    details={accessibilityDetails}
-                    className="h-[min(var(--media-height),40rem)] w-[min(var(--media-width),42rem)] transition-opacity duration-140 ease-out starting:opacity-0 rounded-lg border border-border/70 bg-background p-4 text-xs leading-5 shadow-2xl motion-reduce:transition-none"
-                  />
+                  <div data-viewer-keep className="contents">
+                    <SnapShotAccessibilityData
+                      details={accessibilityDetails}
+                      className="h-[min(var(--media-height),40rem)] w-[min(var(--media-width),42rem)] transition-opacity duration-140 ease-out starting:opacity-0 rounded-lg border border-border/70 bg-background p-4 text-xs leading-5 shadow-2xl motion-reduce:transition-none"
+                    />
+                  </div>
                 ) : null
               ) : pendingAssetLoading ? (
                 <div
@@ -586,6 +821,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 <ZoomableImage
                   ref={zoomableImageRef}
                   controlsContainer={zoomControls}
+                  onGesture={hideToolbarForGesture}
                   key={`${index}:${item.src}`}
                   src={item.src}
                   name={item.name}
@@ -601,6 +837,10 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                         target={editTarget}
                         onStatusChange={setEditStatus}
                         onSaved={(edited) => {
+                          if (!item.edit) {
+                            finishDrawing(edited);
+                            return;
+                          }
                           setEditedImages((current) => ({ ...current, [index]: edited }));
                           exitEdit();
                         }}
@@ -647,11 +887,15 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
 });
 
 // Keep preview state outside ChatView to isolate dialog renders.
-type ExpandedImagePreviewState = {
-  readonly threadKey: string;
-  readonly preview: ExpandedImagePreview;
-  readonly fromTimeline: boolean;
-} | null;
+type ExpandedImagePreviewState =
+  | {
+      readonly threadKey: string;
+      readonly preview: ExpandedImagePreview;
+      readonly fromTimeline: boolean;
+    }
+  // Fork: a workspace image, which the thread's host resolves against its workspace.
+  | { readonly threadKey: string; readonly workspacePath: string }
+  | null;
 
 const expandedImagePreviewAtom = Atom.make<ExpandedImagePreviewState>(null).pipe(
   Atom.keepAlive,
@@ -659,7 +903,8 @@ const expandedImagePreviewAtom = Atom.make<ExpandedImagePreviewState>(null).pipe
 );
 
 function ownedSrc(state: ExpandedImagePreviewState): string | null {
-  const item = state?.preview.images[state.preview.index];
+  if (!state || !("preview" in state)) return null;
+  const item = state.preview.images[state.preview.index];
   return item?.ownsSrc === true ? item.src : null;
 }
 
@@ -688,15 +933,99 @@ registerChatOverlay((shown) => {
   if (current !== null && !shown(current.threadKey)) closeExpandedImagePreview();
 });
 
+// Fork: threads whose chat view can show a workspace image in the pop-up right now.
+const workspaceImageHosts = new Map<string, number>();
+
+/** Fork: opens a workspace image in the pop-up; false when only the file panel can show it. */
+export function openWorkspaceImagePreview(threadRef: ScopedThreadRef, path: string): boolean {
+  const threadKey = scopedThreadKey(threadRef);
+  if (!isWorkspaceImagePreviewPath(path) || !workspaceImageHosts.has(threadKey)) return false;
+  setExpandedImagePreview({ threadKey, workspacePath: path });
+  return true;
+}
+
+/** Fork: images from the file list, file search and mentions open in the pop-up, the rest in the panel. */
+export function openWorkspaceFile(threadRef: ScopedThreadRef, path: string): void {
+  if (openWorkspaceImagePreview(threadRef, path)) return;
+  useRightPanelStore.getState().openFile(threadRef, path);
+}
+
+interface WorkspaceImageHost {
+  readonly environmentId: EnvironmentId;
+  readonly threadRef: ScopedThreadRef;
+  readonly workspaceRoot: string;
+  readonly draft: boolean;
+}
+
+function workspaceImagePreview(path: string, host: WorkspaceImageHost): ExpandedImagePreview {
+  const absolutePath = resolvePathLinkTarget(path, host.workspaceRoot);
+  const reference = mediaFileReference(absolutePath, host.workspaceRoot);
+  const media = workspaceAssetResource({
+    kind: "media-file",
+    threadRef: host.threadRef,
+    draft: host.draft,
+    workspaceRoot: host.workspaceRoot,
+    absolutePath,
+  });
+  // A missing workspace image must not fall back to the same path on the client.
+  const resource =
+    media._tag === "media-file" && reference.relativePath !== undefined
+      ? { ...media, hostOnly: true as const }
+      : media;
+  const name = mediaReferenceFileName(reference) ?? path;
+  return {
+    images: [
+      {
+        src: null,
+        name,
+        actionsSource: {
+          kind: "image",
+          name,
+          src: null,
+          reference,
+          asset: { environmentId: host.environmentId, resource },
+          onOpenFile: () => useRightPanelStore.getState().openFile(host.threadRef, path),
+        },
+      },
+    ],
+    index: 0,
+  };
+}
+
 export function ExpandedImageDialogHost({
   threadKey,
   onAttachFile,
+  workspace,
 }: {
   readonly threadKey: string;
   readonly onAttachFile?: AttachPreviewFile | undefined;
+  readonly workspace?: WorkspaceImageHost | undefined;
 }) {
   const state = useAtomValue(expandedImagePreviewAtom);
+  const canShowWorkspaceImages = workspace !== undefined;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers this view with openWorkspaceImagePreview, a module-level registry outside React
+  useEffect(() => {
+    if (!canShowWorkspaceImages) return;
+    workspaceImageHosts.set(threadKey, (workspaceImageHosts.get(threadKey) ?? 0) + 1);
+    return () => {
+      const count = (workspaceImageHosts.get(threadKey) ?? 1) - 1;
+      if (count > 0) workspaceImageHosts.set(threadKey, count);
+      else workspaceImageHosts.delete(threadKey);
+    };
+  }, [threadKey, canShowWorkspaceImages]);
   if (state?.threadKey !== threadKey) return null;
+  if ("workspacePath" in state) {
+    if (!workspace) return null;
+    const preview = workspaceImagePreview(state.workspacePath, workspace);
+    return (
+      <ExpandedImageDialog
+        key={state.workspacePath}
+        preview={preview}
+        onClose={closeExpandedImagePreview}
+        onAttachFile={onAttachFile}
+      />
+    );
+  }
   const { preview, fromTimeline } = state;
   return (
     <ExpandedImageDialog

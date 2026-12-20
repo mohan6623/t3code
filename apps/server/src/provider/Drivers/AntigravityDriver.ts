@@ -1231,6 +1231,7 @@ export const AntigravityDriver: ProviderDriver<
           withProcess: authFlow.withProcess,
           defaultModel,
           autoCompactWindow: settings.autoCompactWindow,
+          models: Effect.map(provider.snapshot.getSnapshot, (snapshot) => snapshot.models),
           supportsNativeGoals,
           profileDirectory,
           onSessionStarted: (started, cwd, session) =>

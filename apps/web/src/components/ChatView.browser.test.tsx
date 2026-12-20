@@ -11,6 +11,7 @@ import {
   type OrchestrationV2ThreadLaunchInput,
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { encodeSpeechWav } from "@t3tools/shared/speech";
 import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import type * as Context from "effect/Context";
 import * as Schema from "effect/Schema";
@@ -118,14 +119,32 @@ vi.mock(import("~/lib/imageCompression"), async (original) => {
 });
 
 // Null keeps the real dictation state; a test sets one to show its note without a microphone.
-const speech = vi.hoisted(() => ({ state: null as VoiceInputState | null }));
+const speech = vi.hoisted(() => ({
+  state: null as VoiceInputState | null,
+  transcribeRecordings: null as
+    | null
+    | ((
+        recordings: ReadonlyArray<Blob>,
+        remove: () => void,
+        submit: (text: string) => void,
+      ) => void),
+}));
 vi.mock(import("~/speech/useEnvironmentSpeechInput"), async (original) => {
   const actual = await original();
   return {
     ...actual,
     useEnvironmentSpeechInput: (...args) => {
       const live = actual.useEnvironmentSpeechInput(...args);
-      return speech.state ? { ...live, state: speech.state, available: true } : live;
+      const withRecordings = speech.transcribeRecordings
+        ? {
+            ...live,
+            transcribeRecordings: async (...call: Parameters<typeof live.transcribeRecordings>) =>
+              speech.transcribeRecordings?.(...call),
+          }
+        : live;
+      return speech.state
+        ? { ...withRecordings, state: speech.state, available: true }
+        : withRecordings;
     },
   };
 });
@@ -544,6 +563,67 @@ it("a rejected send leaves the timeline when a new draft was typed meanwhile", a
   await expect.element(page.getByText("Attachment 'sample.png' cannot be sent.")).toBeVisible();
   await expect.element(page.getByText("Failed prompt")).not.toBeInTheDocument();
   expect(editor.element().textContent).toContain("Next draft");
+});
+
+// Fork: a voice recording sent to a model that can't hear audio is dictated first, not attached.
+it("sends a voice recording to a model that can't hear audio as dictated text", async () => {
+  const thread = threadWithHistory("voice-to-text", 1);
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  using _uploads = acceptAttachmentUploads();
+  const calls: number[] = [];
+  speech.transcribeRecordings = (recordings, remove, submit) => {
+    calls.push(recordings.length);
+    remove();
+    submit("Question: spoken words");
+  };
+  using _speech = { [Symbol.dispose]: () => (speech.transcribeRecordings = null) };
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  await userEvent.click(editor);
+  const input = document.querySelector<HTMLInputElement>(
+    'form[data-chat-composer-form] input[type="file"]',
+  );
+  const files = new DataTransfer();
+  files.items.add(
+    new File([encodeSpeechWav(new Float32Array(16_000))], "recording-1734567890123.wav", {
+      type: "audio/wav",
+    }),
+  );
+  input!.files = files.files;
+  input!.dispatchEvent(new Event("change", { bubbles: true }));
+  await vi.waitFor(() =>
+    expect(
+      Object.values(useComposerDraftStore.getState().draftsByThreadKey).flatMap(
+        (draft) => draft?.files ?? [],
+      ),
+    ).toHaveLength(1),
+  );
+
+  await userEvent.click(editor);
+  await insertText("Question:");
+  await userEvent.keyboard("{Enter}");
+
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({ type: "message.dispatch", threadId: thread.id }),
+    ),
+  );
+  expect(calls).toEqual([1]);
+  const sent = dispatchedCommands().filter((command) => command.type === "message.dispatch");
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatchObject({ attachments: [] });
 });
 
 it("Enter on an empty prompt resumes an interrupted thread", async () => {

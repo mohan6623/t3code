@@ -284,6 +284,38 @@ export function speechPcm16ToFloat32(bytes: Uint8Array): Uint8Array<ArrayBuffer>
   return new Uint8Array(pcm.buffer);
 }
 
+/**
+ * Fork: the Float32 samples of recorder WAVs (16 kHz mono PCM16), joined in order, so a voice message
+ * can be dictated after all. Null when any file is another kind of audio.
+ */
+export function voiceRecordingSamples(
+  wavs: ReadonlyArray<Uint8Array>,
+): Uint8Array<ArrayBuffer> | null {
+  if (wavs.length === 0) return null;
+  const parts: Uint8Array[] = [];
+  for (const wav of wavs) {
+    if (wav.byteLength <= 44 || wav.byteLength % 2 !== 0) return null;
+    const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+    if (
+      view.getUint32(0, false) !== WAV_TAG_RIFF ||
+      view.getUint32(8, false) !== WAV_TAG_WAVE ||
+      view.getUint16(20, true) !== 1 ||
+      view.getUint16(22, true) !== 1 ||
+      view.getUint32(24, true) !== 16_000 ||
+      view.getUint16(34, true) !== 16
+    )
+      return null;
+    parts.push(speechPcm16ToFloat32(wav.subarray(44)));
+  }
+  const joined = new Uint8Array(parts.reduce((total, part) => total + part.byteLength, 0));
+  let offset = 0;
+  for (const part of parts) {
+    joined.set(part, offset);
+    offset += part.byteLength;
+  }
+  return joined;
+}
+
 const PCM16_FLAG = 0x8000_0000;
 
 /**

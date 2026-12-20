@@ -4,7 +4,8 @@ import {
 } from "@t3tools/client-runtime/state/attachments";
 import { VoiceTranscriptionError } from "@t3tools/client-runtime/voice-input";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts";
-import { encodeSpeechWav } from "@t3tools/shared/speech";
+import { encodeSpeechWav, voiceRecordingSamples } from "@t3tools/shared/speech";
+import { File, Paths } from "expo-file-system";
 import { translatableMessage } from "@t3tools/client-runtime/errors";
 import { getMessages, msg } from "gt-react-native";
 
@@ -69,4 +70,25 @@ export async function attachVoiceRecording(input: {
   } finally {
     operation.finish();
   }
+}
+
+/**
+ * Fork: one file holding the draft's voice recordings in order, so they can be dictated after all.
+ * Null when any of them is not a recorder WAV.
+ */
+export async function joinVoiceRecordings(uris: ReadonlyArray<string>) {
+  const [first] = uris;
+  if (uris.length === 1 && first !== undefined) return { uri: first, release: () => {} };
+  const samples = voiceRecordingSamples(
+    await Promise.all(uris.map((uri) => new File(uri).bytes())),
+  );
+  if (!samples) return null;
+  const joined = new File(Paths.cache, `voice-recordings-${Date.now()}.wav`);
+  joined.write(encodeSpeechWav(new Float32Array(samples.buffer)));
+  return {
+    uri: joined.uri,
+    release: () => {
+      if (joined.exists) joined.delete();
+    },
+  };
 }

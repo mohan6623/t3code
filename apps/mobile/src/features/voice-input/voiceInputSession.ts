@@ -102,6 +102,8 @@ export class VoiceInputSession {
     rebase: NonNullable<Parameters<VoiceInputTarget["commitDraft"]>[2]>;
   } | null = null;
   private startRevision: string | number | null = null;
+  /** Fork: runs once a transcribed file's text is in its draft, before a queued send. */
+  private afterFileCommit: (() => void) | null = null;
   private pendingSend: {
     readonly ownerKey: string;
     readonly send: () => void;
@@ -144,6 +146,9 @@ export class VoiceInputSession {
         this.target?.commitDraft(text, selection, rebase);
       },
       onDraftCommitted: () => {
+        const afterCommit = this.afterFileCommit;
+        this.afterFileCommit = null;
+        afterCommit?.();
         if (this.pendingSend?.ownerKey === this.ownerKey) this.pendingSend.committed = true;
       },
     });
@@ -274,6 +279,34 @@ export class VoiceInputSession {
       draftHadText: (draft?.text.trim().length ?? 0) > 0,
     });
     return this.controller.start();
+  }
+
+  /**
+   * Fork: dictates a saved recording into `target`'s draft without the microphone, then sends.
+   * `afterCommit` runs once the text is in; a failure leaves the draft and sends nothing.
+   */
+  transcribeRecording(
+    target: VoiceInputTarget,
+    uri: string,
+    afterCommit: () => void,
+    send: () => void,
+  ): Promise<void> | null {
+    if (voiceInputBlocksSubmission(this.controller.currentState)) return null;
+    this.transcript = null;
+    this.target = { ...target, recordingHandler: null };
+    const draft = target.readDraft();
+    this.startRevision = target.readResetGeneration?.() ?? draft?.text ?? null;
+    this.afterFileCommit = afterCommit;
+    this.pendingSend = { ownerKey: target.ownerKey, send, committed: false };
+    this.publish({
+      ...this.snapshot,
+      rawAudio: false,
+      pendingSendOwnerKey: target.ownerKey,
+      draftHadText: (draft?.text.trim().length ?? 0) > 0,
+    });
+    return this.controller.transcribeRecording(uri).finally(() => {
+      if (this.afterFileCommit === afterCommit) this.afterFileCommit = null;
+    });
   }
 
   dispose(): void {

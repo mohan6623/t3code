@@ -397,6 +397,8 @@ export class VoiceInputController {
     ownerKey: string;
     transcription: PreparedVoiceTranscription;
   } | null = null;
+  /** Fork: a file the caller handed in to transcribe; it is theirs, so it is never deleted or retried. */
+  private borrowedUri: string | null = null;
 
   constructor(dependencies: VoiceInputControllerDependencies) {
     this.dependencies = dependencies;
@@ -535,6 +537,71 @@ export class VoiceInputController {
           await this.releaseResources();
         }
       }
+    }
+  }
+
+  /**
+   * Fork: transcribes a recording that already exists into the draft, as if it had just been dictated,
+   * without opening the microphone. The file stays the caller's.
+   */
+  async transcribeRecording(uri: string): Promise<void> {
+    if (this.state.phase !== "idle" && this.state.phase !== "error") return;
+    const initiatingDraft = this.dependencies.readDraft();
+    if (!initiatingDraft) {
+      this.setError(msg("This draft is no longer available."), "retry", "draft-unavailable");
+      return;
+    }
+    const transcriber = this.dependencies.getTranscriber();
+    if (!transcriber) {
+      this.setError(msg("Voice transcription is not available."), null, "unavailable");
+      return;
+    }
+    if (this.retryRecording) {
+      this.retryRecording = null;
+      this.deleteOwnedRecordings();
+    }
+    const operationToken = ++this.operationToken;
+    this.setState({ phase: "preparing", error: null, errorAction: null });
+    for (
+      let previousSession = activeSession;
+      previousSession?.abandoned;
+      previousSession = activeSession
+    ) {
+      await previousSession.released;
+      if (!this.isCurrent(operationToken)) return;
+    }
+    const sessionToken = acquireSession();
+    if (!sessionToken) {
+      this.setError(
+        msg("Another voice recording is already active."),
+        "retry",
+        "already-recording",
+      );
+      return;
+    }
+    this.sessionToken = sessionToken;
+    const abortController = new AbortController();
+    this.transcriptionAbortController = abortController;
+    this.recordingHandler = null;
+    try {
+      this.transcription = await runTranscriptionOperation(() =>
+        transcriber.prepare({ signal: abortController.signal }),
+      );
+      if (!this.isCurrent(operationToken)) return;
+      // No capture follows, so a transcriber that would stream one takes the file in one batch.
+      await this.dependencies.releaseRecording();
+    } catch (error) {
+      if (this.isCurrent(operationToken)) this.setFailure(preparationFailure(error), "retry");
+      if (this.sessionToken === sessionToken) await this.releaseResources();
+      return;
+    }
+    if (!this.isCurrent(operationToken)) return;
+    this.capturedDraft = this.dependencies.readDraft() ?? initiatingDraft;
+    this.borrowedUri = uri;
+    try {
+      await this.finishRecording(true, uri);
+    } finally {
+      this.borrowedUri = null;
     }
   }
 
@@ -693,7 +760,9 @@ export class VoiceInputController {
           ));
       } catch (error) {
         if (this.isCurrent(operationToken)) {
+          const borrowed = recordingUri !== null && recordingUri === this.borrowedUri;
           if (
+            !borrowed &&
             this.dependencies.retryFailedRecording &&
             errorCode(error) !== "preparation-failed" &&
             !this.liveTranscription &&
@@ -706,7 +775,13 @@ export class VoiceInputController {
               transcription,
             };
           }
-          this.setFailure(transcriptionFailure(error), "retry");
+          const failure = transcriptionFailure(error);
+          this.setFailure(
+            borrowed && failure.code === "transcription-failed"
+              ? { ...failure, code: "finish-failed" }
+              : failure,
+            "retry",
+          );
         }
         return;
       }
@@ -837,7 +912,7 @@ export class VoiceInputController {
   }
 
   private rememberRecordingUri(uri: string | null): void {
-    if (uri) this.ownedRecordingUris.add(uri);
+    if (uri && uri !== this.borrowedUri) this.ownedRecordingUris.add(uri);
   }
 
   private async releaseAudioSession(): Promise<void> {

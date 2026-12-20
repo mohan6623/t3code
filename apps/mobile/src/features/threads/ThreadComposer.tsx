@@ -72,6 +72,7 @@ import {
   useComposerDraft,
   useComposerDraftResetGeneration,
   waitForComposerContextImport,
+  removeComposerDraftAttachment,
 } from "../../state/use-composer-drafts";
 import { appAtomRegistry } from "../../state/atom-registry";
 import {
@@ -149,7 +150,7 @@ import {
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { rawAudioChoiceAtom } from "../voice-input/VoiceInputProvider";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
-import { attachVoiceRecording } from "../voice-input/rawAudio";
+import { attachVoiceRecording, joinVoiceRecordings } from "../voice-input/rawAudio";
 import { hasEnvironmentVoiceCapture } from "../voice-input/voiceDestination";
 import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
 import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
@@ -501,11 +502,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const maxAudioBytes =
     props.serverConfig?.environment.capabilities.fileAttachments?.maxUploadBytes;
-  const acceptsAudio =
-    hasEnvironmentVoiceCapture &&
-    maxAudioBytes !== undefined &&
+  const modelHearsAudio =
     findSelectedModel(selectedProviderStatus ?? undefined, currentModelSelection.model)
       ?.supportsAudioInput === true;
+  const acceptsAudio = hasEnvironmentVoiceCapture && maxAudioBytes !== undefined && modelHearsAudio;
   const composerLocked = props.interactionLocked === true || queuedEdit?.saving === true;
   const voiceInput = useVoiceInputController({
     disabled: composerLocked,
@@ -529,6 +529,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
               },
             })
         : null,
+    offersSetup: rawAudioEnabled === true,
     label: props.selectedThread.title || gt`Untitled thread`,
     readDraftMessage: () => getComposerDraftSnapshot(composerDraftKey).text,
     waitForDraft: (signal) => waitForComposerContextImport(composerDraftKey, signal),
@@ -542,8 +543,14 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     },
     onChangeSelection: composerMenu.onSelectionChange,
   });
+  const openVoiceSettings = () => {
+    const openVoice = () => navigation.navigate("SettingsVoice");
+    if (closeInspectorSheet) closeInspectorSheet(openVoice);
+    else openVoice();
+  };
   const startVoiceInput = () => {
     if (showingAudioHint.current) return;
+    if (voiceInput.needsSetup) return openVoiceSettings();
     if (!acceptsAudio || rawAudioEnabled !== undefined) return voiceInput.start();
     showingAudioHint.current = true;
     const dismiss = () => {
@@ -559,9 +566,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
           text: gt`Voice settings`,
           onPress: () => {
             dismiss();
-            const openVoice = () => navigation.navigate("SettingsVoice");
-            if (closeInspectorSheet) closeInspectorSheet(openVoice);
-            else openVoice();
+            openVoiceSettings();
           },
         },
         {
@@ -632,7 +637,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     blocked: voiceInput.blocksSubmission,
     onPasteImages: props.onNativePasteImages,
     onSubmit: (followUp) => {
-      if (canSend) void handleSend(followUp);
+      if (canSend) void sendDraft(followUp);
     },
   });
 
@@ -805,7 +810,43 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     if (!canTapSend || nativePasteSubmit.isPending()) return;
     voiceInput.queueSend(nativePasteSubmit.afterDictation(followUp));
   };
-  const submitDraft = isRecordingDictation ? handleDictationSend : handleSend;
+  // Fork: a model that can't hear audio gets the draft's voice recordings as dictated text.
+  const sendRecordingsAsText = async (followUp?: ActiveTurnComposerAction) => {
+    if (modelHearsAudio || isSubmissionLocked || sendBlockedReason !== null) return false;
+    const recordings = getComposerDraftSnapshot(composerDraftKey).attachments.flatMap(
+      (attachment) =>
+        voiceMessageDuration(attachment) !== null && attachment.fileUri !== undefined
+          ? [{ id: attachment.id, fileUri: attachment.fileUri }]
+          : [],
+    );
+    if (recordings.length === 0) return false;
+    const joined = await joinVoiceRecordings(
+      recordings.map((recording) => recording.fileUri),
+    ).catch(() => null);
+    if (!joined) return false;
+    const removeRecordings = () => {
+      for (const recording of recordings)
+        removeComposerDraftAttachment(composerDraftKey, recording.id);
+    };
+    if (
+      !voiceInput.transcribeRecording(
+        joined.uri,
+        () => {
+          removeRecordings();
+          joined.release();
+        },
+        nativePasteSubmit.afterDictation(followUp),
+      )
+    ) {
+      joined.release();
+      openVoiceSettings();
+    }
+    return true;
+  };
+  const sendDraft = async (followUp?: ActiveTurnComposerAction) => {
+    if (!(await sendRecordingsAsText(followUp))) await handleSend(followUp);
+  };
+  const submitDraft = isRecordingDictation ? handleDictationSend : sendDraft;
 
   const lockedProviderInstanceId = props.canSwitchProvider
     ? undefined

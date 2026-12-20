@@ -1,5 +1,5 @@
 import { useLayoutEffect } from "react";
-import { expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -27,6 +27,7 @@ import {
   pendingCloudAudioChoice,
 } from "./voiceConsent";
 import { writeBrowserClientSettings } from "../clientPersistenceStorage";
+import { encodeSpeechWav } from "@t3tools/shared/speech";
 
 const mocks = vi.hoisted(() => ({
   voice: undefined as unknown as ReturnType<typeof useEnvironmentSpeechInput>,
@@ -296,6 +297,7 @@ function Probe(props: {
   readonly ownerKey?: string;
   readonly persistent?: boolean;
   readonly acceptsAudio?: boolean;
+  readonly offerSetup?: boolean;
 }) {
   const value = useEnvironmentSpeechInput({
     environmentId: THREAD_ENV as EnvironmentId,
@@ -304,6 +306,7 @@ function Probe(props: {
     cleanup: props.cleanup,
     ownerKey: props.ownerKey ?? "draft",
     acceptsAudio: props.acceptsAudio === true,
+    offerSetup: props.offerSetup,
     attachAudio: mocks.committed,
     persistentDraft: props.persistent
       ? {
@@ -815,4 +818,105 @@ it("keeps a raw recording in its thread draft while a question prompt takes the 
   } finally {
     localStorage.removeItem(key);
   }
+});
+
+function rawAudioOn(): Disposable {
+  const key = "t3code:voice-raw-audio:v1";
+  localStorage.setItem(key, "true");
+  return { [Symbol.dispose]: () => localStorage.removeItem(key) };
+}
+
+describe("the chat mic with Raw audio on", () => {
+  it.each([
+    ["nothing is set up", () => {}],
+    ["Transcribe with is off", () => setDestination(null)],
+    [
+      "the chosen environment is disconnected",
+      () => {
+        setDestination("env-a");
+        mocks.connected.delete("env-a");
+      },
+    ],
+  ])(
+    "stays for a model that can't hear audio when %s, and opens dictation setup",
+    async (_, arrange) => {
+      using _rawAudio = rawAudioOn();
+      setup();
+      arrange();
+      // The chat composer hides first-run setup; Raw audio keeps its mic anyway.
+      await using screen = await render(<Probe offerSetup={false} />);
+      expect(mocks.voice.rawAudio).toBe(false);
+      expect(mocks.voice.available).toBe(true);
+      await act(() => mocks.voice.start());
+      expect(screen.router?.state.location).toMatchObject({
+        pathname: "/settings/voice",
+        hash: "voice-transcription-destination",
+      });
+      // Raw audio keeps an attachment-only session ready; it never opens the microphone here.
+      expect(mocks.microphoneRequests).toEqual([]);
+      expect(mocks.transcribeCalls).toEqual([]);
+    },
+  );
+
+  it("records for a model that hears audio and dictates for one that doesn't", async () => {
+    using _rawAudio = rawAudioOn();
+    setup({ destination: "env-a" });
+    await using screen = await render(<Probe acceptsAudio offerSetup={false} />);
+    expect(mocks.voice.rawAudio).toBe(true);
+    await screen.rerender(<Probe offerSetup={false} />);
+    expect(mocks.voice.rawAudio).toBe(false);
+    await act(() => mocks.voice.start());
+    await act(() => mocks.voice.stop());
+    expect(mocks.transcribeCalls).toEqual(["env-a"]);
+    expect(mocks.committed).toHaveBeenCalledExactlyOnceWith("dictated", expect.anything());
+  });
+});
+
+describe("sending a voice recording to a model that can't hear it", () => {
+  const recording = () => new Blob([encodeSpeechWav(new Float32Array(1600))]);
+
+  it("dictates the recording into the draft, drops it, then sends", async () => {
+    setup({ destination: "env-a" });
+    mocks.draft = "Question:";
+    const events: string[] = [];
+    const submit = vi.fn((text: string) => events.push(`send ${text}`));
+    await using _screen = await render(<Probe offerSetup={false} />);
+    await act(() =>
+      mocks.voice.transcribeRecordings([recording()], () => events.push("drop"), submit),
+    );
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledOnce());
+    expect(events).toEqual(["drop", "send Question: dictated"]);
+    expect(mocks.transcribeCalls).toEqual(["env-a"]);
+    // The file is dictated as it is; the microphone never opens.
+    expect(mocks.microphoneRequests).toEqual([]);
+    expect(mocks.committed).toHaveBeenCalledExactlyOnceWith(
+      "Question: dictated",
+      expect.anything(),
+    );
+  });
+
+  it("keeps the recording and sends nothing when dictation fails", async () => {
+    setup({ destination: "env-a" });
+    mocks.transcripts = [new Error("Model failed")];
+    const drop = vi.fn();
+    const submit = vi.fn();
+    await using _screen = await render(<Probe offerSetup={false} />);
+    await act(() => mocks.voice.transcribeRecordings([recording()], drop, submit));
+    await vi.waitFor(() => expect(mocks.voice.state.phase).toBe("error"));
+    expect(drop).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("opens dictation setup when there is nowhere to dictate", async () => {
+    setup();
+    const submit = vi.fn();
+    await using screen = await render(<Probe offerSetup={false} />);
+    await act(() => mocks.voice.transcribeRecordings([recording()], vi.fn(), submit));
+    expect(screen.router?.state.location).toMatchObject({
+      pathname: "/settings/voice",
+      hash: "voice-transcription-destination",
+    });
+    expectNoAudioSent();
+    expect(submit).not.toHaveBeenCalled();
+  });
 });

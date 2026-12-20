@@ -128,6 +128,8 @@ export class VoiceInputSession {
   readonly key: SessionKey;
   private readonly controller: VoiceInputController;
   private target: VoiceInputTarget | null = null;
+  /** Fork: runs once a transcribed file's text is in its draft, before a queued send reads the draft. */
+  private afterFileCommit: (() => void) | null = null;
   private pendingSubmission: {
     readonly ownerKey: string;
     readonly submit: (text: string) => void;
@@ -272,6 +274,11 @@ export class VoiceInputSession {
       releaseRecording: async () => platform.cancelRecording(),
       deleteRecording: platform.deleteRecording,
       postProcess,
+      onDraftCommitted: () => {
+        const afterCommit = this.afterFileCommit;
+        this.afterFileCommit = null;
+        afterCommit?.();
+      },
       onPostProcessingError: async (error) => {
         const m = await getMessages();
         const added = m(msg("The original transcript was added."));
@@ -380,6 +387,27 @@ export class VoiceInputSession {
     const draftHadText = (target.readDraft()?.text.trim().length ?? 0) > 0;
     this.publish({ ...this.snapshot, target, draftHadText });
     return this.controller.start();
+  }
+
+  /**
+   * Fork: transcribes an existing recording into `target`'s draft like a dictation, without the
+   * microphone. `afterCommit` runs once the text is in, before any queued send.
+   */
+  transcribeRecording(
+    target: VoiceInputTarget,
+    uri: string,
+    afterCommit: () => void,
+  ): Promise<void> | null {
+    if (this.disposed || voiceInputBlocksSubmission(this.controller.currentState)) return null;
+    this.pendingSubmission = null;
+    this.target = target;
+    this.onSpeechStatus = undefined;
+    this.afterFileCommit = afterCommit;
+    const draftHadText = (target.readDraft()?.text.trim().length ?? 0) > 0;
+    this.publish({ ...this.snapshot, target, draftHadText });
+    return this.controller.transcribeRecording(uri).finally(() => {
+      if (this.afterFileCommit === afterCommit) this.afterFileCommit = null;
+    });
   }
 
   /** A newly mounted editor for the recording's draft replaces the target that started it. */

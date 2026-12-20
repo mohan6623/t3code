@@ -24,7 +24,11 @@ import type {
   SpeechBenchmarkTier,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
-import { chooseSetupSpeechModel, encodeSpeechWav } from "@t3tools/shared/speech";
+import {
+  chooseSetupSpeechModel,
+  encodeSpeechWav,
+  voiceRecordingSamples,
+} from "@t3tools/shared/speech";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
@@ -287,6 +291,9 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const rawAudio = voiceInputBlocksSubmission(state)
     ? Boolean(snapshot.target?.attachRecording)
     : !retryingDictation && rawAudioChoice === true && input.acceptsAudio === true;
+  // Fork: with Raw audio on, the chat mic stays for every model; one that can't hear audio dictates,
+  // and a press without a working dictation destination opens its setup.
+  const offersDictationSetup = rawAudioChoice === true && input.attachAudio !== undefined;
   // One microphone: another draft's recording leaves this editor without voice input until it ends.
   const busyElsewhere = !owns && voiceInputBlocksSubmission(snapshot.state);
 
@@ -402,7 +409,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     session.queueSubmission(latestRef.current.input.ownerKey, submit);
   });
 
-  const createTarget = useStableCallback((): VoiceInputTarget => {
+  const createTarget = useStableCallback((attachesRecording = rawAudio): VoiceInputTarget => {
     const owner = latestRef.current.input.ownerKey;
     const readContext = () => {
       const current = latestRef.current;
@@ -426,7 +433,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     const live = () => mountedRef.current && latestRef.current.input.ownerKey === owner;
     return {
       ownerKey: owner,
-      attachRecording: rawAudio
+      attachRecording: attachesRecording
         ? async (uri, { signal }) => {
             const response = await fetch(uri, { signal });
             const samples = new Float32Array(await response.arrayBuffer());
@@ -598,6 +605,9 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     },
   );
 
+  const openDictationSetup = () =>
+    navigate({ to: "/settings/voice", hash: "voice-transcription-destination" });
+
   const start = useStableCallback(async () => {
     if (latestRef.current.input.disabled || (session && voiceInputBlocksSubmission(session.state)))
       return;
@@ -628,8 +638,15 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         });
         return;
       }
-      if (destination.offerFirstRunSetup && latestRef.current.input.offerSetup !== false)
-        await navigate({ to: "/settings/voice", hash: "voice-transcription-destination" });
+      if (
+        (destination.offerFirstRunSetup && latestRef.current.input.offerSetup !== false) ||
+        offersDictationSetup
+      )
+        await openDictationSetup();
+      return;
+    }
+    if (!onDevice && !prepared) {
+      if (offersDictationSetup) await openDictationSetup();
       return;
     }
     if (!destinationSession) return;
@@ -701,6 +718,61 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     );
   });
 
+  const transcribingRecordingsRef = useRef(false);
+  /**
+   * Fork: dictates the draft's voice recordings for a model that can't hear them, then sends: their text
+   * joins the draft, `removeRecordings` drops them, and `submit` runs as after a dictation.
+   */
+  const transcribeRecordings = useStableCallback(
+    async (
+      recordings: ReadonlyArray<Blob>,
+      removeRecordings: () => void,
+      submit: (text: string) => void,
+    ) => {
+      if (transcribingRecordingsRef.current || latestRef.current.input.disabled) return;
+      if (session && voiceInputBlocksSubmission(session.state)) return;
+      if (!grantId || (!onDevice && !prepared) || !destinationSession) {
+        await openDictationSetup();
+        return;
+      }
+      if (
+        !onDevice &&
+        !cloudProvider &&
+        prepared &&
+        currentStatus?.supported &&
+        currentStatus.state === "missing-model"
+      ) {
+        await loadSetupCatalog(
+          prepared,
+          currentStatus.modelId,
+          currentStatus.benchmarkTier,
+          ++startRequestRef.current,
+        );
+        return;
+      }
+      transcribingRecordingsRef.current = true;
+      try {
+        const samples = voiceRecordingSamples(
+          await Promise.all(
+            recordings.map(async (recording) => new Uint8Array(await recording.arrayBuffer())),
+          ),
+        );
+        if (!samples) return;
+        const uri = URL.createObjectURL(new Blob([samples]));
+        const target = createTarget(false);
+        const running = destinationSession.transcribeRecording(target, uri, removeRecordings);
+        if (!running) {
+          URL.revokeObjectURL(uri);
+          return;
+        }
+        destinationSession.queueSubmission(target.ownerKey, submit);
+        void running.finally(() => URL.revokeObjectURL(uri));
+      } finally {
+        transcribingRecordingsRef.current = false;
+      }
+    },
+  );
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- continues the mic press that granted this machine as the destination once that grant's session and connection exist
   useEffect(() => {
     const press = grantedPressRef.current;
@@ -737,7 +809,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const { inline: inlineSetup, ...setupState } = setup;
   return {
     available:
-      (rawAudio || destinationReady) &&
+      (rawAudio || destinationReady || offersDictationSetup) &&
       !busyElsewhere &&
       typeof navigator !== "undefined" &&
       Boolean(navigator.mediaDevices?.getUserMedia) &&
@@ -787,6 +859,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       voiceInputBlocksSubmission(state) && (!input.allowDraftEdits || snapshot.sendPending),
     start,
     rawAudio,
+    transcribeRecordings,
     prewarm: useStableCallback(() => {
       if (rawAudio || !grantId || !prepared || cloudProvider || onDevice || state.phase !== "idle")
         return;

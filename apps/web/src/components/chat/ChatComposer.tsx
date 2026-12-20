@@ -2442,14 +2442,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             }),
         })
       : undefined;
-  const acceptsAudio =
-    !activePendingProgress &&
-    fileStagingLimit !== null &&
+  const modelHearsAudio =
     multipleModelSelections === null &&
     selectedProviderStatus !== null &&
     selectedProviderStatus.models.some(
       (model) => model.slug === selectedModel && model.supportsAudioInput === true,
     );
+  const acceptsAudio = !activePendingProgress && fileStagingLimit !== null && modelHearsAudio;
   const speechInput = useEnvironmentSpeechInput({
     acceptsAudio,
     attachAudio: async (wav) => {
@@ -2999,7 +2998,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       readonly ctrlEnter?: boolean;
     },
   ) => {
-    if (voiceInputActive && !options?.afterDictation) {
+    // Fork: a model that can't hear audio gets the draft's voice recordings as dictated text.
+    const unheardRecordings =
+      modelHearsAudio || activePendingProgress || voiceInputActive || options?.afterDictation
+        ? []
+        : composerFilesRef.current.filter(
+            (file) => voiceMessageDuration(file) !== null && file.file !== null,
+          );
+    if ((voiceInputActive && !options?.afterDictation) || unheardRecordings.length > 0) {
       event?.preventDefault();
       const queuedOwnerKey = attachmentTargetKey;
       const cancelGeneration = composerAttachmentCancelGeneration(queuedOwnerKey);
@@ -3017,7 +3023,24 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       const capturedSendContext =
         capturedDetachedSend !== null ? (composerRef.current?.getSendContext() ?? null) : null;
       const capturedSubmissionTarget = submissionTarget;
-      submitAfterDictation((transcribedText) => {
+      const queueSend = (send: (transcribedText: string) => void) =>
+        unheardRecordings.length > 0
+          ? void speechInput.transcribeRecordings(
+              unheardRecordings.flatMap((file) => (file.file ? [file.file] : [])),
+              () => {
+                for (const file of unheardRecordings) {
+                  releaseDraftAttachment(file);
+                  removeComposerDraftFile(capturedDraftTarget, file.id);
+                }
+                // The send that follows runs before the next render refreshes this ref.
+                composerFilesRef.current = composerFilesRef.current.filter(
+                  (file) => !unheardRecordings.includes(file),
+                );
+              },
+              send,
+            )
+          : submitAfterDictation(send);
+      queueSend((transcribedText) => {
         if (composerAttachmentCancelGeneration(queuedOwnerKey) !== cancelGeneration) return;
         const stillLive =
           composerMountedRef.current && attachmentTargetKeyRef.current === queuedOwnerKey;

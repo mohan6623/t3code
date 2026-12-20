@@ -437,6 +437,43 @@ describe("global voice input", () => {
     },
   );
 
+  it.each(["spoken", "failed"] as const)(
+    "dictates a saved recording into the draft before sending it (%s)",
+    async (outcome) => {
+      const { session, recorder, prepare } = createSession();
+      const transcribe = vi.fn(async (uri: string) => {
+        if (outcome === "failed") throw new Error("offline");
+        return `words from ${uri}`;
+      });
+      prepare.mockResolvedValueOnce({ locale: "en-US", transcribe });
+      let draft = "Question:";
+      const events: string[] = [];
+      const done = session.transcribeRecording(
+        createVoiceInputTarget(
+          "first",
+          () => draft,
+          (text) => {
+            draft = text;
+          },
+          { start: 9, end: 9 },
+        ),
+        "file:///recording.wav",
+        () => events.push("drop"),
+        () => events.push(`send ${draft}`),
+      );
+      expect(session.getSnapshot().pendingSendOwnerKey).toBe("first");
+      await done;
+
+      expect(recorder.record).not.toHaveBeenCalled();
+      expect(transcribe).toHaveBeenCalledWith("file:///recording.wav", expect.anything());
+      expect(events).toEqual(
+        outcome === "spoken" ? ["drop", "send Question: words from file:///recording.wav"] : [],
+      );
+      expect(session.getSnapshot().pendingSendOwnerKey).toBeNull();
+      expect(session.getSnapshot().rawAudio).toBe(false);
+    },
+  );
+
   it("holds the screen awake and meters only while recording", async () => {
     vi.useFakeTimers();
     try {

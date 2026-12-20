@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS, SPEECH_MAX_OPTIONS_BYTES } from "@t3tools/contracts";
 
 import {
+  encodeSpeechWav,
+  voiceRecordingSamples,
   chooseSetupSpeechModel,
   recommendSpeechModels,
   decodeSpeechPcmRequest,
@@ -223,5 +225,28 @@ describe("recommendSpeechModels", () => {
     expect(pick([model("within", { en: 3 }, 9, 9), model("beyond", { en: 1 }, 11, 11)])).toBe(
       "within",
     );
+  });
+});
+
+describe("voiceRecordingSamples", () => {
+  const float32 = (bytes: Uint8Array) => Array.from(new Float32Array(bytes.slice().buffer));
+
+  it("joins recorder WAVs into the Float32 samples dictation reads", () => {
+    const first = encodeSpeechWav(new Float32Array([0.5, -0.5]));
+    const second = encodeSpeechWav(new Float32Array([0.25]));
+    expect(float32(voiceRecordingSamples([first, second])!)).toEqual([
+      0.5,
+      -0.5,
+      expect.closeTo(0.25, 4),
+    ]);
+  });
+
+  it("refuses audio that is not a recorder WAV", () => {
+    const wav = encodeSpeechWav(new Float32Array([0.5]));
+    const stereo = wav.slice();
+    new DataView(stereo.buffer).setUint16(22, 2, true);
+    expect(voiceRecordingSamples([stereo])).toBeNull();
+    expect(voiceRecordingSamples([new Uint8Array(10)])).toBeNull();
+    expect(voiceRecordingSamples([])).toBeNull();
   });
 });

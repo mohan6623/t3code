@@ -222,6 +222,81 @@ describe("environment voice input", () => {
   });
 });
 
+describe("transcribing an existing recording", () => {
+  beforeEach(() => resetVoiceInputGlobalsForTests());
+
+  it("transcribes the file into the draft without the microphone and leaves the file alone", async () => {
+    const events: string[] = [];
+    const requestPermission = vi.fn(async () => ({ granted: true, canAskAgain: true }));
+    const transcribe = vi.fn<PreparedVoiceTranscription["transcribe"]>(async () => {
+      events.push("transcribe");
+      return "spoken words";
+    });
+    const harness = createHarness(
+      {
+        requestPermission,
+        releaseRecording: async () => {
+          events.push("release");
+        },
+        getTranscriber: () => ({ prepare: async () => preparedTranscription(transcribe) }),
+      },
+      draft({ text: "Question:", selection: { start: 9, end: 9 } }),
+    );
+    const transcribing = harness.controller.transcribeRecording("blob:voice-note");
+    expect(harness.controller.currentState.phase).toBe("preparing");
+    await transcribing;
+    expect(transcribe.mock.calls.map(([uri]) => uri)).toEqual(["blob:voice-note"]);
+    expect(events).toEqual(["release", "transcribe"]);
+    expect(requestPermission).not.toHaveBeenCalled();
+    expect(harness.recorder.prepareToRecordAsync).not.toHaveBeenCalled();
+    expect(harness.recorder.record).not.toHaveBeenCalled();
+    expect(harness.commits).toEqual([
+      { text: "Question: spoken words", selection: { start: 22, end: 22 } },
+    ]);
+    expect(harness.deleted).not.toContain("blob:voice-note");
+    expect(harness.controller.currentState.phase).toBe("idle");
+  });
+
+  it("keeps a failed file for the caller, and the next press records afresh", async () => {
+    const transcribe = vi
+      .fn<PreparedVoiceTranscription["transcribe"]>()
+      .mockRejectedValueOnce(
+        new VoiceTranscriptionError({ code: "transcription-failed", message: "Model failed." }),
+      )
+      .mockResolvedValueOnce("dictated");
+    const harness = createHarness({
+      retryFailedRecording: true,
+      getTranscriber: () => ({ prepare: async () => preparedTranscription(transcribe) }),
+    });
+    await harness.controller.transcribeRecording("blob:voice-note");
+    expect(harness.controller.currentState).toMatchObject({
+      phase: "error",
+      error: "Model failed.",
+    });
+    // The retry control would otherwise promise to retry a file the controller does not keep.
+    expect(harness.controller.currentState.errorCode).not.toBe("transcription-failed");
+    expect(harness.commits).toEqual([]);
+
+    await harness.controller.start();
+    await harness.controller.stop();
+    expect(transcribe.mock.calls.map(([uri]) => uri)).toEqual([
+      "blob:voice-note",
+      "file:///voice.m4a",
+    ]);
+    expect(harness.recorder.record).toHaveBeenCalledOnce();
+    expect(harness.deleted).not.toContain("blob:voice-note");
+  });
+
+  it("reports when no transcriber can take the file", async () => {
+    const harness = createHarness({ getTranscriber: () => null });
+    await harness.controller.transcribeRecording("blob:voice-note");
+    expect(harness.controller.currentState).toMatchObject({
+      phase: "error",
+      errorCode: "unavailable",
+    });
+  });
+});
+
 describe("resolveTranscriptCommit", () => {
   it.each([
     ["Hello", "world", "Hello world"],

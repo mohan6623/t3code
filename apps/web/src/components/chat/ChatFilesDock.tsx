@@ -35,7 +35,11 @@ export interface ChatFilesDockProps {
   readonly pendingSurfaceIds: ReadonlySet<string>;
   readonly filesAvailable: boolean;
   readonly onCopyFilePath: (relativePath: string) => void;
-  readonly renderContent: (surface: RightPanelSurface | null, visible: boolean) => ReactNode;
+  readonly renderContent: (
+    surface: RightPanelSurface | null,
+    surfaces: ReadonlyArray<RightPanelSurface>,
+    visible: boolean,
+  ) => ReactNode;
 }
 
 export function ChatFilesDock(props: ChatFilesDockProps) {
@@ -107,7 +111,7 @@ export function ChatFilesDock(props: ChatFilesDockProps) {
       pullRequestsAvailable={false}
       deviceAvailable={false}
     >
-      {props.renderContent(renderedSurface, dockState.isOpen)}
+      {props.renderContent(renderedSurface, presence.value?.surfaces ?? [], dockState.isOpen)}
     </ChatRightPanel>
   );
 }

@@ -499,7 +499,6 @@ export function makeAntigravityAcpAdapterFlavor(
     // Antigravity can leave a prompt open without updates; long tools and approvals pause this,
     // except a command the agent moved past, once silent for `postSettleCommandHold.timeout`.
     promptInactivityTimeout: "15 minutes",
-    reportsPerTurnPromptUsage: true,
     geminiPromptUsage: true,
     ...(() => {
       const threshold = Number(options.autoCompactWindow ?? "");

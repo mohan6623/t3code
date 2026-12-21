@@ -50,6 +50,7 @@ it("offers to open a subagent running in a linked environment", async () => {
         backgroundWorkNowItems({
           environmentId: EnvironmentId.make("mac"),
           threadId: ThreadId.make("parent"),
+          locale: undefined,
           tasks: [
             {
               taskId: "remote-task",

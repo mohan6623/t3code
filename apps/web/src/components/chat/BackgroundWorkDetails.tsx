@@ -28,6 +28,7 @@ import { usePrimarySettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { useChildThreadInputs } from "~/state/entities";
 import { useLinkedThreadOpener } from "~/state/linkedThreadView";
+import { textDirection } from "~/textDirection";
 import { formatDayAwareTimestamp } from "~/timestampFormat";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -266,7 +267,9 @@ function BackgroundWorkList(props: {
                     >
                       <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate">{item.label}</span>
+                        <span dir={textDirection(item.label)} className="block truncate text-left">
+                          {item.label}
+                        </span>
                         {item.command && item.command !== item.label ? (
                           <span className="block truncate font-mono text-2xs text-muted-foreground">
                             {item.command}

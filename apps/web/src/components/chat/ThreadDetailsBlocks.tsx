@@ -185,13 +185,14 @@ export function ThreadDetailsBlocks(props: {
                 data-thread-details-unit
                 data-thread-details-unit-card={group !== null || undefined}
                 // A unit hides when its blocks render nothing; a divider follows only a unit that shows.
+                // `:not(:empty)` instead of `>*` makes WebKit restyle the page for each added icon.
                 // Fork: as in the redesign, grouped rows sit on a raised card inside the tray, and
                 // the rest sit on the tray with dividers between them.
                 className={cn(
-                  "not-has-[[data-thread-details-block]:not(:empty)]:hidden",
+                  "not-has-[[data-thread-details-block]>*]:hidden",
                   group !== null
                     ? "mb-1 rounded-lg surface-composer-card last:mb-0"
-                    : "border-border/65 [[data-thread-details-unit]:not([data-thread-details-unit-card]):has([data-thread-details-block]:not(:empty))~&]:border-t",
+                    : "border-border/65 [[data-thread-details-unit]:not([data-thread-details-unit-card]):has([data-thread-details-block]>*)~&]:border-t",
                 )}
               >
                 {group === null ? (

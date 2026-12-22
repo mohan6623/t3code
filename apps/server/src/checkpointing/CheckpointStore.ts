@@ -258,6 +258,7 @@ export const make = Effect.gen(function* () {
           ...(input.previousCheckpointRef === undefined
             ? {}
             : { previousCheckpointRef: input.previousCheckpointRef }),
+          ...(input.turnStartRef === undefined ? {} : { turnStartRef: input.turnStartRef }),
           ...(input.onStagingTimeout === undefined
             ? {}
             : { onStagingTimeout: input.onStagingTimeout }),

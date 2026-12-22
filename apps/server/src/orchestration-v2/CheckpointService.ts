@@ -572,7 +572,7 @@ export const layer: Layer.Layer<
             ...(input.excludePaths === undefined ? {} : { excludePaths: input.excludePaths }),
           });
           const exists = yield* hasBaseline;
-          const shared = input.ordinalWithinScope > 0 && input.thread?.worktreePath === null;
+          const shared = input.ordinalWithinScope > 0 && input.thread !== undefined;
           const copied =
             !exists &&
             input.sourceOrdinalWithinScope !== undefined &&

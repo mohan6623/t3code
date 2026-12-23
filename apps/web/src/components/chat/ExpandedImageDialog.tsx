@@ -688,7 +688,9 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                   aria-live="polite"
                   aria-atomic="true"
                 >
-                  <span className="truncate">{item.name}</span>
+                  <span dir="auto" className="truncate">
+                    {item.name}
+                  </span>
                   {imageCount > 1 ? (
                     <span className="shrink-0 text-muted-foreground tabular-nums">
                       {gt`${{ position: index + 1 }} / ${{ total: imageCount }}`}

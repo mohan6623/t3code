@@ -130,7 +130,7 @@ export function useResizableWidth(options: UseResizableWidthOptions): {
         host?.style.removeProperty("transition-property");
         // A committed collapse stays shut until `finish` unmounts the host.
         if (collapsed && committed) return;
-        if (!committed) host?.style.setProperty(RESIZABLE_WIDTH_PROPERTY, `${startWidth}px`);
+        if (!committed) restoreWidth(host);
       },
     };
   });

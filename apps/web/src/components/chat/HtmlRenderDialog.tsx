@@ -26,6 +26,7 @@ export function HtmlRenderDialog(props: {
   readonly src: string;
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;
+  readonly onComplete?: () => void;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -115,12 +116,14 @@ export function HtmlRenderDialog(props: {
             <div ref={measureBox}>
               <div className="mx-auto" style={{ width, height, zoom }}>
                 <HtmlRenderDocument
+                  key={props.src}
                   frameRef={previewRef}
                   src={props.src}
                   title={title}
                   threadRef={props.threadRef}
                   className="block size-full outline-none"
                   onContentHeight={setContentHeight}
+                  {...(props.onComplete ? { onComplete: props.onComplete } : {})}
                   onUnhandledEscape={props.onClose}
                   onZoomWheel={zoomWheel}
                 />

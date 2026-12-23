@@ -64,10 +64,10 @@ function ComboboxInput({
       <ComboboxPrimitive.Input
         className={cn(
           startAddon &&
-            "data-[size=sm]:*:data-[slot=combobox-input]:ps-[calc(--spacing(7.5)-1px)] *:data-[slot=combobox-input]:ps-[calc(--spacing(8.5)-1px)] sm:data-[size=sm]:*:data-[slot=combobox-input]:ps-[calc(--spacing(7)-1px)] sm:*:data-[slot=combobox-input]:ps-[calc(--spacing(8)-1px)]",
+            "data-[size=sm]:*:data-[slot=combobox-input]:pl-[calc(--spacing(7.5)-1px)] *:data-[slot=combobox-input]:pl-[calc(--spacing(8.5)-1px)] sm:data-[size=sm]:*:data-[slot=combobox-input]:pl-[calc(--spacing(7)-1px)] sm:*:data-[slot=combobox-input]:pl-[calc(--spacing(8)-1px)]",
           sizeValue === "sm"
-            ? "has-[+[data-slot=combobox-trigger],+[data-slot=combobox-clear]]:*:data-[slot=combobox-input]:pe-6.5"
-            : "has-[+[data-slot=combobox-trigger],+[data-slot=combobox-clear]]:*:data-[slot=combobox-input]:pe-7",
+            ? "has-[+[data-slot=combobox-trigger],+[data-slot=combobox-clear]]:*:data-[slot=combobox-input]:pr-6.5"
+            : "has-[+[data-slot=combobox-trigger],+[data-slot=combobox-clear]]:*:data-[slot=combobox-input]:pr-7",
           className,
         )}
         data-slot="combobox-input"
@@ -143,9 +143,9 @@ function ComboboxSearchInput({
           className={cn(
             "flex w-full [&_input]:font-sans",
             filled
-              ? "[&_input]:h-8 [&_input]:ps-7.5 [&_input]:leading-8"
-              : "[&_input]:h-6.5 [&_input]:ps-5 [&_input]:leading-6.5",
-            pending && (filled ? "[&_input]:pe-7.5" : "[&_input]:pe-5"),
+              ? "[&_input]:h-8 [&_input]:pl-7.5 [&_input]:leading-8"
+              : "[&_input]:h-6.5 [&_input]:pl-5 [&_input]:leading-6.5",
+            pending && (filled ? "[&_input]:pr-7.5" : "[&_input]:pr-5"),
           )}
           showTrigger={false}
           size="sm"

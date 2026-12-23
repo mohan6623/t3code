@@ -1,5 +1,5 @@
 import type { AgentFeedbackMode, VcsRepository } from "@t3tools/contracts";
-import type { V2TurnStartParams__AdditionalContextEntry } from "effect-codex-app-server/schema";
+import type { V2AdditionalContextEntry } from "effect-codex-app-server/schema";
 import {
   buildRuntimeInstructions,
   buildWorkspaceRepositoriesInstructions,
@@ -47,7 +47,7 @@ export interface CodexRuntimeInfo {
 export function buildCodexAdditionalContext(
   runtime: CodexRuntimeInfo,
   toolsAvailable: boolean | T3CodeToolAvailability = true,
-): Record<string, V2TurnStartParams__AdditionalContextEntry> {
+): Record<string, V2AdditionalContextEntry> {
   const availability = normalizeAvailability(toolsAvailable);
   const tools = toolInstructions(availability);
   // Split values to fit per-entry caps; number keys because Codex emits them in key order.
@@ -72,7 +72,7 @@ export function buildCodexAdditionalContext(
 /** The repository list alone, for turns that run without the `t3-code` MCP server. */
 export function buildCodexRepositoriesContext(
   repositories: ReadonlyArray<VcsRepository> | undefined,
-): Record<string, V2TurnStartParams__AdditionalContextEntry> | undefined {
+): Record<string, V2AdditionalContextEntry> | undefined {
   const value = buildWorkspaceRepositoriesInstructions(repositories);
   return value ? { t3_code_repositories: { kind: "application", value } } : undefined;
 }

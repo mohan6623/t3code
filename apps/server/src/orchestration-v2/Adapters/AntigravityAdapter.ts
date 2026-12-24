@@ -43,6 +43,7 @@ import {
   readAntigravitySubagentTranscript,
 } from "../../provider/acp/AntigravityChildWork.ts";
 import { readAntigravityClientTextFile } from "../../provider/acp/AntigravityClientFiles.ts";
+import { readAntigravityContextBreakdown } from "../../provider/acp/AntigravityContextBreakdown.ts";
 import { antigravitySessionBelongsToOtherWorkspace } from "../../provider/acp/AntigravitySessionFiles.ts";
 import { watchAntigravityPromptOutcome } from "../../provider/acp/AntigravityTurnOutcome.ts";
 import {
@@ -559,6 +560,8 @@ export function makeAntigravityAcpAdapterFlavor(
             }),
           executedModel: (sessionId: string) =>
             readAntigravityExecutedModel({ profileDirectory, sessionId }),
+          contextBreakdown: (sessionId: string) =>
+            readAntigravityContextBreakdown({ profileDirectory, sessionId }),
         }),
   };
 }

@@ -1,6 +1,7 @@
 // Fork: upstream removed the composer's context circle; the fork keeps it and these helpers.
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ContextBreakdown } from "@t3tools/contracts/providerRuntime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { getDisplayModelName, type ModelEsque } from "./providerIconUtils";
@@ -94,4 +95,37 @@ export function contextWindowSegments(usage: {
   }
   if (remaining > 0) segments.push({ kind: "other", tokens: remaining });
   return segments;
+}
+
+export type ContextCategory = keyof ContextBreakdown | "conversation";
+
+const CONTEXT_CATEGORIES = [
+  "systemPrompt",
+  "tools",
+  "mcp",
+  "rules",
+  "skills",
+  "subagents",
+] as const satisfies ReadonlyArray<ContextCategory>;
+
+/**
+ * Fork: what fills the used context, in a fixed order, or null when the harness does not say. The
+ * conversation is whatever the fixed parts leave, so the rows always add up to the used tokens.
+ */
+export function contextCategories(usage: {
+  readonly usedTokens: number;
+  readonly breakdown?: ContextBreakdown | null | undefined;
+}): ReadonlyArray<{ readonly kind: ContextCategory; readonly tokens: number }> | null {
+  const { breakdown } = usage;
+  if (breakdown == null) return null;
+  let remaining = Math.max(0, usage.usedTokens);
+  const rows: Array<{ kind: ContextCategory; tokens: number }> = [];
+  for (const kind of CONTEXT_CATEGORIES) {
+    const tokens = Math.min(remaining, breakdown[kind] ?? 0);
+    remaining -= tokens;
+    if (tokens > 0) rows.push({ kind, tokens });
+  }
+  if (rows.length === 0) return null;
+  if (remaining > 0) rows.push({ kind: "conversation", tokens: remaining });
+  return rows;
 }

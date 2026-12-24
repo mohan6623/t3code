@@ -27,8 +27,23 @@ export function isToolLifecycleItemType(value: string): value is ToolLifecycleIt
   return TOOL_LIFECYCLE_ITEM_TYPES.includes(value as ToolLifecycleItemType);
 }
 
+/**
+ * Fork: estimated tokens of what every request carries besides the conversation, in one shape for
+ * every harness. The conversation is the rest of `usedTokens`, so an older reading stays consistent.
+ */
+export const ContextBreakdown = Schema.Struct({
+  systemPrompt: Schema.optional(NonNegativeInt),
+  tools: Schema.optional(NonNegativeInt),
+  mcp: Schema.optional(NonNegativeInt),
+  rules: Schema.optional(NonNegativeInt),
+  skills: Schema.optional(NonNegativeInt),
+  subagents: Schema.optional(NonNegativeInt),
+});
+export type ContextBreakdown = typeof ContextBreakdown.Type;
+
 export const ThreadTokenUsageSnapshot = Schema.Struct({
   usedTokens: NonNegativeInt,
+  breakdown: Schema.optional(ContextBreakdown),
   totalProcessedTokens: Schema.optional(NonNegativeInt),
   maxTokens: Schema.optional(PositiveInt),
   inputTokens: Schema.optional(NonNegativeInt),

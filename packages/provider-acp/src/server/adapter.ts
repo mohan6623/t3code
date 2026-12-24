@@ -39,7 +39,11 @@ import {
   type RuntimeMode,
   isRuntimeModeAbove,
 } from "@t3tools/contracts/providerPolicy";
-import type { ThreadTokenUsageSnapshot, TurnTokenUsage } from "@t3tools/contracts/providerRuntime";
+import type {
+  ContextBreakdown,
+  ThreadTokenUsageSnapshot,
+  TurnTokenUsage,
+} from "@t3tools/contracts/providerRuntime";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
 import { AgentScope, AgentScopeThreadId } from "@t3tools/shared/AgentScope";
 import { parseGrepOutput } from "@t3tools/shared/grepOutput";
@@ -804,6 +808,8 @@ export interface AcpAdapterFlavor {
   readonly hasPendingReply?: (sessionId: string) => Effect.Effect<boolean>;
   /** The model the agent ran the session's latest reply on, when ACP does not report it. */
   readonly executedModel?: (sessionId: string) => Effect.Effect<string | undefined>;
+  /** Fork: what fills the session's context besides the conversation, when ACP does not report it. */
+  readonly contextBreakdown?: (sessionId: string) => Effect.Effect<ContextBreakdown | undefined>;
   readonly assertComplete?: Effect.Effect<void, EffectAcpErrors.AcpError>;
   /**
    * Hold `session/cancel` until an update after `session/prompt` matches `isStart`,
@@ -3671,6 +3677,11 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               ? { ...event, pendingBackgroundWork: true }
               : event,
           ).pipe(Effect.asVoid);
+        // Fork: the latest reading and the turn it was taken in, by native session.
+        const contextBreakdowns = new Map<
+          string,
+          { readonly turnId: string | undefined; readonly breakdown: ContextBreakdown | undefined }
+        >();
         const applyAutoCompactThreshold = (
           usage: ThreadTokenUsageSnapshot,
         ): ThreadTokenUsageSnapshot => {
@@ -3732,6 +3743,37 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             // Agents like Kimi report usage after the prompt settles, when no run receives it.
             ...(context === null ? { sessionScoped: true } : {}),
           });
+        });
+        // Fork: once per turn, since only the conversation grows between replies. Runs beside the
+        // session's updates, which must not wait for it.
+        const refreshContextBreakdown = Effect.fnUntraced(function* (
+          sessionId: string,
+          turnId: string | undefined,
+        ) {
+          const known = contextBreakdowns.get(sessionId);
+          const read = flavor.contextBreakdown;
+          if (read === undefined || (known !== undefined && known.turnId === turnId)) return;
+          contextBreakdowns.set(sessionId, { turnId, breakdown: known?.breakdown });
+          yield* Effect.gen(function* () {
+            const breakdown = yield* read(sessionId);
+            if (breakdown === undefined) {
+              // Tried again on the next usage.
+              if (known === undefined) contextBreakdowns.delete(sessionId);
+              else contextBreakdowns.set(sessionId, known);
+              return;
+            }
+            contextBreakdowns.set(sessionId, { turnId, breakdown });
+            const usage = (yield* Ref.get(contextUsageBySessionId)).get(sessionId);
+            if (usage === undefined || known?.breakdown !== undefined) return;
+            yield* Ref.update(contextUsageBySessionId, (current) =>
+              new Map(current).set(sessionId, { ...usage, breakdown }),
+            );
+            const active = yield* Ref.get(activeTurn);
+            yield* publishProviderThreadState(
+              sessionId,
+              active?.nativeThreadId === sessionId ? active : null,
+            );
+          }).pipe(Effect.forkIn(sessionScope));
         });
         let scheduleDeferredFinalize: (context: ActiveAcpTurn) => Effect.Effect<void> = () =>
           Effect.void;
@@ -7750,7 +7792,11 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             );
             if (stateEvent === undefined) return;
             if (stateEvent._tag === "UsageUpdated") {
-              const usage = applyAutoCompactThreshold(stateEvent.usage);
+              const breakdown = contextBreakdowns.get(notification.sessionId)?.breakdown;
+              const usage = {
+                ...applyAutoCompactThreshold(stateEvent.usage),
+                ...(breakdown === undefined ? {} : { breakdown }),
+              };
               yield* Ref.update(contextUsageBySessionId, (current) =>
                 new Map(current).set(notification.sessionId, usage),
               );
@@ -7770,6 +7816,9 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               }
             }
             yield* publishProviderThreadState(notification.sessionId, context);
+            if (stateEvent._tag === "UsageUpdated") {
+              yield* refreshContextBreakdown(notification.sessionId, context?.nativeTurnId);
+            }
             return;
           }
           if (yield* followNativeChild(notification, context)) return;

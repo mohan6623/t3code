@@ -49,6 +49,7 @@ describe("V2 context window presentation", () => {
     const usageBeforeCompaction = decodeTokenUsage({
       usedTokens: 985_000,
       maxTokens: 1_000_000,
+      breakdown: { systemPrompt: 900 },
       updatedAt: "2026-06-19T23:55:00.000Z",
     });
     const snapshot = deriveLatestContextWindowSnapshot(
@@ -57,6 +58,8 @@ describe("V2 context window presentation", () => {
     );
     expect(snapshot?.usedTokens).toBe(2_000);
     expect(snapshot?.maxTokens).toBe(1_000_000);
+    // Compaction replaces the conversation, not the instructions and tools around it.
+    expect(snapshot?.breakdown).toEqual({ systemPrompt: 900 });
 
     // A report in the compaction's own millisecond is the provider's post-compaction usage.
     const reportedWithCompaction = decodeTokenUsage({

@@ -2256,9 +2256,27 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           outputTokens: 5,
           reasoningOutputTokens: 1,
         };
+        const fileSystem = yield* FileSystem.FileSystem;
+        const sessionPath = yield* fileSystem.makeTempFileScoped({ prefix: "t3-codex-session-" });
+        yield* fileSystem.writeFileString(
+          sessionPath,
+          JSON.stringify({
+            type: "session_meta",
+            payload: { base_instructions: { text: "x".repeat(400) } },
+          }),
+        );
         const { harness, thread } = yield* openCodexHarness({
           scenario: "async-question",
           client: {
+            onRequest: (method, _params, _controller, defaultHandle) =>
+              method === "thread/start"
+                ? defaultHandle().pipe(
+                    Effect.map((response) => {
+                      const { thread, ...rest } = response as { thread: object };
+                      return { ...rest, thread: { ...thread, path: sessionPath } };
+                    }),
+                  )
+                : defaultHandle(),
             onTurnStart: ({ threadId, turnId, controller }) =>
               Effect.gen(function* () {
                 yield* controller.emitItem({
@@ -2306,6 +2324,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         assert.equal(contextTurn?.runAttemptId, turn.attemptId);
         assert.equal(contextTurn?.tokenUsage?.usedTokens, 15);
         assert.equal(contextTurn?.tokenUsage?.maxTokens, 200_000);
+        assert.equal(contextTurn?.tokenUsage?.breakdown?.systemPrompt, 100);
         const completed = harness
           .eventsOf("provider_turn.updated")
           .find((event) => event.providerTurn.status === "completed")?.providerTurn;

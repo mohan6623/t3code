@@ -3536,6 +3536,7 @@ describe("AntigravityAdapter mid-turn restart recovery", () => {
         const agy = yield* openAgyHarness({
           profileDirectory: profile.dir,
           flavorOverrides: {
+            contextBreakdown: () => Effect.succeed({ systemPrompt: 3_800, rules: 1_200 }),
             hasPendingReply: () =>
               Effect.sync(() => pendingReply).pipe(
                 Effect.tap((p) =>
@@ -3580,6 +3581,12 @@ describe("AntigravityAdapter mid-turn restart recovery", () => {
         assert.equal(turn2.terminal.status, "completed");
         assert.equal(agy.spawnCount(), 2);
         assert.deepEqual(resumedSessions, [SESSION_ID]);
+        assert.deepEqual(
+          agy.harness
+            .eventsOf("provider_thread.updated")
+            .findLast((e) => e.providerThread.contextUsage)?.providerThread.contextUsage?.breakdown,
+          { systemPrompt: 3_800, rules: 1_200 },
+        );
       }).pipe(Effect.provide(layerSession)),
   );
 

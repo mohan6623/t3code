@@ -316,6 +316,13 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --color-primary: var(--primary);
   --color-popover-foreground: var(--contrast-popover-foreground);
   --color-popover: var(--popover);
+  --color-context-system-prompt: var(--context-system-prompt);
+  --color-context-tools: var(--context-tools);
+  --color-context-mcp: var(--context-mcp);
+  --color-context-rules: var(--context-rules);
+  --color-context-skills: var(--context-skills);
+  --color-context-subagents: var(--context-subagents);
+  --color-context-conversation: var(--context-conversation);
   --color-card-foreground: var(--contrast-card-foreground);
   --color-card: var(--card);
   --color-code: var(--code-background);
@@ -1401,6 +1408,14 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --card: var(--color-white);
   --card-foreground: var(--color-zinc-900);
   --popover: var(--color-white);
+  /* Fork: context categories. The order keeps neighbours apart for colour-blind readers. */
+  --context-system-prompt: #257de0;
+  --context-tools: #f47230;
+  --context-mcp: #00b894;
+  --context-rules: #f2a600;
+  --context-skills: #ee7fac;
+  --context-subagents: #008a17;
+  --context-conversation: #6a4ce2;
   --popover-foreground: var(--color-zinc-900);
   --primary: oklch(0.488 0.217 264);
   --primary-foreground: var(--color-white);
@@ -1475,6 +1490,13 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     --card: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
     --card-foreground: var(--color-neutral-100);
     --popover: color-mix(in srgb, var(--color-neutral-950) 97%, var(--color-white));
+    --context-system-prompt: #338ced;
+    --context-tools: #e76624;
+    --context-mcp: #00a888;
+    --context-rules: #d28e05;
+    --context-skills: #e24d8b;
+    --context-subagents: #0aac23;
+    --context-conversation: #9887ef;
     --popover-foreground: var(--color-neutral-100);
     --primary: oklch(0.571 0.21 264);
     --secondary: --alpha(var(--color-white) / 3%);

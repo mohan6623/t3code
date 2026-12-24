@@ -4,8 +4,10 @@ import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import {
+  contextCategories,
   contextWindowSegments,
   formatContextWindowCost,
+  type ContextCategory,
   type ContextWindowSegmentKind,
 } from "./ContextWindowMeter.logic";
 import { Minimize2Icon } from "lucide-react";
@@ -26,6 +28,76 @@ const CONTEXT_SEGMENT_CLASS: Record<ContextWindowSegmentKind, string> = {
   reasoning: "bg-black/22 dark:bg-white/24",
   other: "bg-black/85 dark:bg-white/85",
 };
+
+/** Fork: each category keeps its colour, whatever else is present. */
+const CONTEXT_CATEGORY_CLASS: Record<ContextCategory, string> = {
+  systemPrompt: "bg-context-system-prompt",
+  tools: "bg-context-tools",
+  mcp: "bg-context-mcp",
+  rules: "bg-context-rules",
+  skills: "bg-context-skills",
+  subagents: "bg-context-subagents",
+  conversation: "bg-context-conversation",
+};
+
+/** Fork: the used context by category, with each one's share of the limit. Null without a report. */
+export function useContextCategoryRows(usage: ContextWindowSnapshot) {
+  const gt = useGT();
+  const locale = useFormattingLocale();
+  const categories = contextCategories(usage);
+  if (categories === null) return null;
+  const labels: Record<ContextCategory, string> = {
+    systemPrompt: gt`System prompt`,
+    tools: gt`Built-in tools`,
+    mcp: gt`MCP tools`,
+    rules: gt`Rules and memory`,
+    skills: gt`Skills`,
+    subagents: gt`Subagents`,
+    conversation: gt`Conversation`,
+  };
+  return categories.map(({ kind, tokens }) => ({
+    kind,
+    label: labels[kind],
+    weight: tokens,
+    tokens: formatContextWindowTokens(tokens, locale),
+    share: usage.limitTokens ? formatPercentage((tokens / usage.limitTokens) * 100) : null,
+  }));
+}
+
+/** Fork: a bar of the used context by category over the list that names each colour. */
+export function ContextCategoryList({
+  rows,
+}: {
+  rows: NonNullable<ReturnType<typeof useContextCategoryRows>>;
+}) {
+  return (
+    <span
+      data-context-categories
+      className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-x-2 gap-y-0.5 tabular-nums"
+    >
+      <span
+        aria-hidden
+        className="col-span-4 mb-1 flex h-1.5 gap-0.5 overflow-hidden rounded-full forced-colors:hidden"
+      >
+        {rows.map((row) => (
+          <span
+            key={row.kind}
+            className={cn("h-full min-w-0.5 basis-0", CONTEXT_CATEGORY_CLASS[row.kind])}
+            style={{ flexGrow: row.weight }}
+          />
+        ))}
+      </span>
+      {rows.map((row) => (
+        <span key={row.kind} className="col-span-4 grid grid-cols-subgrid items-center">
+          <span aria-hidden className={cn("size-2 rounded-xs", CONTEXT_CATEGORY_CLASS[row.kind])} />
+          <span className="text-muted-foreground">{row.label}</span>
+          <span className="ms-4 text-end text-foreground">{row.tokens}</span>
+          <span className="text-end text-muted-foreground">{row.share}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
 
 /**
  * Fork: the details card's context bar: a thin rounded track whose fill shows each token kind as
@@ -77,6 +149,7 @@ export function ContextWindowMeter(props: {
   const { usage, modelDisplayName, onCompact, compactDisabled, compactDisabledReason } = props;
   const formattingLocale = useFormattingLocale();
   const gt = useGT();
+  const categoryRows = useContextCategoryRows(usage);
   const usedPercentage = formatPercentage(usage.usedPercentage);
   const normalizedPercentage = Math.max(0, Math.min(100, usage.usedPercentage ?? 0));
   const radius = 9.75;
@@ -185,6 +258,11 @@ export function ContextWindowMeter(props: {
                 className="h-full rounded-full transition-[width,background-color] duration-500 ease-out motion-reduce:transition-none"
                 style={{ width: `${normalizedPercentage}%`, backgroundColor: usageColor }}
               />
+            </div>
+          ) : null}
+          {categoryRows ? (
+            <div className="text-2xs leading-4">
+              <ContextCategoryList rows={categoryRows} />
             </div>
           ) : null}
           {compactsBeforeWindow ? (

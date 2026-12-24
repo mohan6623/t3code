@@ -338,7 +338,11 @@ describe("CursorAdapter", () => {
         cacheCreationTokens: 31_955,
         outputTokens: 181,
       },
-      contextFill: { usedTokens: 8_304, maxTokens: 200_000 },
+      contextFill: {
+        usedTokens: 8_304,
+        maxTokens: 200_000,
+        breakdown: { systemPrompt: 1_578, rules: 2_000 },
+      },
     },
   ])(
     "ends the turn with $reason",

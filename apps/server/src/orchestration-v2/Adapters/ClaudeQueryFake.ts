@@ -519,6 +519,7 @@ export interface FakeClaudeQueryOptions {
       | "unavailableMcpServers"
     >
   >;
+  readonly contextBreakdown?: ClaudeAdapter.ClaudeAgentSdkQuerySession["contextBreakdown"];
   readonly subagentLaunchToolUseId?: ClaudeAdapter.ClaudeAgentSdkQueryRunnerShape["subagentLaunchToolUseId"];
   readonly subagentModel?: ClaudeAdapter.ClaudeAgentSdkQueryRunnerShape["subagentModel"];
   readonly onInterrupt?: (
@@ -942,6 +943,9 @@ export const makeFakeClaudeQueryRunner = Effect.fn("ClaudeQueryFake.make")(funct
         callMcpTool:
           options.mcp?.callMcpTool ?? (() => Effect.die("ClaudeQueryFake: unexpected callMcpTool")),
         listPermissionRules: options.mcp?.listPermissionRules ?? Effect.succeed([]),
+        ...(options.contextBreakdown === undefined
+          ? {}
+          : { contextBreakdown: options.contextBreakdown }),
         ...(options.mcp?.unavailableMcpServers === undefined
           ? {}
           : { unavailableMcpServers: options.mcp.unavailableMcpServers }),

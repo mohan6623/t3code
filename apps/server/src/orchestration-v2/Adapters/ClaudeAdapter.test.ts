@@ -7300,6 +7300,58 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  it.effect("reports what fills the context besides the conversation", () =>
+    Effect.gen(function* () {
+      const row = (id: string, tokens: number, kind = "used") => ({ id, tokens, kind });
+      const h = yield* makeClaudeHarness({
+        query: {
+          contextBreakdown: Effect.succeed(
+            ClaudeAdapter.claudeContextBreakdown([
+              row("system_prompt", 4_640),
+              row("system_tools", 11_235),
+              row("mcp_tools", 7_448),
+              row("mcp_instructions", 1_789),
+              row("mcp_tools_deferred", 45_363, "deferred"),
+              row("memory_files", 12_218),
+              row("skills", 7_111),
+              row("messages", 2_807),
+              row("free_space", 319_752, "free"),
+            ]),
+          ),
+        },
+      });
+      yield* h.startTurn("Continue.");
+      const usage = (input_tokens: number) => ({
+        input_tokens,
+        output_tokens: 10,
+        cache_creation_input_tokens: 0,
+        cache_read_input_tokens: 0,
+      });
+      yield* h.claude.emitAndWait(
+        F.assistantText("One.", { messageId: "msg_1", usage: usage(50_000) }),
+      );
+      yield* h.claude.emitAll([
+        F.assistantText("Two.", { messageId: "msg_2", usage: usage(60_000) }),
+        F.result({ result: "Done." }),
+      ]);
+      yield* h.awaitTerminal(1);
+      assert.deepEqual(
+        h.harness
+          .eventsOf("provider_turn.updated")
+          .flatMap((e) => (e.providerTurn.tokenUsage ? [e.providerTurn.tokenUsage] : []))
+          .at(-1)?.breakdown,
+        {
+          systemPrompt: 4_640,
+          tools: 11_235,
+          mcp: 9_237,
+          rules: 12_218,
+          skills: 7_111,
+          subagents: 0,
+        },
+      );
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect(
     "runs native compaction and keeps its context watermark separate from billed usage",
     () =>

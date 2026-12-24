@@ -166,6 +166,7 @@ import {
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderMcpSignInError } from "@t3tools/contracts/provider";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ContextBreakdown } from "@t3tools/contracts/providerRuntime";
 import type {
   ProviderApprovalDecision,
   ProviderApprovalFullAccessOverride,
@@ -395,6 +396,33 @@ function claudeAutoCompactThreshold(autoCompactWindow: string, maxTokens: number
   return windowTokens > 0 && (maxTokens === null || windowTokens < maxTokens)
     ? { autoCompactThreshold: windowTokens - CLAUDE_AUTO_COMPACT_RESERVE_TOKENS }
     : {};
+}
+
+/** Fork: Claude's `/context` rows in the shape every harness shares. */
+export function claudeContextBreakdown(
+  categories: ReadonlyArray<{
+    readonly id?: string;
+    readonly tokens: number;
+    readonly kind: string;
+  }>,
+): ContextBreakdown {
+  // Deferred rows are out of the window; free and buffer rows are not content.
+  const tokens = (...ids: ReadonlyArray<string>) =>
+    categories.reduce(
+      (sum, row) =>
+        row.kind === "used" && row.id !== undefined && ids.includes(row.id)
+          ? sum + Math.max(0, Math.round(row.tokens))
+          : sum,
+      0,
+    );
+  return {
+    systemPrompt: tokens("system_prompt"),
+    tools: tokens("system_tools"),
+    mcp: tokens("mcp_tools", "mcp_instructions"),
+    rules: tokens("memory_files"),
+    skills: tokens("skills"),
+    subagents: tokens("custom_agents"),
+  };
 }
 
 function optionalClaudeUsageTokenCount(value: unknown): number | undefined {
@@ -2497,6 +2525,10 @@ export const makeClaudeQueryRunner = (
             usage.isAutoCompactEnabled ? usage.autoCompactThreshold : undefined,
           ),
         ),
+        contextBreakdown: Effect.tryPromise({
+          try: () => queryRuntime.getContextUsage({ detail: "summary" }),
+          catch: (cause) => queryRunnerError(cause, "getContextUsage"),
+        }).pipe(Effect.map((usage) => claudeContextBreakdown(usage.categories))),
         listPermissionRules: Effect.tryPromise({
           try: () => sendClaudeControlRequest(queryRuntime, { subtype: "list_permission_rules" }),
           catch: (cause) => queryRunnerError(cause, "listPermissionRules"),
@@ -7615,6 +7647,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         // session once per turn. Only background compaction uses it: token usage leaves it out.
         const autoCompactThresholds = new Map<string, number>();
         const autoCompactThresholdReads = new WeakSet<ActiveClaudeTurnContext>();
+        // Fork: read from the live session once per turn; the reading lands on the turn's next usage.
+        const contextBreakdowns = new Map<string, ContextBreakdown>();
+        const contextBreakdownReads = new WeakSet<ActiveClaudeTurnContext>();
         const goalCheckedTurns = new Set<string>();
         // Background subagents can finish after root settlement; retain their registry for wake evidence and hydration.
         const sessionSubagentsByTaskId = yield* Ref.make(new Map<string, ActiveClaudeSubagent>());
@@ -8287,6 +8322,22 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               );
             }
           }
+          if (!contextBreakdownReads.has(context)) {
+            const live = yield* Ref.get(queryContext);
+            const read = live?.query.contextBreakdown;
+            if (live?.nativeThreadId === context.nativeThreadId && read !== undefined) {
+              contextBreakdownReads.add(context);
+              yield* read.pipe(
+                Effect.timeout("15 seconds"),
+                Effect.tap((breakdown) =>
+                  Effect.sync(() => contextBreakdowns.set(context.nativeThreadId, breakdown)),
+                ),
+                Effect.ignore,
+                Effect.forkIn(sessionScope, { startImmediately: true }),
+              );
+            }
+          }
+          const breakdown = contextBreakdowns.get(context.nativeThreadId);
           yield* emitProviderEvent({
             type: "provider_turn.updated",
             driver: CLAUDE_PROVIDER,
@@ -8305,7 +8356,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               status: "running",
               startedAt: context.startedAt,
               completedAt: null,
-              tokenUsage,
+              tokenUsage: breakdown === undefined ? tokenUsage : { ...tokenUsage, breakdown },
               ...(context.executedModel === undefined ? {} : { model: context.executedModel }),
             },
           });

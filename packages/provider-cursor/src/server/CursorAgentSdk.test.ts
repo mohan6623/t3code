@@ -188,6 +188,34 @@ describe("CursorAgentSdkRunner", () => {
       assert.equal(session.agentId, agent.agentId);
       assert.deepStrictEqual(yield* session.listMessages, []);
       assert.strictEqual(yield* session.readContextUsage!, undefined);
+      const category = (id: string, estimatedTokens: number) => ({ id, estimatedTokens });
+      const tokenDetails = {
+        usedTokens: 65_012,
+        maxTokens: 300_000,
+        breakdown: {
+          categories: [
+            category("system_prompt", 1_578),
+            category("tools", 3_812),
+            category("rules", 7_988),
+            category("skills", 2_778),
+            category("mcp", 775),
+            category("subagents", 1_170),
+            category("conversation", 46_911),
+          ],
+        },
+      };
+      assert.deepStrictEqual(CursorAgentSdk.cursorContextUsage({ tokenDetails }), {
+        usedTokens: 65_012,
+        maxTokens: 300_000,
+        breakdown: {
+          systemPrompt: 1_578,
+          tools: 3_812,
+          mcp: 775,
+          rules: 7_988,
+          skills: 2_778,
+          subagents: 1_170,
+        },
+      });
 
       // Cursor's conversation holds a run's request only once that run saved its own checkpoint.
       assert.isFalse(yield* session.runCheckpointed!());

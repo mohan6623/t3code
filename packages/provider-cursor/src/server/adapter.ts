@@ -2814,6 +2814,9 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                     tokenUsage: {
                       usedTokens: contextUsage.usedTokens,
                       maxTokens: contextUsage.maxTokens,
+                      ...(contextUsage.breakdown === undefined
+                        ? {}
+                        : { breakdown: contextUsage.breakdown }),
                       updatedAt: DateTime.formatIso(completedAt),
                     },
                   }),

@@ -49,7 +49,11 @@ import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { AccountChip, accountInitials } from "../usage/UsageLimitsPooled";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
-import { ContextWindowBar } from "./ContextWindowMeter";
+import {
+  ContextCategoryList,
+  ContextWindowBar,
+  useContextCategoryRows,
+} from "./ContextWindowMeter";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { THREAD_DETAILS_PANEL_CHEVRON_CLASS } from "./threadDetailsPanelStyles";
@@ -379,6 +383,7 @@ export function ThreadDetailsContext({
   const m = useMessages();
   const locale = useFormattingLocale();
   const usedTokens = formatContextWindowTokens(usage.usedTokens, locale);
+  const categoryRows = useContextCategoryRows(usage);
   return (
     <ThreadDetailsSection
       headingId="thread-details-context-heading"
@@ -401,6 +406,7 @@ export function ThreadDetailsContext({
                 : usedTokens
             }
             ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
+            description={categoryRows?.map((row) => `${row.label}: ${row.tokens}`) ?? []}
             tooltip={
               <>
                 <span className="text-foreground">
@@ -411,6 +417,11 @@ export function ThreadDetailsContext({
                 {maxTokens !== null ? (
                   <span className="text-muted-foreground">
                     {gt`${{ used: usage.usedTokens.toLocaleString(locale) }} of ${{ max: maxTokens.toLocaleString(locale) }} tokens`}
+                  </span>
+                ) : null}
+                {categoryRows ? (
+                  <span className="my-1 block">
+                    <ContextCategoryList rows={categoryRows} />
                   </span>
                 ) : null}
                 {inputTokens !== null ? (

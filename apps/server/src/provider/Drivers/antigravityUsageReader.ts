@@ -95,6 +95,13 @@ const textAt = (value: Fields, key: number) => {
   const bytes = bytesAt(value, key);
   return bytes === undefined ? "" : utf8Decoder.decode(bytes).trim();
 };
+// Fork: the context breakdown reads the same records.
+export {
+  bytesAt as antigravityBytes,
+  fields as antigravityFields,
+  numberAt as antigravityNumber,
+  textAt as antigravityText,
+};
 const timestamp = (value: Fields) => {
   const seconds = numberAt(value, 1);
   return seconds > 0 ? seconds * 1000 + Math.floor(numberAt(value, 2) / 1_000_000) : null;

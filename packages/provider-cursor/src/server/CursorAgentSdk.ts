@@ -13,6 +13,7 @@ import * as NodeAsyncHooks from "node:async_hooks";
 import { NonNegativeInt, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ProviderSession } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ContextBreakdown } from "@t3tools/contracts/providerRuntime";
 import type { ProviderAdapterTurnInput } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
@@ -178,13 +179,46 @@ export interface CursorAgentSdkRun {
 export interface CursorContextUsage {
   readonly usedTokens: number;
   readonly maxTokens: number;
+  readonly breakdown?: ContextBreakdown | undefined;
 }
 
 // The SDK types a checkpoint as `unknown`; Cursor keeps the conversation's context fill on it.
 const CursorCheckpoint = Schema.Struct({
-  tokenDetails: Schema.Struct({ usedTokens: NonNegativeInt, maxTokens: NonNegativeInt }),
+  tokenDetails: Schema.Struct({
+    usedTokens: NonNegativeInt,
+    maxTokens: NonNegativeInt,
+    breakdown: Schema.optional(Schema.Unknown),
+  }),
 });
 const decodeCursorCheckpoint = Schema.decodeUnknownOption(CursorCheckpoint);
+const decodeCursorBreakdown = Schema.decodeUnknownOption(
+  Schema.Struct({
+    categories: Schema.Array(Schema.Struct({ id: Schema.String, estimatedTokens: NonNegativeInt })),
+  }),
+);
+
+/** Fork: adds Cursor's prompt categories, in the shape every harness shares. */
+export function cursorContextUsage(checkpoint: unknown): CursorContextUsage | undefined {
+  const usage = Option.getOrUndefined(decodeCursorCheckpoint(checkpoint))?.tokenDetails;
+  // An unset protobuf message reads as zeros.
+  if (usage === undefined || usage.maxTokens === 0) return undefined;
+  const { usedTokens, maxTokens } = usage;
+  const categories = Option.getOrUndefined(decodeCursorBreakdown(usage.breakdown))?.categories;
+  if (categories === undefined || categories.length === 0) return { usedTokens, maxTokens };
+  const tokens = (id: string) => categories.find((row) => row.id === id)?.estimatedTokens ?? 0;
+  return {
+    usedTokens,
+    maxTokens,
+    breakdown: {
+      systemPrompt: tokens("system_prompt"),
+      tools: tokens("tools"),
+      mcp: tokens("mcp"),
+      rules: tokens("rules"),
+      skills: tokens("skills"),
+      subagents: tokens("subagents"),
+    },
+  };
+}
 
 export interface CursorAgentSdkSession {
   readonly agentId: string;
@@ -1066,13 +1100,7 @@ export const makeCursorAgentSdkRunner = Effect.fn("makeCursorAgentSdkRunner")(fu
         readContextUsage: Effect.tryPromise({
           try: async () => (await storeView()).checkpointStore.loadLatest(agent.agentId),
           catch: (cause) => runnerError(cause, "agent.checkpoint.load"),
-        }).pipe(
-          Effect.map((checkpoint) => {
-            const usage = Option.getOrUndefined(decodeCursorCheckpoint(checkpoint))?.tokenDetails;
-            // An unset protobuf message reads as zeros.
-            return usage === undefined || usage.maxTokens === 0 ? undefined : usage;
-          }),
-        ),
+        }).pipe(Effect.map(cursorContextUsage)),
         runCheckpointed: (runId) =>
           Effect.tryPromise({
             try: async () => {

@@ -79,6 +79,7 @@ import {
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderMcpSignInError } from "@t3tools/contracts/provider";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ContextBreakdown } from "@t3tools/contracts/providerRuntime";
 import type {
   ProviderUserInputAnswers,
   ProviderApprovalDecision,
@@ -181,6 +182,10 @@ import {
   shouldPersistProviderEvent,
 } from "../../provider/EventNdjsonLogger.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
+import {
+  codexSessionPath,
+  readCodexContextBreakdown,
+} from "../../provider/codexContextBreakdown.ts";
 import { resolveCodexLaunchArgs } from "../../provider/codexLaunchArgs.ts";
 import {
   mergeProviderInstanceEnvironment,
@@ -2902,6 +2907,20 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         // By server name: the shared app-server signs a server in for every thread at once.
         const mcpSignIns = new Map<string, CodexMcpSignIn>();
         const turnTokenUsageByThread = new Map<string, CodexTurnTokenUsageState>();
+        // Fork: session file by native thread, and what it shows filling the context, read once.
+        const sessionPathByThread = new Map<string, string>();
+        const contextBreakdowns = new Map<string, ContextBreakdown | undefined>();
+        const contextBreakdownFor = Effect.fnUntraced(function* (nativeThreadId: string) {
+          const path = sessionPathByThread.get(nativeThreadId);
+          if (path !== undefined && !contextBreakdowns.has(nativeThreadId)) {
+            const breakdown = yield* readCodexContextBreakdown(fileSystem, path).pipe(
+              Effect.timeout("2 seconds"),
+              Effect.orElseSucceed(() => undefined),
+            );
+            contextBreakdowns.set(nativeThreadId, breakdown);
+          }
+          return contextBreakdowns.get(nativeThreadId);
+        });
         const usageStateForThread = (nativeThreadId: string) => {
           let state = turnTokenUsageByThread.get(nativeThreadId);
           if (!state) {
@@ -2983,7 +3002,9 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           names: CodexMcpServerNames,
           backgroundCompaction: boolean,
           hasT3Mcp: boolean,
+          sessionPath: string | null | undefined,
         ) => {
+          if (sessionPath) sessionPathByThread.set(id, sessionPath);
           const previous = loadedConfig.get(id);
           loadedConfig.set(id, {
             servers: new Set([...(previous?.servers ?? []), ...names.all]),
@@ -6406,10 +6427,14 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             if (context === undefined) {
               return;
             }
-            const tokenUsage = codexProviderTurnTokenUsage(
-              payload.tokenUsage,
-              DateTime.formatIso(yield* DateTime.now),
-            );
+            const breakdown = yield* contextBreakdownFor(payload.threadId);
+            const tokenUsage = {
+              ...codexProviderTurnTokenUsage(
+                payload.tokenUsage,
+                DateTime.formatIso(yield* DateTime.now),
+              ),
+              ...(breakdown === undefined ? {} : { breakdown }),
+            };
             context.latestContextUsage = tokenUsage;
             yield* emitProviderEvent({
               type: "provider_turn.updated",
@@ -9362,7 +9387,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 return Effect.fail(cause);
               },
             }),
-            Effect.tap(() =>
+            Effect.tap((response) =>
               Effect.sync(() => {
                 archivedThreads.delete(threadId);
                 recordLoad(
@@ -9370,6 +9395,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   mcpServerNames,
                   Object.hasOwn(params.config, "features.async_compaction"),
                   Object.hasOwn(params.config, `mcp_servers.${CODEX_T3_MCP_SERVER}`),
+                  codexSessionPath(response),
                 );
               }),
             ),
@@ -10172,6 +10198,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                           mcpServerNames,
                           backgroundCompaction,
                           mcpSession !== undefined,
+                          response.thread.path,
                         );
                       }),
                     ),
@@ -11698,6 +11725,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 mcpServerNames,
                 forkBackgroundCompaction,
                 mcpSession !== undefined,
+                response.thread.path,
               );
               let forkedThread = response.thread;
               if (boundary.rollbackTurnCount > 0) {

@@ -2,6 +2,7 @@
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 import {
+  contextCategories,
   contextWindowSegments,
   resolveContextWindowModelDisplayName,
   shouldReserveContextWindowMeter,
@@ -108,5 +109,23 @@ describe("contextWindowSegments", () => {
       { kind: "other", tokens: 100 },
     ]);
     expect(contextWindowSegments(usage({ usedTokens: 0, inputTokens: 10 }))).toEqual([]);
+  });
+});
+
+describe("contextCategories", () => {
+  it("gives the conversation what the fixed parts leave, never more than is used", () => {
+    const breakdown = { systemPrompt: 4_000, tools: 11_000, skills: 0, rules: 12_000 };
+    expect(contextCategories({ usedTokens: 100_000, breakdown })).toEqual([
+      { kind: "systemPrompt", tokens: 4_000 },
+      { kind: "tools", tokens: 11_000 },
+      { kind: "rules", tokens: 12_000 },
+      { kind: "conversation", tokens: 73_000 },
+    ]);
+    expect(contextCategories({ usedTokens: 10_000, breakdown })).toEqual([
+      { kind: "systemPrompt", tokens: 4_000 },
+      { kind: "tools", tokens: 6_000 },
+    ]);
+    expect(contextCategories({ usedTokens: 10_000, breakdown: null })).toBeNull();
+    expect(contextCategories({ usedTokens: 10_000, breakdown: { tools: 0 } })).toBeNull();
   });
 });

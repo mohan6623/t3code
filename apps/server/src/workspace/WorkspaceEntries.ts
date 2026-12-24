@@ -1,4 +1,5 @@
 // oxlint-disable effecttsgo/node-builtin-import -- listing needs Dirents from readdir and Promise-based stat/realpath inside async scans
+import { isRootWorkspaceRepository } from "@t3tools/contracts/git";
 import * as NodeFSP from "node:fs/promises";
 
 import * as Clock from "effect/Clock";
@@ -11,20 +12,18 @@ import * as Path from "effect/Path";
 import * as RcMap from "effect/RcMap";
 import * as Schema from "effect/Schema";
 
-import {
-  isRootWorkspaceRepository,
-  type FilesystemBrowseInput,
-  type FilesystemBrowseResult,
-  type ProjectEntry,
-  type ProjectListEntriesInput,
-  type ProjectListEntriesResult,
-  type ProjectListIgnoredFilesInput,
-  type ProjectListIgnoredFilesResult,
-  type ProjectSearchContentsInput,
-  type ProjectSearchContentsResult,
-  type ProjectSearchEntriesInput,
-  type ProjectSearchEntriesResult,
-} from "@t3tools/contracts";
+import type { FilesystemBrowseInput, FilesystemBrowseResult } from "@t3tools/contracts/filesystem";
+import type {
+  ProjectEntry,
+  ProjectListEntriesInput,
+  ProjectListEntriesResult,
+  ProjectListIgnoredFilesInput,
+  ProjectListIgnoredFilesResult,
+  ProjectSearchContentsInput,
+  ProjectSearchContentsResult,
+  ProjectSearchEntriesInput,
+  ProjectSearchEntriesResult,
+} from "@t3tools/contracts/project";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isExplicitRelativePath, isNetworkPath, isWindowsAbsolutePath } from "@t3tools/shared/path";
 import { PATH_QUERY_PREFIX_PATTERN } from "@t3tools/shared/searchRanking";

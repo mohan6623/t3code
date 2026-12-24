@@ -1,6 +1,7 @@
 // User-wide ~/.pi/agent state makes continuation identity use default instance grouping.
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import { ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { PiSettings } from "../settings.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -35,6 +36,8 @@ import {
 } from "@t3tools/provider-core/server/driver";
 import type { ServerProviderDraft } from "@t3tools/provider-core/server/snapshotProbe";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
+import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   makeTerminalLoginAuth,
   withTerminalSignIn,
@@ -118,7 +121,11 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
     // Fork: Pi signs in from settings; see terminalLogin.ts.
     const stampIdentity = (draft: Parameters<typeof stampInstanceIdentity>[0]) =>
       withTerminalSignIn(stampInstanceIdentity(draft), { canLogout: false });
-    const effectiveConfig = { ...config, enabled } satisfies PiSettings;
+    const effectiveConfig = {
+      ...config,
+      enabled,
+      binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
+    } satisfies PiSettings;
     const resolveMaintenance = yield* makeCachedProviderMaintenanceResolution(
       resolveProviderMaintenanceCapabilitiesEffect(PiMaintenanceResolver, {
         binaryPath: effectiveConfig.binaryPath,
@@ -144,7 +151,7 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
           accentColor,
           environment,
           enabled,
-          config,
+          config: effectiveConfig,
         }),
     });
     const textGeneration = yield* makeLazyProviderTextGeneration({

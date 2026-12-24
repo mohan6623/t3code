@@ -1,4 +1,4 @@
-import { ORCHESTRATION_PROTOCOL_HEADER } from "@t3tools/contracts";
+import { ORCHESTRATION_PROTOCOL_HEADER } from "@t3tools/contracts/environment";
 
 // Fork: PATCH for the device hub's stream settings (stream quality menu).
 export const browserApiCorsAllowedMethods = ["GET", "POST", "PATCH", "OPTIONS"] as const;

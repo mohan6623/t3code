@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { ServerProviderUsageLimits } from "@t3tools/contracts";
+import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
 
 import {
   type CalibrationState,

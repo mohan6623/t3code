@@ -3,7 +3,8 @@ import {
   isReasoningSelect,
   selectableProviderOptionChoices,
 } from "@t3tools/client-runtime/model-traits";
-import type { ProviderOptionDescriptor, ServerProviderModel } from "@t3tools/contracts";
+import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 
 export interface EffortLevel {
   readonly id: string;

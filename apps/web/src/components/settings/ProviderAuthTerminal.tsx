@@ -1,4 +1,5 @@
-import type { ContextMenuItem, ProviderAuthResponse } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { ProviderAuthResponse } from "@t3tools/contracts/providerSetup";
 import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 import { GhosttyTerminalSurface } from "@t3tools/terminal-ghostty/surface";

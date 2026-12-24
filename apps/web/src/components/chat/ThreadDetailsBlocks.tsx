@@ -44,7 +44,6 @@ function sameIdsAsBefore(ids: string[]) {
 export function ThreadDetailsBlocks(props: {
   readonly order: ReadonlyArray<ThreadDetailsBlockId>;
   readonly blocks: Readonly<Record<ThreadDetailsBlockId, ReactNode>>;
-  readonly density: "full" | "compact" | "essential";
   /** Fork: a multi-repo workspace's root repository names and folds the first Version Control section. */
   readonly versionControlHeading?: {
     readonly title: string;

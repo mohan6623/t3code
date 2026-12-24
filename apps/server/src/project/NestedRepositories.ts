@@ -3,12 +3,12 @@
  * a clone recreates them. Discovery is WorkspaceRepositories plus repositories deeper inside
  * untracked folders, minus dot, build and dependency folders and linked worktrees.
  */
-import {
-  type ProjectCloneNestedRepository,
-  type ProjectCloneNestedRepositoryInput,
-  type ProjectListIgnoredFilesResult,
-  ROOT_WORKSPACE_REPOSITORY_PATH,
-} from "@t3tools/contracts";
+import type {
+  ProjectCloneNestedRepository,
+  ProjectCloneNestedRepositoryInput,
+} from "@t3tools/contracts/projectClone";
+import type { ProjectListIgnoredFilesResult } from "@t3tools/contracts/project";
+import { ROOT_WORKSPACE_REPOSITORY_PATH } from "@t3tools/contracts/git";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

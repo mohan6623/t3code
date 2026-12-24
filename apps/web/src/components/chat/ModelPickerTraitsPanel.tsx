@@ -7,7 +7,8 @@ import {
   replaceDescriptorCurrentValue,
   selectableProviderOptionChoices,
 } from "@t3tools/client-runtime/model-traits";
-import type { ProviderOptionDescriptor, RuntimeMode } from "@t3tools/contracts";
+import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { getProviderOptionCurrentLabel } from "@t3tools/shared/model";
 import { T, useGT, useMessages } from "gt-react";
 import {

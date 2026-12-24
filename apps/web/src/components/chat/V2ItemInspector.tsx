@@ -1,12 +1,12 @@
 import { T, Var, useGT, useMessages } from "gt-react";
 import { providerErrorPresentation } from "@t3tools/client-runtime/work-log/presentation";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
-  EnvironmentId,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2TurnItem,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import {
   fileReadExcerpt,
   fileSearchFailureText,
@@ -37,7 +37,11 @@ import { ChatMarkdownAssetImage } from "./ChatMarkdownMedia";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { FileReadResult } from "./FileReadResult";
 import { FileSearchResults } from "./FileSearchResults";
-import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
+import {
+  CommandOutputNotice,
+  CommandOutputPanel,
+  useCommandOutputStreaming,
+} from "./CommandOutputPanel";
 import { resolveExternalWebLinkHref } from "./externalLinkContextMenu";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
 import { ShellCommandText } from "./ShellCommandBlock";
@@ -503,6 +507,11 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
                 source={props.source?.commandOutput}
                 resizable="full"
               />
+            ) : item.savedOutputPath !== undefined ? (
+              <>
+                <ToolOutput {...outputState} />
+                <CommandOutputNotice path={item.savedOutputPath} />
+              </>
             ) : undefined
           }
         />

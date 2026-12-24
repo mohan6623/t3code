@@ -3,7 +3,10 @@
  * this client with its own T3 Connect sign-in, so "signed in" and "signed out"
  * name this client's account, and "linked" names the environment's link.
  */
-import type { EnvironmentCloudLinkStateResult } from "@t3tools/contracts";
+import type { EnvironmentCloudLinkStateResult } from "@t3tools/contracts/environmentHttp";
+import { msg } from "gt-react";
+
+import type { MessageResolver } from "../i18n/messages";
 
 export type RemoteCloudLinkStatus =
   | {
@@ -47,20 +50,25 @@ export function resolveRemoteCloudLinkStatus(input: {
   return linkState.linkRevoked === true ? { kind: "removed" } : { kind: "not-linked" };
 }
 
-export function remoteCloudLinkStatusText(status: RemoteCloudLinkStatus): string {
+export function remoteCloudLinkStatusText(
+  status: RemoteCloudLinkStatus,
+  resolve: MessageResolver,
+): string {
   switch (status.kind) {
     case "linked":
-      if (status.account === "other") return "Linked to another T3 Connect account";
-      if (!status.managedTunnel) return "Linked for notifications only";
-      return status.unreachable ? "Linked, but other devices cannot reach it" : "Linked";
+      if (status.account === "other") return resolve(msg("Linked to another T3 Connect account"));
+      if (!status.managedTunnel) return resolve(msg("Linked for notifications only"));
+      return status.unreachable
+        ? resolve(msg("Linked, but other devices cannot reach it"))
+        : resolve(msg("Linked"));
     case "removed":
-      return "Removed from T3 Connect";
+      return resolve(msg("Removed from T3 Connect"));
     case "not-linked":
-      return "Signed in, not linked";
+      return resolve(msg("Signed in, not linked"));
     case "signed-out":
-      return "Signed out";
+      return resolve(msg("Signed out"));
     case "unknown":
-      return "Unknown";
+      return resolve(msg("Unknown"));
   }
 }
 

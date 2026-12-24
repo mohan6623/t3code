@@ -1,7 +1,8 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ProjectId } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
@@ -10,9 +11,11 @@ import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 
 import * as ServerConfig from "../config.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import * as SourceControlRepositoryService from "../sourceControl/SourceControlRepositoryService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
+import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as WorkspaceEntries from "../workspace/WorkspaceEntries.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
@@ -28,15 +31,13 @@ const layerTest = Layer.empty.pipe(
     SourceControlRepositoryService.layer.pipe(
       Layer.provide(
         // Cloning only asks whether a remote is a known host; none is.
-        Layer.succeed(
+        Layer.effect(
           SourceControlProviderRegistry.SourceControlProviderRegistry,
-          SourceControlProviderRegistry.SourceControlProviderRegistry.of({
-            resolveLink: () => Effect.undefined,
-            get: () => Effect.die("unused SourceControlProviderRegistry.get"),
-            resolveHandle: () => Effect.die("unused SourceControlProviderRegistry.resolveHandle"),
-            resolve: () => Effect.die("unused SourceControlProviderRegistry.resolve"),
-            discover: Effect.succeed([]),
-          }),
+          SourceControlProviderRegistry.makeWithProviders([]),
+        ).pipe(
+          Layer.provide(VcsDriverRegistry.layer.pipe(Layer.provide(VcsProcess.layer))),
+          Layer.provide(TestSourceControlHost.layer()),
+          Layer.provide(ServerSettings.ServerSettingsService.layerTest()),
         ),
       ),
     ),

@@ -1,4 +1,5 @@
-import type { EnvironmentId, VcsRepository } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { VcsRepository } from "@t3tools/contracts/git";
 
 import { useEnvironmentQuery } from "../state/query";
 import { vcsEnvironment } from "../state/vcs";

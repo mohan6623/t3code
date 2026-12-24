@@ -1,13 +1,10 @@
-import {
-  isCompactionCommandMessage,
-  type RunId,
-  type ThreadGuestMessage,
-  type ThreadGuestShare,
-} from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadGuestMessage, ThreadGuestShare } from "@t3tools/contracts/guestShare";
+import { isCompactionCommandMessage } from "@t3tools/contracts/orchestrationV2";
 import {
   feedAnswersBeforeStopHook,
-  isAsyncFeedMessage,
   LIVE_ACTIVITY_ROW_ID,
+  terminalAnswerIds,
   type ThreadFeedEntry,
 } from "@t3tools/client-runtime/work-log/thread-feed";
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -92,22 +89,12 @@ export function createThreadFeedGrouping() {
       readonly failedRunIds?: ReadonlySet<RunId>;
     },
   ): ReadonlyArray<GroupedThreadFeedRow> => {
-    // Folding can hide the last answer. Only that answer owns the run's footer.
-    const lastAnswer = new Map<RunId, string>();
-    for (const entry of options.unfoldedFeed ?? feed) {
-      if (
-        entry.type === "message" &&
-        entry.message.role === "assistant" &&
-        entry.message.runId &&
-        !isAsyncFeedMessage(entry.message)
-      ) {
-        lastAnswer.set(entry.message.runId, entry.message.id);
-      }
-    }
+    // Folding can hide the last answer. Only that answer owns the response's footer.
+    const terminalAnswers = terminalAnswerIds(
+      options.unfoldedFeed ?? feed.filter((entry) => entry.type === "message"),
+    );
     // Fork: the answer before a Stop hook keeps the run's footer.
-    for (const [runId, answerId] of feedAnswersBeforeStopHook(options.unfoldedFeed ?? [])) {
-      lastAnswer.set(runId, answerId);
-    }
+    const stopHookAnswers = feedAnswersBeforeStopHook(options.unfoldedFeed ?? []);
     const groupingMessage = (index: number) => {
       const entry = feed[index];
       return entry?.type === "message" &&
@@ -129,9 +116,16 @@ export function createThreadFeedGrouping() {
             );
       const assistant =
         entry.type === "message" && entry.message.role === "assistant" ? entry.message : null;
+      const stopHookAnswer = assistant?.runId ? stopHookAnswers.get(assistant.runId) : undefined;
       const terminalAssistant =
-        !!assistant?.runId && lastAnswer.get(assistant.runId) === assistant.id;
-      const failedRun = terminalAssistant && options.failedRunIds?.has(assistant.runId) === true;
+        assistant !== null &&
+        (stopHookAnswer === undefined
+          ? terminalAnswers.has(assistant.id)
+          : stopHookAnswer === assistant.id);
+      const failedRun =
+        terminalAssistant &&
+        assistant.runId !== null &&
+        options.failedRunIds?.has(assistant.runId) === true;
       const previous = rows.get(entry);
       if (
         previous?.terminalAssistant === terminalAssistant &&

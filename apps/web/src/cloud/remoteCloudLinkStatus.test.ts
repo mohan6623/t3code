@@ -1,4 +1,5 @@
-import type { EnvironmentCloudLinkStateResult } from "@t3tools/contracts";
+import type { EnvironmentCloudLinkStateResult } from "@t3tools/contracts/environmentHttp";
+import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -32,7 +33,7 @@ describe("remote T3 Connect status", () => {
       userId: "user-1",
     });
     expect(status).toEqual({ kind: "unknown" });
-    expect(remoteCloudLinkStatusText(status)).toBe("Unknown");
+    expect(remoteCloudLinkStatusText(status, mSource)).toBe("Unknown");
     expect(remoteCloudLinkAction(status, true)).toBeNull();
   });
 
@@ -42,7 +43,7 @@ describe("remote T3 Connect status", () => {
       signedIn: true,
       userId: "user-1",
     });
-    expect(remoteCloudLinkStatusText(status)).toBe("Signed in, not linked");
+    expect(remoteCloudLinkStatusText(status, mSource)).toBe("Signed in, not linked");
     expect(remoteCloudLinkAction(status, true)).toBe("link");
     // A LAN route cannot get a link proof, so it offers nothing.
     expect(remoteCloudLinkAction(status, false)).toBeNull();
@@ -54,7 +55,7 @@ describe("remote T3 Connect status", () => {
       signedIn: false,
       userId: null,
     });
-    expect(remoteCloudLinkStatusText(status)).toBe("Signed out");
+    expect(remoteCloudLinkStatusText(status, mSource)).toBe("Signed out");
     expect(remoteCloudLinkAction(status, true)).toBe("sign-in");
   });
 
@@ -76,7 +77,7 @@ describe("remote T3 Connect status", () => {
       managedTunnel: true,
       unreachable: false,
     });
-    expect(remoteCloudLinkStatusText(status)).toBe("Linked");
+    expect(remoteCloudLinkStatusText(status, mSource)).toBe("Linked");
     expect(remoteCloudLinkAction(status, true)).toBe("unlink");
   });
 
@@ -86,7 +87,7 @@ describe("remote T3 Connect status", () => {
       signedIn: true,
       userId: "user-2",
     });
-    expect(remoteCloudLinkStatusText(status)).toBe("Linked to another T3 Connect account");
+    expect(remoteCloudLinkStatusText(status, mSource)).toBe("Linked to another T3 Connect account");
     expect(remoteCloudLinkAction(status, true)).toBe("unlink");
   });
 
@@ -97,7 +98,7 @@ describe("remote T3 Connect status", () => {
       userId: null,
     });
     expect(status).toMatchObject({ kind: "linked", account: "unknown" });
-    expect(remoteCloudLinkStatusText(status)).toBe("Linked");
+    expect(remoteCloudLinkStatusText(status, mSource)).toBe("Linked");
   });
 
   it("relinks a notifications-only link on this account", () => {
@@ -106,7 +107,7 @@ describe("remote T3 Connect status", () => {
       signedIn: true,
       userId: "user-1",
     });
-    expect(remoteCloudLinkStatusText(status)).toBe("Linked for notifications only");
+    expect(remoteCloudLinkStatusText(status, mSource)).toBe("Linked for notifications only");
     expect(remoteCloudLinkAction(status, true)).toBe("link");
     expect(remoteCloudLinkAction(status, false)).toBe("unlink");
   });
@@ -127,7 +128,9 @@ describe("remote T3 Connect status", () => {
       signedIn: true,
       userId: "user-1",
     });
-    expect(remoteCloudLinkStatusText(status)).toBe("Linked, but other devices cannot reach it");
+    expect(remoteCloudLinkStatusText(status, mSource)).toBe(
+      "Linked, but other devices cannot reach it",
+    );
   });
 
   it("offers to link again after T3 Connect removed the environment", () => {
@@ -136,7 +139,7 @@ describe("remote T3 Connect status", () => {
       signedIn: true,
       userId: "user-1",
     });
-    expect(remoteCloudLinkStatusText(status)).toBe("Removed from T3 Connect");
+    expect(remoteCloudLinkStatusText(status, mSource)).toBe("Removed from T3 Connect");
     expect(remoteCloudLinkAction(status, true)).toBe("link");
   });
 });

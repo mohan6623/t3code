@@ -1,4 +1,5 @@
-import type { AgentFeedbackMode, VcsRepository } from "@t3tools/contracts";
+import type { VcsRepository } from "@t3tools/contracts/git";
+import type { AgentFeedbackMode } from "@t3tools/contracts/settings";
 import type { V2AdditionalContextEntry } from "effect-codex-app-server/schema";
 import {
   buildRuntimeInstructions,

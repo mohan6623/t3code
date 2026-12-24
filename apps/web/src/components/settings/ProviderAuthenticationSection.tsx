@@ -5,14 +5,14 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
-  EnvironmentId,
   ProviderAuthInteraction,
   ProviderAuthRespondInput,
   ProviderAuthResponse,
-  ProviderInstanceId,
-  ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerSetup";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { lazy, Suspense, useRef, useState } from "react";
 import { CopyIcon } from "lucide-react";
@@ -119,7 +119,7 @@ export function ProviderAuthenticationSection({
               ? gt`Enter your credentials below.`
               : gt`Finish signing in in your browser.`))
     : claudeAccount
-      ? `${describeClaudeAccount(claudeAccount)}.`
+      ? describeClaudeAccount(claudeAccount, m)
       : signedIn
         ? gt`Signed in.`
         : isDiscovering
@@ -211,9 +211,9 @@ export function ProviderAuthenticationSection({
         provider.auth.email?.trim() &&
         (claudeAccount === null || claudeAccount.kind === "subscription") ? (
           <span>
-            {claudeAccount?.kind === "subscription" ? (
-              <>
-                {`${describeClaudeAccount(claudeAccount)} as`}{" "}
+            {claudeAccount?.kind === "subscription" && claudeAccount.plan ? (
+              <T>
+                Signed in with your Claude subscription (<Var>{claudeAccount.plan}</Var>) as{" "}
                 <RedactedSensitiveText
                   key={provider.auth.email}
                   value={provider.auth.email}
@@ -222,7 +222,19 @@ export function ProviderAuthenticationSection({
                   hideTooltip={gt`Click to hide email`}
                   className="max-w-full truncate"
                 />
-              </>
+              </T>
+            ) : claudeAccount?.kind === "subscription" ? (
+              <T>
+                Signed in with your Claude subscription as{" "}
+                <RedactedSensitiveText
+                  key={provider.auth.email}
+                  value={provider.auth.email}
+                  ariaLabel={gt`Toggle account email visibility`}
+                  revealTooltip={gt`Click to reveal email`}
+                  hideTooltip={gt`Click to hide email`}
+                  className="max-w-full truncate"
+                />
+              </T>
             ) : (
               <T>
                 Signed in as{" "}

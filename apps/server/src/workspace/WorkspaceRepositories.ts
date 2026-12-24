@@ -3,7 +3,7 @@
  * names, else every child with a `.git` entry (a repository root also lists itself as `.`).
  * Unreadable entries count as absent, so hot paths (checkpoints, session start) need not care.
  */
-import { ROOT_WORKSPACE_REPOSITORY_PATH, type VcsRepository } from "@t3tools/contracts";
+import { ROOT_WORKSPACE_REPOSITORY_PATH, type VcsRepository } from "@t3tools/contracts/git";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

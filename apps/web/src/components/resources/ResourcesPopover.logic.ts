@@ -4,7 +4,7 @@ import type {
   ResourceMonitorHostProcessGroup,
   ResourceTelemetryProcess,
   ResourceTelemetrySnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/resourceTelemetry";
 
 export type ResourceLevel = "normal" | "warn" | "critical";
 export type ResourceMetric = "cpu" | "memory" | "disk";

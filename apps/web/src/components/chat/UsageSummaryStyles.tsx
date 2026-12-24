@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { msg, useMessages, type M, type Msg } from "gt-react";
 import * as Schema from "effect/Schema";

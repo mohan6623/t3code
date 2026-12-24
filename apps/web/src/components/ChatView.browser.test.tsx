@@ -1,22 +1,25 @@
+import { encodeSpeechWav } from "@t3tools/shared/speech";
+import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import {
   scopeProjectRef,
   scopeThreadRef,
   scopedThreadKey,
 } from "@t3tools/client-runtime/environment";
 import {
+  EventId,
   MessageId,
-  ORCHESTRATION_V2_WS_METHODS,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2ThreadLaunchInput,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   RunId,
   ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
-import { encodeSpeechWav } from "@t3tools/shared/speech";
-import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  ORCHESTRATION_V2_WS_METHODS,
+  type OrchestrationV2ProviderThread,
+  type OrchestrationV2ThreadLaunchInput,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextFragment,
@@ -25,14 +28,24 @@ import { formatComposerContextReference } from "@t3tools/shared/composerContextR
 import type * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
+import {
+  GitCommandError,
+  type VcsCreateRefInput,
+  type VcsRef,
+  type VcsSwitchRefInput,
+} from "@t3tools/contracts/git";
+import { RegistryContext } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
-import { expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
+import { deriveTimelineWorking } from "~/components/ChatView.logic";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { environmentThreadDetails } from "~/state/threads";
 import {
   composerFileNeedsReattach,
   DraftId,
@@ -62,12 +75,15 @@ import {
   answerRpc,
   dispatchedCommands,
   installFakeEnvironment,
+  pushThreadEvent,
   rejectPendingCommand,
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
 import { openApp } from "../../test/openApp";
-import { act, stubGlobal } from "../../test/render";
+import { BranchToolbarBranchSelector } from "./BranchToolbarBranchSelector";
+import { toastManager } from "./ui/toast";
+import { act, render, stubGlobal } from "../../test/render";
 
 const PNG = Uint8Array.from(
   atob(
@@ -1064,6 +1080,13 @@ it("copies selected Markdown and user context chips in a thread pop-out", async 
   );
 
   expect(userClipboardData.getData("text/plain")).toBe(userMessageText);
+  // Chips are buttons, which the rich text copy drops as controls.
+  const pasted = new DOMParser().parseFromString(
+    userClipboardData.getData("text/html"),
+    "text/html",
+  );
+  expect(pasted.body.textContent).toBe(`Check ${terminalRecord.label} please`);
+  expect(pasted.querySelector("button, svg")).toBeNull();
   expect(
     decodeComposerContextFragment(userClipboardData.getData(COMPOSER_CONTEXT_CLIPBOARD_MIME))
       ?.records,
@@ -1723,4 +1746,222 @@ it("keeps Codex while it is still being checked", async () => {
   });
 
   await expect.element(page.getByRole("button", { name: "GPT-5.4", exact: true })).toBeVisible();
+});
+
+it("folds large logs containing thread links in both focused and redirected pastes", async () => {
+  const thread = threadWithHistory("paste-thread-link", 1);
+  using _environment = installFakeEnvironment([thread]);
+  using _uploads = acceptAttachmentUploads();
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  const log = "retrying build job\n".repeat(2_000);
+  const pasteLog = (target: Element, environment: string) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData(
+      "text/plain",
+      `see https://app.t3.codes/threads/${environment}/${thread.id}\n${log}`,
+    );
+    target.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+    );
+  };
+  pasteLog(editor.element(), ENVIRONMENT_ID);
+  await expect.element(editor.getByText("pasted-text.txt")).toBeVisible();
+  (editor.element() as HTMLElement).blur();
+  pasteLog(document.body, "unavailable");
+  await expect.element(editor.getByText("pasted-text-2.txt")).toBeVisible();
+  expect(editor.element().textContent).not.toContain("retrying build job");
+});
+
+// ChatView calls this once per render, so its calls count the screen's renders.
+vi.mock(import("~/components/ChatView.logic"), async (original) => {
+  const logic = await original();
+  return { ...logic, deriveTimelineWorking: vi.fn(logic.deriveTimelineWorking) };
+});
+
+it("a tool call's start and finish reach the timeline without rendering the chat screen", async () => {
+  const history = threadWithHistory("tools", 1);
+  const run = { ...history.runs[0]!, status: "running" as const, completedAt: null };
+  const thread = { ...history, runs: [run] };
+  using _environment = installFakeEnvironment([thread]);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
+  const command = (id: string, ordinal: number, status: "running" | "completed") =>
+    pushThreadEvent({
+      id: EventId.make(`event-${id}-${status}`),
+      type: "turn-item.updated",
+      threadId: thread.id,
+      occurredAt: thread.items[0]!.updatedAt,
+      payload: {
+        ...thread.items[0]!,
+        id: TurnItemId.make(id),
+        ordinal,
+        status,
+        completedAt: status === "completed" ? thread.items[0]!.updatedAt : null,
+        type: "command_execution",
+        input: id === "warm-up" ? "pwd" : `ls ${id}`,
+        output: "",
+        exitCode: status === "completed" ? 0 : null,
+      } as never,
+    } as never);
+
+  const delivered = () =>
+    appAtomRegistry
+      .get(
+        environmentThreadDetails.quietVisibleTurnItemsAtom(
+          scopeThreadRef(ENVIRONMENT_ID, thread.id),
+        ),
+      )
+      .map((row) => [row.item.id, row.item.status]);
+  // The first tool row releases what the open thread still holds; the count starts after it.
+  command("warm-up", 2, "running");
+  command("warm-up", 2, "completed");
+  await vi.waitFor(() => expect(delivered()).toContainEqual(["warm-up", "completed"]));
+  const renders = vi.mocked(deriveTimelineWorking);
+  renders.mockClear();
+
+  for (const [index, id] of ["first", "second"].entries()) {
+    command(id, index + 3, "running");
+    command(id, index + 3, "completed");
+  }
+  await vi.waitFor(() => expect(delivered()).toContainEqual(["second", "completed"]));
+  await expect.element(page.getByText("Ran ls")).toBeVisible();
+  expect(renders, "ChatView rendered for a tool status change").not.toHaveBeenCalled();
+});
+
+// Fork: a nested repository's branch picker works in that repository and leaves the thread alone.
+describe("the branch picker of a child repository", () => {
+  const cwd = "/workspace/render/frontend";
+  const ref = (name: string, extra: Partial<VcsRef> = {}): VcsRef => ({
+    name,
+    current: false,
+    isDefault: false,
+    worktreePath: null,
+    ...extra,
+  });
+
+  async function openPicker(switchRef: (input: VcsSwitchRefInput) => unknown) {
+    const stack = new AsyncDisposableStack();
+    const thread = threadWithHistory("thread-child-repository", 1);
+    stack.use(installFakeEnvironment([thread], { acceptCommands: true }));
+    const switched: VcsSwitchRefInput[] = [];
+    const created: VcsCreateRefInput[] = [];
+    let current = "develop";
+    const status = (input: { readonly cwd: string }) => ({
+      isRepo: true,
+      hasPrimaryRemote: false,
+      isDefaultRef: false,
+      refName: input.cwd === cwd ? current : "main",
+      hasWorkingTreeChanges: false,
+      workingTree: { rootPath: input.cwd, files: [], insertions: 0, deletions: 0 },
+    });
+    stack.use(
+      answerRpc(WS_METHODS.subscribeVcsStatus, (input: { readonly cwd: string }) =>
+        Stream.concat(
+          Stream.make({ _tag: "snapshot", local: status(input), remote: null }),
+          Stream.never,
+        ),
+      ),
+    );
+    stack.use(
+      answerRpc(WS_METHODS.vcsListRefs, () => {
+        const refs = [
+          ref("develop"),
+          ref("feature/login"),
+          ref("origin/release", { isRemote: true, remoteName: "origin" }),
+        ].map((entry) =>
+          entry.name === current ? { ...entry, current: true, worktreePath: cwd } : entry,
+        );
+        return Effect.succeed({
+          refs,
+          isRepo: true,
+          hasPrimaryRemote: true,
+          nextCursor: null,
+          totalCount: refs.length,
+        });
+      }),
+    );
+    stack.use(
+      answerRpc(WS_METHODS.vcsSwitchRef, (input: VcsSwitchRefInput) => {
+        switched.push(input);
+        return switchRef(input);
+      }),
+    );
+    stack.use(
+      answerRpc(WS_METHODS.vcsCreateRef, (input: VcsCreateRefInput) => {
+        created.push(input);
+        current = input.refName;
+        return Effect.succeed({ refName: input.refName });
+      }),
+    );
+    const style = document.createElement("style");
+    style.textContent = stylesheet;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    stack.use(await openApp(`/${ENVIRONMENT_ID}/${thread.id}`));
+    await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+    const screen = stack.use(
+      await render(
+        <RegistryContext.Provider value={appAtomRegistry}>
+          <BranchToolbarBranchSelector
+            displayMode="panel"
+            environmentId={ENVIRONMENT_ID}
+            threadId={thread.id}
+            envLocked={false}
+            startFromOrigin={false}
+            onStartFromOriginChange={() => {}}
+            repositoryCwd={cwd}
+          />
+        </RegistryContext.Provider>,
+      ),
+    );
+    return {
+      picker: screen.getByRole("combobox"),
+      switched,
+      created,
+      [Symbol.asyncDispose]: () => stack.disposeAsync(),
+    };
+  }
+
+  it("shows, switches and creates that repository's branches", async () => {
+    await using child = await openPicker((input) => Effect.succeed({ refName: input.refName }));
+    await expect.element(child.picker).toHaveTextContent("develop");
+
+    await child.picker.click();
+    await page.getByRole("option", { name: /feature\/\s*login/ }).click();
+    await vi.waitFor(() => expect(child.switched).toEqual([{ cwd, refName: "feature/login" }]));
+
+    await child.picker.click();
+    await page.getByPlaceholder("Search refs...").fill("child work");
+    await page.getByRole("option", { name: /Create new ref "child-work"/ }).click();
+    await vi.waitFor(() =>
+      expect(child.created).toEqual([{ cwd, refName: "child-work", switchRef: true }]),
+    );
+    expect(dispatchedCommands().map((command) => command.type)).not.toContain(
+      "thread.metadata.update",
+    );
+  });
+
+  it("reports a checkout that a dirty working tree blocks", async () => {
+    using addToast = vi.spyOn(toastManager, "add");
+    await using child = await openPicker(() =>
+      Effect.fail(
+        new GitCommandError({
+          operation: "GitVcsDriver.switchRef.checkout",
+          command: "git checkout",
+          cwd,
+          detail: "Your local changes would be overwritten by checkout",
+        }),
+      ),
+    );
+    await child.picker.click();
+    await page.getByRole("option", { name: /feature\/\s*login/ }).click();
+    await vi.waitFor(() =>
+      expect(addToast).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "error", title: "Failed to switch ref." }),
+      ),
+    );
+    await expect.element(child.picker).toHaveTextContent("develop");
+  });
 });

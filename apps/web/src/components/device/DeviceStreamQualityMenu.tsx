@@ -1,8 +1,9 @@
 // Fork: per-viewer Android stream quality, so a slow or relayed link can trade sharpness for a steady picture.
 import type { DeviceHubAccess } from "@t3tools/client-runtime/state/deviceHubAccess";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { withDeviceHubQuery } from "@t3tools/client-runtime/state/deviceHubAccess";
 import * as Schema from "effect/Schema";
+import { msg, useGT, useMessages } from "gt-react";
 import { Gauge } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "~/components/ui/button";
@@ -21,22 +22,19 @@ const QUALITY_KEY = "t3code:device-stream-quality";
 
 const PRESETS = {
   high: {
-    label: "High",
-    detail: "1280 px · 60 fps",
+    label: msg({ context: "stream quality" })`High`,
     maxDimension: 1280,
     h264Bitrate: 8_000_000,
     h264Fps: 60,
   },
   balanced: {
-    label: "Balanced",
-    detail: "960 px · 30 fps",
+    label: msg({ context: "stream quality" })`Balanced`,
     maxDimension: 960,
     h264Bitrate: 2_500_000,
     h264Fps: 30,
   },
   low: {
-    label: "Low",
-    detail: "720 px · 20 fps",
+    label: msg({ context: "stream quality" })`Low`,
     maxDimension: 720,
     h264Bitrate: 1_000_000,
     h264Fps: 20,
@@ -106,8 +104,8 @@ const syncStreamSettings = async (
   const error = result.active
     ? null
     : result.status === 409
-      ? "Stop the screen recording to change quality."
-      : "Could not reach the stream settings.";
+      ? msg("Stop the screen recording to change quality.")
+      : msg("Could not reach the stream settings.");
   return { active: result.active, error };
 };
 
@@ -119,6 +117,8 @@ export function DeviceStreamQualityMenu(props: {
   streaming: boolean;
   popupSide: "left" | "bottom";
 }) {
+  const gt = useGT();
+  const m = useMessages();
   // null means never chosen here: leave the hub as it is and only read it.
   const [quality, setQuality] = useLocalStorage<StreamQuality | null, StreamQuality | null>(
     QUALITY_KEY,
@@ -144,7 +144,11 @@ export function DeviceStreamQualityMenu(props: {
   }, [environmentId, hostId, access, deviceId, streaming, quality]);
 
   const selected = active && active !== "custom" ? active : "";
-  const selectedLabel = selected ? PRESETS[selected].label : active === "custom" ? "Custom" : "…";
+  const selectedLabel = selected
+    ? m(PRESETS[selected].label)
+    : active === "custom"
+      ? gt({ context: "stream quality" })`Custom`
+      : "…";
   return (
     <Menu>
       <MenuTrigger
@@ -152,7 +156,7 @@ export function DeviceStreamQualityMenu(props: {
           <Button
             size="icon-sm"
             variant="ghost"
-            aria-label={`Stream quality: ${selectedLabel}`}
+            aria-label={gt`Stream quality: ${{ quality: selectedLabel }}`}
             disabled={!streaming}
           />
         }
@@ -178,14 +182,14 @@ export function DeviceStreamQualityMenu(props: {
           {(Object.keys(PRESETS) as StreamQuality[]).map((key) => (
             <MenuRadioItem key={key} value={key}>
               <span className="flex items-center gap-2">
-                <span className="flex-1">{PRESETS[key].label}</span>
-                <span className="text-muted-foreground text-xs">{PRESETS[key].detail}</span>
+                <span className="flex-1">{m(PRESETS[key].label)}</span>
+                <span className="text-muted-foreground text-xs">{gt`${{ size: PRESETS[key].maxDimension }} px · ${{ rate: PRESETS[key].h264Fps }} fps`}</span>
                 <MenuRadioItemIndicator />
               </span>
             </MenuRadioItem>
           ))}
         </MenuRadioGroup>
-        {error ? <p className="px-2 py-1.5 text-destructive text-xs">{error}</p> : null}
+        {error ? <p className="px-2 py-1.5 text-destructive text-xs">{m(error)}</p> : null}
       </MenuPopup>
     </Menu>
   );

@@ -12,11 +12,11 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { useRemoveClonedProject } from "../../hooks/useRemoveClonedProject";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { useProjectClone } from "../../state/projectClones";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import {
   projectCloneDisplayName,
   projectCloneNestedSummary,
-  type ScopedProjectRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/projectClone";
 import { projectCloneProgressSummary } from "@t3tools/client-runtime/contract-labels";
 import { dismissProjectFileCopy, useProjectFileCopy } from "../../lib/addProjectToMachine";
 import { type ComposerBannerStackItem } from "./ComposerBannerStack";

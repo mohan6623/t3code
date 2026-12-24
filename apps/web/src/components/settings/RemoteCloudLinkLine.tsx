@@ -9,7 +9,8 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { resolveRelayClerkTokenOptions } from "~/cloud/publicConfig";
@@ -25,39 +26,63 @@ import {
   resolveRemoteCloudLinkStatus,
 } from "~/cloud/remoteCloudLinkStatus";
 import { relayEnvironmentDiscovery } from "~/state/relay";
+import type { MessageResolver } from "~/i18n/messages";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
 import { toastManager } from "../ui/toast";
 
 const ACTION_LABELS: Record<RemoteCloudLinkAction, string> = {
-  link: "Link to T3 Connect",
-  unlink: "Unlink",
-  "sign-in": "Sign in",
+  link: msg("Link to T3 Connect"),
+  unlink: msg("Unlink"),
+  "sign-in": msg("Sign in"),
 };
 
-function reportFailure(title: string, cause: unknown) {
+function reportFailure(title: string, cause: unknown, m: MessageResolver) {
   const message = cause instanceof Error ? cause.message : String(cause);
   const traceId = findErrorTraceId(cause);
   console.error(`[t3-connect] ${title}`, { message, traceId, cause });
   toastManager.add({
     type: "error",
     title,
-    description: traceId ? `${message} Trace ID: ${traceId}` : message,
+    description: traceId ? m(msg`${{ message }} Trace ID: ${{ traceId }}`) : message,
   });
 }
 
-export function RemoteCloudLinkLine({
-  environmentId,
-  label,
-  linkable,
-}: {
+interface RemoteCloudLinkLineProps {
   readonly environmentId: EnvironmentId;
   readonly label: string;
   /** False when this client cannot run the link on that server, e.g. over a LAN route. */
   readonly linkable: boolean;
-}) {
+}
+
+export function RemoteCloudLinkLine(props: RemoteCloudLinkLineProps) {
   const { getToken, isSignedIn, userId } = useAuth();
   const { openAuthPrompt } = useT3ConnectAuthPrompt();
+  return (
+    <RemoteCloudLinkLineView
+      {...props}
+      account={{ isSignedIn, userId }}
+      getClerkToken={() => getToken(resolveRelayClerkTokenOptions())}
+      onSignIn={openAuthPrompt}
+    />
+  );
+}
+
+/** The line without Clerk, which a test cannot load. */
+export function RemoteCloudLinkLineView({
+  environmentId,
+  label,
+  linkable,
+  account,
+  getClerkToken,
+  onSignIn,
+}: RemoteCloudLinkLineProps & {
+  readonly account: Pick<ReturnType<typeof useAuth>, "isSignedIn" | "userId">;
+  readonly getClerkToken: () => Promise<string | null>;
+  readonly onSignIn: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
   const stateAtom = remoteCloudLinkState({ environmentId, input: null });
   const linkState = selectEnvironmentQueryData(useAtomValue(stateAtom));
   const refreshState = useAtomRefresh(stateAtom);
@@ -67,20 +92,25 @@ export function RemoteCloudLinkLine({
     reportFailure: false,
   });
   const [busy, setBusy] = useState<"link" | "unlink" | null>(null);
-  const status = resolveRemoteCloudLinkStatus({ linkState, signedIn: isSignedIn, userId });
+  const status = resolveRemoteCloudLinkStatus({
+    linkState,
+    signedIn: account.isSignedIn,
+    userId: account.userId,
+  });
   const action = remoteCloudLinkAction(status, linkable);
 
   const run = async (kind: "link" | "unlink") => {
     setBusy(kind);
     try {
-      const token = await settlePromise(() => getToken(resolveRelayClerkTokenOptions()));
+      const token = await settlePromise(getClerkToken);
       const clerkToken = token._tag === "Success" ? (token.value ?? null) : null;
       if (kind === "link" && clerkToken === null) {
         reportFailure(
-          "Could not link to T3 Connect",
+          gt`Could not link to T3 Connect`,
           token._tag === "Failure"
             ? squashAtomCommandFailure(token)
-            : new Error("Sign in to T3 Connect first."),
+            : new Error(gt`Sign in to T3 Connect first.`),
+          m,
         );
         return;
       }
@@ -92,19 +122,22 @@ export function RemoteCloudLinkLine({
       if (result._tag === "Failure") {
         if (!isAtomCommandInterrupted(result)) {
           reportFailure(
-            kind === "link" ? "Could not link to T3 Connect" : "Could not unlink from T3 Connect",
+            kind === "link"
+              ? gt`Could not link to T3 Connect`
+              : gt`Could not unlink from T3 Connect`,
             squashAtomCommandFailure(result),
+            m,
           );
         }
         return;
       }
       toastManager.add({
         type: "success",
-        title: kind === "link" ? "T3 Connect linked" : "T3 Connect unlinked",
+        title: kind === "link" ? gt`T3 Connect linked` : gt`T3 Connect unlinked`,
         description:
           kind === "link"
-            ? `${label} is available to your other devices through T3 Connect.`
-            : `${label} is no longer available through T3 Connect.`,
+            ? gt`${{ name: label }} is available to your other devices through T3 Connect.`
+            : gt`${{ name: label }} is no longer available through T3 Connect.`,
       });
       void refreshRelayEnvironments();
     } finally {
@@ -114,7 +147,7 @@ export function RemoteCloudLinkLine({
   };
 
   const onAction = () => {
-    if (action === "sign-in") openAuthPrompt();
+    if (action === "sign-in") onSignIn();
     else if (action !== null) void run(action);
   };
 
@@ -124,10 +157,10 @@ export function RemoteCloudLinkLine({
         T3 Connect:{" "}
         <span className={status.kind === "linked" && status.unreachable ? "text-destructive" : ""}>
           {busy === "link"
-            ? "Linking…"
+            ? gt`Linking…`
             : busy === "unlink"
-              ? "Unlinking…"
-              : remoteCloudLinkStatusText(status)}
+              ? gt`Unlinking…`
+              : remoteCloudLinkStatusText(status, m)}
         </span>
       </span>
       {action !== null && busy === null ? (
@@ -138,15 +171,17 @@ export function RemoteCloudLinkLine({
           <button
             type="button"
             onClick={onAction}
-            aria-label={`${ACTION_LABELS[action]}: ${label}`}
+            aria-label={`${m(ACTION_LABELS[action])}: ${label}`}
             className="shrink-0 rounded-sm text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
           >
-            {ACTION_LABELS[action]}
+            {m(ACTION_LABELS[action])}
           </button>
         </>
       ) : null}
       {status.kind === "not-linked" && !linkable ? (
-        <span className="min-w-0 truncate">· run `t3 connect link` on the host</span>
+        <span className="min-w-0 truncate">
+          <T>· run `t3 connect link` on the host</T>
+        </span>
       ) : null}
     </div>
   );

@@ -1,7 +1,8 @@
 // Fork: the file explorer and opened files, docked left of the chat when the
 // "File explorer side" setting is Left. It is the right panel's tab strip and
 // shell, bound to the thread's files dock key in the right panel store.
-import type { ResolvedKeybindingsConfig, ScopedThreadRef } from "@t3tools/contracts";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import { PanelLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";

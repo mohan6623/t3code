@@ -1,4 +1,5 @@
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { mSource } from "gt-react";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -93,7 +94,9 @@ describe("readClaudeAccountState", () => {
       auth: { status: "authenticated", type: "max", label: "Claude Max Subscription" },
     });
     expect(state).toEqual({ kind: "subscription", plan: "Max" });
-    expect(describeClaudeAccount(state!)).toBe("Signed in with your Claude subscription (Max)");
+    expect(describeClaudeAccount(state!, mSource)).toBe(
+      "Signed in with your Claude subscription (Max).",
+    );
   });
 
   it("reads a setup token", () => {
@@ -102,7 +105,9 @@ describe("readClaudeAccountState", () => {
       auth: { status: "authenticated", type: "oauthToken", label: "Claude token" },
     });
     expect(state).toEqual({ kind: "token" });
-    expect(describeClaudeAccount(state!)).toBe("Using a token. MCP connectors and usage are off");
+    expect(describeClaudeAccount(state!, mSource)).toBe(
+      "Using a token. MCP connectors and usage are off.",
+    );
   });
 
   it("reads a signed-out instance and an API key", () => {
@@ -111,7 +116,7 @@ describe("readClaudeAccountState", () => {
       auth: { status: "unauthenticated" },
     });
     expect(signedOut).toEqual({ kind: "signedOut" });
-    expect(describeClaudeAccount(signedOut!)).toBe("Signed out");
+    expect(describeClaudeAccount(signedOut!, mSource)).toBe("Signed out.");
     expect(
       readClaudeAccountState({
         driver: claude,

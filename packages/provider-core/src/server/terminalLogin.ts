@@ -5,12 +5,9 @@
  * machine and streams that terminal to provider settings, so any client
  * (web, desktop, mobile, remote) can sign an account in again without SSH.
  */
-import {
-  ProviderSetupError,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderAuth,
-} from "@t3tools/contracts";
+import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider, ServerProviderAuth } from "@t3tools/contracts/server";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

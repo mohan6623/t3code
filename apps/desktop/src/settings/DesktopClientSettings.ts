@@ -1,4 +1,4 @@
-import { ClientSettingsSchema, type ClientSettings } from "@t3tools/contracts";
+import { ClientSettingsSchema, type ClientSettings } from "@t3tools/contracts/settings";
 import { decodeClientSettingsJson } from "@t3tools/shared/clientSettingsFile";
 import { keepUnknownSettings } from "@t3tools/shared/keepUnknownSettings";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";

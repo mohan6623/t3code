@@ -3,11 +3,9 @@
  * between two account-wide limit updates. Work done outside the app raises limits with no cost
  * seen, so estimates lean high on busy shared accounts.
  */
-import type {
-  ProviderInstanceId,
-  ServerProvider,
-  ServerProviderUsageLimits,
-} from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { windowCountsModel } from "@t3tools/shared/usageCost";
 import * as Clock from "effect/Clock";

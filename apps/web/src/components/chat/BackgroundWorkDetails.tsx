@@ -1,10 +1,9 @@
-import {
-  type EnvironmentId,
-  type OrchestrationV2PendingBackgroundTask,
-  type OrchestrationV2RemoteTaskChild,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2PendingBackgroundTask,
+  OrchestrationV2RemoteTaskChild,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";

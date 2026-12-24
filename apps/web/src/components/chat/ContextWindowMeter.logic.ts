@@ -1,5 +1,6 @@
 // Fork: upstream removed the composer's context circle; the fork keeps it and these helpers.
-import type { ModelSelection, ProviderInstanceId } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 import { getDisplayModelName, type ModelEsque } from "./providerIconUtils";

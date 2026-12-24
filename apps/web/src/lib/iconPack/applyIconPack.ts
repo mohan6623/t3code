@@ -1,4 +1,4 @@
-import type { IconPack } from "@t3tools/contracts";
+import type { IconPack } from "@t3tools/contracts/settings";
 import type { IconNode } from "lucide-react";
 
 import { setActiveIconPack } from "./activeIconPack";

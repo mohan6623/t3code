@@ -1,4 +1,5 @@
-import { EnvironmentId, WS_METHODS } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -19,12 +20,6 @@ import { ManagedRelay } from "@t3tools/client-runtime/relay";
 
 import { linkEnvironmentToCloud, unlinkEnvironmentFromCloud } from "./linkEnvironment";
 import { canLinkFromThisClient, withPreparedBearerSession } from "./remoteCloudLink";
-
-vi.mock("./relayClientInstallDialog", () => ({
-  requestRelayClientInstallConfirmation: vi.fn().mockResolvedValue(true),
-  reportRelayClientInstallProgress: vi.fn(),
-  finishRelayClientInstall: vi.fn(),
-}));
 
 const ENVIRONMENT_ID = EnvironmentId.make("remote-1");
 const FORWARDED_BASE_URL = "http://127.0.0.1:41234";

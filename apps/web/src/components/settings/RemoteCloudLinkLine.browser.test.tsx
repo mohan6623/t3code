@@ -1,67 +1,19 @@
-import { EnvironmentId, type EnvironmentCloudLinkStateResult } from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { RegistryProvider } from "@effect/atom-react";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentCloudLinkStateResult } from "@t3tools/contracts/environmentHttp";
+import * as Effect from "effect/Effect";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 
-const testState = vi.hoisted(() => ({
-  linkState: null as EnvironmentCloudLinkStateResult | null,
-  signedIn: true as boolean | undefined,
-  getToken: vi.fn<() => Promise<string | null>>(),
-  link: vi.fn(),
-  unlink: vi.fn(),
-  refreshState: vi.fn(),
-  refreshDiscovery: vi.fn(),
-  signIn: vi.fn(),
-  toast: vi.fn(),
-}));
-
-vi.mock(import("@effect/atom-react"), async (original) => ({
-  ...(await original()),
-  useAtomValue: (() => AsyncResult.success(testState.linkState)) as never,
-  useAtomRefresh: (() => testState.refreshState) as never,
-}));
-vi.mock(import("@clerk/react"), async (original) => ({
-  ...(await original()),
-  useAuth: (() => ({
-    getToken: testState.getToken,
-    isSignedIn: testState.signedIn,
-    userId: testState.signedIn ? "user-1" : null,
-  })) as never,
-}));
-vi.mock(import("../clerk/useT3ConnectAuthPrompt"), async (original) => ({
-  ...(await original()),
-  useT3ConnectAuthPrompt: () => ({ authPrompt: null, openAuthPrompt: testState.signIn }),
-}));
-vi.mock(import("../ui/toast"), async (original) => {
-  const actual = await original();
-  return { ...actual, toastManager: { ...actual.toastManager, add: testState.toast } as never };
-});
-vi.mock(import("../../state/relay"), async (original) => {
-  const actual = await original();
-  return {
-    ...actual,
-    relayEnvironmentDiscovery: {
-      ...actual.relayEnvironmentDiscovery,
-      refresh: testState.refreshDiscovery,
-    } as never,
-  };
-});
-vi.mock(import("../../state/use-atom-command"), async (original) => ({
-  ...(await original()),
-  useAtomCommand: ((command: unknown) => command) as never,
-}));
-vi.mock(import("../../cloud/remoteCloudLinkAtoms"), async (original) => ({
-  ...(await original()),
-  linkRemoteEnvironment: testState.link as never,
-  unlinkRemoteEnvironment: testState.unlink as never,
-}));
-vi.mock(import("../../cloud/publicConfig"), async (original) => ({
-  ...(await original()),
-  resolveRelayClerkTokenOptions: () => ({}) as never,
-}));
-
-import { RemoteCloudLinkLine } from "./RemoteCloudLinkLine";
+import {
+  linkRemoteEnvironment,
+  remoteCloudLinkState,
+  unlinkRemoteEnvironment,
+} from "../../cloud/remoteCloudLinkAtoms";
+import { toastManager } from "../ui/toast";
+import { RemoteCloudLinkLineView } from "./RemoteCloudLinkLine";
 
 const ENVIRONMENT_ID = EnvironmentId.make("remote-1");
 const NOT_LINKED: EnvironmentCloudLinkStateResult = {
@@ -72,75 +24,87 @@ const NOT_LINKED: EnvironmentCloudLinkStateResult = {
   publishAgentActivity: false,
 };
 
-function setup(linkState: EnvironmentCloudLinkStateResult | null, signedIn = true) {
-  testState.linkState = linkState;
-  testState.signedIn = signedIn;
-  testState.getToken.mockReset().mockResolvedValue("clerk-token");
-  for (const command of [testState.link, testState.unlink, testState.refreshDiscovery]) {
-    command.mockReset().mockResolvedValue(AsyncResult.success({}));
-  }
-  testState.refreshState.mockReset();
-  testState.signIn.mockReset();
-  testState.toast.mockReset();
+function line(
+  linkState: EnvironmentCloudLinkStateResult,
+  { signedIn = true, linkable = true, onSignIn = () => {} } = {},
+) {
+  const state = remoteCloudLinkState({ environmentId: ENVIRONMENT_ID, input: null });
+  return (
+    <RegistryProvider initialValues={[[state, AsyncResult.success(linkState)]]}>
+      <RemoteCloudLinkLineView
+        environmentId={ENVIRONMENT_ID}
+        label="cursor-vm"
+        linkable={linkable}
+        account={
+          signedIn ? { isSignedIn: true, userId: "user-1" } : { isSignedIn: false, userId: null }
+        }
+        getClerkToken={async () => "clerk-token"}
+        onSignIn={onSignIn}
+      />
+    </RegistryProvider>
+  );
 }
+
+/** The commands' requests, answered with success instead of reaching a server. */
+function answerCommands() {
+  const stack = new DisposableStack();
+  const link = stack.use(vi.spyOn(linkRemoteEnvironment, "run").mockReturnValue(Effect.void));
+  const unlink = stack.use(vi.spyOn(unlinkRemoteEnvironment, "run").mockReturnValue(Effect.void));
+  const inputs = (command: typeof link) => command.mock.calls.map(([, input]) => input);
+  return {
+    linked: () => inputs(link),
+    unlinked: () => inputs(unlink),
+    [Symbol.dispose]: () => stack.dispose(),
+  };
+}
+
+const request = { environmentId: ENVIRONMENT_ID, input: { clerkToken: "clerk-token" } };
 
 describe("RemoteCloudLinkLine", () => {
   it("links the remote environment with this client's T3 Connect token", async () => {
-    setup(NOT_LINKED);
-    await using screen = await render(
-      <RemoteCloudLinkLine environmentId={ENVIRONMENT_ID} label="cursor-vm" linkable />,
-    );
+    using commands = answerCommands();
+    using toast = vi.spyOn(toastManager, "add");
+    await using screen = await render(line(NOT_LINKED));
     await expect.element(screen.getByText("Signed in, not linked")).toBeVisible();
 
     await screen.getByRole("button", { name: "Link to T3 Connect: cursor-vm" }).click();
 
-    await vi.waitFor(() => expect(testState.refreshState).toHaveBeenCalled());
-    expect(testState.link).toHaveBeenCalledWith({
-      environmentId: ENVIRONMENT_ID,
-      input: { clerkToken: "clerk-token" },
-    });
-    expect(testState.unlink).not.toHaveBeenCalled();
-    expect(testState.toast).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "success", title: "T3 Connect linked" }),
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "success", title: "T3 Connect linked" }),
+      ),
     );
+    expect(commands.linked()).toEqual([request]);
+    expect(commands.unlinked()).toEqual([]);
   });
 
   it("unlinks a linked environment", async () => {
-    setup({ ...NOT_LINKED, linked: true, cloudUserId: "user-1", managedTunnelActive: true });
+    using commands = answerCommands();
     await using screen = await render(
-      <RemoteCloudLinkLine environmentId={ENVIRONMENT_ID} label="cursor-vm" linkable />,
+      line({ ...NOT_LINKED, linked: true, cloudUserId: "user-1", managedTunnelActive: true }),
     );
     await expect.element(screen.getByText("Linked", { exact: true })).toBeVisible();
 
     await screen.getByRole("button", { name: "Unlink: cursor-vm" }).click();
 
-    await vi.waitFor(() =>
-      expect(testState.unlink).toHaveBeenCalledWith({
-        environmentId: ENVIRONMENT_ID,
-        input: { clerkToken: "clerk-token" },
-      }),
-    );
-    expect(testState.link).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(commands.unlinked()).toEqual([request]));
+    expect(commands.linked()).toEqual([]);
   });
 
   it("opens T3 Connect sign-in when this client is signed out", async () => {
-    setup(NOT_LINKED, false);
-    await using screen = await render(
-      <RemoteCloudLinkLine environmentId={ENVIRONMENT_ID} label="cursor-vm" linkable />,
-    );
+    using commands = answerCommands();
+    const onSignIn = vi.fn();
+    await using screen = await render(line(NOT_LINKED, { signedIn: false, onSignIn }));
     await expect.element(screen.getByText("Signed out")).toBeVisible();
 
     await screen.getByRole("button", { name: "Sign in: cursor-vm" }).click();
 
-    expect(testState.signIn).toHaveBeenCalledTimes(1);
-    expect(testState.getToken).not.toHaveBeenCalled();
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+    expect(commands.linked()).toEqual([]);
   });
 
   it("names the host command when the route cannot link from here", async () => {
-    setup(NOT_LINKED);
-    await using screen = await render(
-      <RemoteCloudLinkLine environmentId={ENVIRONMENT_ID} label="cursor-vm" linkable={false} />,
-    );
+    await using screen = await render(line(NOT_LINKED, { linkable: false }));
     await expect.element(screen.getByText("· run `t3 connect link` on the host")).toBeVisible();
     expect(screen.container.querySelector("button")).toBeNull();
   });

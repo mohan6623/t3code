@@ -4,7 +4,7 @@ import type {
   HostResourceHistory as HostResourceHistoryResult,
   HostResourceHistoryInput,
   HostResourcesSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/resourceTelemetry";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

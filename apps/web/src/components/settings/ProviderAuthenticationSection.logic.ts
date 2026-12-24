@@ -1,4 +1,7 @@
-import type { ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { msg } from "gt-react";
+
+import type { MessageResolver } from "../../i18n/messages";
 
 // Fork: helpers for the in-app Claude sign-in (see apps/server/src/provider/claudeLoginAuth.ts).
 
@@ -86,17 +89,17 @@ export function readClaudeAccountState(
   }
 }
 
-export function describeClaudeAccount(state: ClaudeAccountState): string {
+export function describeClaudeAccount(state: ClaudeAccountState, resolve: MessageResolver): string {
   switch (state.kind) {
     case "subscription":
       return state.plan
-        ? `Signed in with your Claude subscription (${state.plan})`
-        : "Signed in with your Claude subscription";
+        ? resolve(msg`Signed in with your Claude subscription (${{ plan: state.plan }}).`)
+        : resolve(msg("Signed in with your Claude subscription."));
     case "token":
-      return "Using a token. MCP connectors and usage are off";
+      return resolve(msg("Using a token. MCP connectors and usage are off."));
     case "apiKey":
-      return "Using an API key. MCP connectors and usage are off";
+      return resolve(msg("Using an API key. MCP connectors and usage are off."));
     case "signedOut":
-      return "Signed out";
+      return resolve(msg("Signed out."));
   }
 }

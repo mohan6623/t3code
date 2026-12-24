@@ -3,15 +3,15 @@
  * setup token apart from a subscription login, and drop the token once the
  * account signs in.
  */
-import {
-  type ProviderInstanceConfig,
-  type ProviderInstanceId,
-  type ServerProviderAuth,
-} from "@t3tools/contracts";
+import type {
+  ProviderInstanceConfig,
+  ProviderInstanceId,
+} from "@t3tools/contracts/providerInstance";
+import type { ServerProviderAuth } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { ChildProcess } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
 
 import { spawnAndCollect } from "@t3tools/provider-core/server/snapshotProbe";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";

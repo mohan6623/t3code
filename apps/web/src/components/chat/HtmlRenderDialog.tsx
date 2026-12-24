@@ -1,7 +1,7 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   HTML_RENDER_COLUMN_WIDTH,
-  htmlRenderFrameHeight,
+  htmlRenderFitHeight,
   type HtmlRenderReference,
 } from "@t3tools/shared/htmlRender";
 import { useGT } from "gt-react";
@@ -46,7 +46,7 @@ export function HtmlRenderDialog(props: {
   const [contentHeight, setContentHeight] = useState<number>();
   // The page keeps the card's width as its layout width; zoom scales that layout, so the
   // spot under a pinch stays under it, and the frame is as tall as the page so only the card scrolls.
-  const height = htmlRenderFrameHeight(props.htmlRender, width, contentHeight);
+  const height = htmlRenderFitHeight(props.htmlRender, width, contentHeight);
   const changeZoom = (next: number, point?: { readonly x: number; readonly y: number }) => {
     const card = cardRef.current;
     const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
@@ -122,7 +122,8 @@ export function HtmlRenderDialog(props: {
                   title={title}
                   threadRef={props.threadRef}
                   className="block size-full outline-none"
-                  onContentHeight={setContentHeight}
+                  awaitingHeight={contentHeight === undefined}
+                  onContentHeight={(height) => setContentHeight(height)}
                   {...(props.onComplete ? { onComplete: props.onComplete } : {})}
                   onUnhandledEscape={props.onClose}
                   onZoomWheel={zoomWheel}

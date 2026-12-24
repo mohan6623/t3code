@@ -1,6 +1,7 @@
 // Fork: one reading per connected machine, for the Resources button and popover.
-import type { EnvironmentId, HostResourcesSnapshot } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { HostResourcesSnapshot } from "@t3tools/contracts/resourceTelemetry";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentPresentation } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";

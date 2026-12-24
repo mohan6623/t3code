@@ -1,9 +1,9 @@
 import {
   hasRootWorkspaceRepository,
   isRootWorkspaceRepository,
-  type AgentFeedbackMode,
   type VcsRepository,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
+import type { AgentFeedbackMode } from "@t3tools/contracts/settings";
 
 import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
 

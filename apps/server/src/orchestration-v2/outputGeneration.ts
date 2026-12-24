@@ -4,7 +4,7 @@
  * model was writing text or reasoning at the same moment. For providers that report no token
  * counts (Kiro, Pi), the output tokens are estimated from what the model wrote.
  */
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 
 export interface TurnItemTimes {
   readonly type: OrchestrationV2TurnItem["type"];

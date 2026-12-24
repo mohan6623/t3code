@@ -2,7 +2,7 @@
 // the chips that would repeat them. Only the card knows which rows fit its density, so it reports
 // them; a hover peek does not count, or the dock would shift under a passing pointer.
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { createContext, useContext, useLayoutEffect } from "react";
 import { create } from "zustand";
 

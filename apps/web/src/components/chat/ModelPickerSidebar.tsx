@@ -1,5 +1,5 @@
 import { Toolbar } from "@base-ui/react/toolbar";
-import { type ProviderInstanceId } from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { memo, type Dispatch, type RefObject, type SetStateAction, useState } from "react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { EllipsisIcon, PlusIcon, RefreshCwIcon, SearchIcon, StarIcon } from "lucide-react";

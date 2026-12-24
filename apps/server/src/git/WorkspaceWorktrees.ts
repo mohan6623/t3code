@@ -3,7 +3,7 @@
  * repository on the thread's branch plus links to its other top-level entries. The thread
  * records the container as its worktree path; per-repository Git work joins a relative path.
  */
-import { GitCommandError, type VcsRepository } from "@t3tools/contracts";
+import { GitCommandError, type VcsRepository } from "@t3tools/contracts/git";
 import {
   flattenTemporaryWorktreeBranchName,
   isTemporaryWorktreeBranch,

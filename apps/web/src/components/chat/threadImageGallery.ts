@@ -1,5 +1,5 @@
 // Fork: the image viewer steps through every image in the thread, not only the clicked group.
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { resolveMediaSource } from "@t3tools/client-runtime/media-source";
 import {
   resolveViewedImageAsset,

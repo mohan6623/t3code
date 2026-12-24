@@ -549,6 +549,10 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sidebarWorkingShelfEnabled !== DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled
       ? [gt`Working section`]
       : []),
+    ...(settings.sidebarProjectFilterChipEnabled !==
+    DEFAULT_UNIFIED_SETTINGS.sidebarProjectFilterChipEnabled
+      ? [gt`Project filter label`]
+      : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
       ? [gt`Auto-settle inactive threads`]
       : []),
@@ -784,6 +788,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
+      sidebarProjectFilterChipEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarProjectFilterChipEnabled,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
@@ -1076,6 +1081,39 @@ export function GeneralSettingsPanel() {
                 updateSettings({ sidebarWorkingShelfEnabled: Boolean(checked) })
               }
               aria-label={gt`Working section`}
+            />
+          }
+        />
+        {/* Fork: upstream always shows this label. */}
+        <SettingsRow
+          {...setting("project-filter-label")}
+          description={
+            <T>
+              Name the filtered project under the sidebar search. When off, the project button above
+              the list still shows and clears the filter.
+            </T>
+          }
+          resetAction={
+            settings.sidebarProjectFilterChipEnabled !==
+            DEFAULT_UNIFIED_SETTINGS.sidebarProjectFilterChipEnabled ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset project filter label to default`}
+                onClick={() =>
+                  updateSettings({
+                    sidebarProjectFilterChipEnabled:
+                      DEFAULT_UNIFIED_SETTINGS.sidebarProjectFilterChipEnabled,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.sidebarProjectFilterChipEnabled}
+              onCheckedChange={(checked) =>
+                updateSettings({ sidebarProjectFilterChipEnabled: Boolean(checked) })
+              }
+              aria-label={gt`Project filter label`}
             />
           }
         />

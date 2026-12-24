@@ -565,6 +565,13 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/general",
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
   },
+  // Fork: upstream has no switch for the label.
+  {
+    id: "project-filter-label",
+    title: msg("Project filter label"),
+    to: "/settings/general",
+    searchTerms: [msg("hide sidebar filter chip show all projects name search")],
+  },
   {
     id: "boring-sidebar",
     title: msg("Boring sidebar (group by project)"),

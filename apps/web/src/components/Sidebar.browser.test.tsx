@@ -208,6 +208,48 @@ it("hides and restores an environment's threads and drafts from the project pick
   await expect.element(draft).toBeInTheDocument();
 });
 
+// Fork: upstream always names the filtered project under the search.
+it.each([false, true])("names the filtered project only when asked: %s", async (enabled) => {
+  using stack = new DisposableStack();
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  stack.defer(() => style.remove());
+  const ui = useUiStateStore.getState();
+  stack.defer(() => useUiStateStore.setState(ui, true));
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    sidebarProjectFilterChipEnabled: enabled,
+  });
+  useUiStateStore.setState({ sidebarProjectScopeKeys: [], sidebarExcludedEnvironmentIds: [] });
+  const projects = [project("web"), project("api")];
+  vi.mocked(useProjects).mockReturnValue(projects);
+  vi.mocked(useQuietThreadShells).mockReturnValue(
+    projects.map((entry, index) => threadShell(entry.id, index)),
+  );
+  stack.defer(() => vi.mocked(useProjects).mockRestore());
+  stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
+
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const picker = screen.getByRole("combobox", { name: "Projects", exact: false });
+  const other = screen.getByText("Thread 1").first();
+  await picker.click();
+  await page.getByRole("option", { name: "web" }).click();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(other).not.toBeInTheDocument();
+  expect(screen.getByText("Show all projects").elements()).toHaveLength(enabled ? 1 : 0);
+
+  await picker.click();
+  await page.getByRole("option", { name: "All projects" }).click();
+  await expect.element(other).toBeInTheDocument();
+});
+
 it("offers a way back when the environment filter hides every thread", async () => {
   using stack = new DisposableStack();
   const ui = useUiStateStore.getState();

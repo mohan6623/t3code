@@ -5,6 +5,8 @@
 import type { ElementContent } from "hast";
 import type { PhrasingContent } from "mdast";
 import { decodeString } from "micromark-util-decode-string";
+// Fork: adds the `inlineMath` node type for packages that check this file on their own.
+import type * as _math from "remark-math";
 import type { mediaKindFromPath } from "./mediaPreview.ts";
 import {
   isHostPath,

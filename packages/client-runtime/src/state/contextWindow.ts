@@ -143,6 +143,8 @@ function compactionSnapshot(
   maxTokens: number | null,
   updatedAt: string,
   breakdown: ContextWindowSnapshot["breakdown"] = null,
+  // Fork: compacting leaves the configured auto-compact limit in place.
+  autoCompactThreshold: number | null = null,
 ): ContextWindowSnapshot | null {
   const usedTokens = asFiniteNumber(item.afterTokenCount);
   if (usedTokens === null || usedTokens < 0) return null;
@@ -151,7 +153,7 @@ function compactionSnapshot(
     breakdown,
     totalProcessedTokens: asFiniteNumber(item.beforeTokenCount),
     maxTokens,
-    ...contextLimit(usedTokens, maxTokens, null),
+    ...contextLimit(usedTokens, maxTokens, autoCompactThreshold),
     inputTokens: null,
     cachedInputTokens: null,
     outputTokens: null,
@@ -164,7 +166,7 @@ function compactionSnapshot(
     toolUses: null,
     durationMs: null,
     compactsAutomatically: true,
-    autoCompactThreshold: null,
+    autoCompactThreshold,
     cost: null,
     updatedAt,
   };
@@ -198,6 +200,9 @@ export function deriveLatestContextWindowSnapshot(
         liveUsage?.maxTokens ?? asFiniteNumber(providerThread?.contextUsage?.maxTokens),
         compactedAt,
         liveUsage?.breakdown ?? providerThread?.contextUsage?.breakdown ?? null,
+        liveUsage?.autoCompactThreshold ??
+          providerThread?.contextUsage?.autoCompactThreshold ??
+          null,
       );
     }
   }

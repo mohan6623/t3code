@@ -61,6 +61,16 @@ describe("V2 context window presentation", () => {
     // Compaction replaces the conversation, not the instructions and tools around it.
     expect(snapshot?.breakdown).toEqual({ systemPrompt: 900 });
 
+    // Fork: the auto-compact limit outlives the compaction.
+    expect(
+      deriveLatestContextWindowSnapshot([compactionEntry(null)], {
+        usedTokens: 239_000,
+        maxTokens: 1_000_000,
+        autoCompactThreshold: 367_000,
+        updatedAt: "2026-06-19T23:55:00.000Z",
+      }),
+    ).toMatchObject({ limitTokens: 367_000, autoCompactThreshold: 367_000 });
+
     // A report in the compaction's own millisecond is the provider's post-compaction usage.
     const reportedWithCompaction = decodeTokenUsage({
       usedTokens: 2_000,

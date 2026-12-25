@@ -43,6 +43,14 @@ class T3ForkUpdaterModule : Module() {
 
     Function("clearDownloads") { ApkDownloads(context).clear() }
 
+    Function("scheduleBackgroundUpdates") { feedUrl: String ->
+      BackgroundUpdateWorker.schedule(context, feedUrl)
+    }
+
+    AsyncFunction("findRelease") { feedUrl: String ->
+      ForkReleases.fetchNewest(context, feedUrl)?.let { mapOf("build" to it.build, "url" to it.url) }
+    }
+
     AsyncFunction("download") { url: String, build: Int, allowMetered: Boolean, promise: Promise ->
       ApkDownloads(context).download(url, build, allowMetered) { error ->
         if (error == null) promise.resolve(null)

@@ -8,7 +8,7 @@ This checkout is the user's fork of T3 Code, not upstream. Read this before any 
 - Remote branch: `custom/usage-badge` on `mohan6623/t3code` (the fork's default branch).
 - A push to `custom/usage-badge` builds and publishes a new app update (`.github/workflows/fork-desktop.yml`, about 15 min). A daily job merges upstream nightlies into it.
 - The same workflow builds the Android app (upstream's `preview` variant, package `com.t3tools.t3code.preview`) and adds the APK to the release after the desktop apps. The signing key is in the `ANDROID_KEYSTORE` secrets, with a backup in `C:\Users\Mohan\.fork-signing`. Never replace it: phones refuse updates signed by another key.
-- The Android app updates itself: it reads the fork's GitHub releases, downloads a newer APK on Wi-Fi and installs it when the user leaves the app (`apps/mobile/src/features/updates/forkUpdate.ts` and `apps/mobile/modules/t3-fork-updater`). It finds the APK by its file name, so keep `T3-Code-<version>-arm64.apk`.
+- The Android app updates itself: it reads the fork's GitHub releases, downloads a newer APK on Wi-Fi and installs it when the user leaves the app, or from a background job while the app is closed (`apps/mobile/src/features/updates/forkUpdate.ts` and `apps/mobile/modules/t3-fork-updater`). It finds the APK by its file name, so keep `T3-Code-<version>-arm64.apk`.
 - `D:\Self\t3code` is the main checkout. It holds the git data for `t3code-merge` and the other `D:\Self\t3code-*` worktrees, plus uncommitted user edits. Never edit, build in, or delete it. Its `.t3` folder is the test app's data.
 
 ## Rules

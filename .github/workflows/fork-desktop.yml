@@ -453,15 +453,16 @@ jobs:
           fail_on_unmatched_files: true
 
       # Each release carries a few hundred MB of apps; the updater only needs
-      # the newest one.
+      # the newest one. Sorted by publish date: createdAt is the tagged commit's date,
+      # the same for every release of the releases-only repository.
       - name: Prune old fork releases
         shell: bash
         env:
           GH_TOKEN: ${{ github.ref == 'refs/heads/custom/redesign' && secrets.FORK_SYNC_TOKEN || github.token }}
         run: |
           set -euo pipefail
-          gh release list --repo "$RELEASE_REPOSITORY" --limit 100 --json tagName,createdAt \
-            --jq 'sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+          gh release list --repo "$RELEASE_REPOSITORY" --limit 100 --json tagName,publishedAt \
+            --jq 'sort_by(.publishedAt) | reverse | .[5:] | .[].tagName' |
             while read -r tag; do
               gh release delete "$tag" --repo "$RELEASE_REPOSITORY" --cleanup-tag --yes
             done

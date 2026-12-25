@@ -2,13 +2,13 @@ name: Fork Upstream Sync
 
 # Once a day, merges the newest official nightly into the fork branch (or the newer
 # upstream main the redesign channel is built on, see below).
-# - A clean merge that passes the pre-commit hook and typechecks is pushed
-#   straight to the branch, which triggers "Fork Desktop" to build and publish
-#   the update.
+# - A clean merge that passes the pre-commit hook, typecheck, and desktop bundle
+#   build is pushed straight to the branch, which triggers "Fork Desktop" to build
+#   and publish the update.
 # - A conflicting merge, or a clean one the hook rejects, is fixed by Claude
-#   Code, typechecked, opened as a pull request, and merged right away. The
-#   pull request stays as the record of what was changed. Its merge publishes
-#   the update.
+#   Code, verified (typecheck + desktop bundle build), opened as a pull request,
+#   and merged right away. The pull request stays as the record of what was
+#   changed. Its merge publishes the update.
 #
 # Upstream's pre-commit hook (.vite-hooks/pre-commit runs `vp staged`, set up
 # in vite.config.ts) formats and lints the staged files and runs knip. Every
@@ -136,11 +136,15 @@ jobs:
           fi
 
       # Conflict markers can break the lockfile, so a failed install is
-      # left for Claude to fix with the rest of the merge. The install's
-      # prepare script sets up the hook; `vp config` covers a skipped one.
+      # left for Claude to fix with the rest of the merge. Re-pin Node if the
+      # merge bumped engines.node. The install's prepare script sets up the hook;
+      # `vp config` covers a skipped one.
       - name: Install dependencies
         if: steps.upstream.outputs.merged == 'false'
         run: |
+          if node_version="$(jq -er .engines.node package.json 2>/dev/null)"; then
+            vp env use "$node_version"
+          fi
           vp install && vp run --filter @t3tools/desktop ensure:electron || [[ "${{ steps.merge.outputs.conflicts }}" == "true" ]]
           [[ -n "$(git config core.hooksPath)" ]] || vp config --no-agent
 
@@ -251,14 +255,22 @@ jobs:
             echo "::error::Conflict markers remain."
             exit 1
           fi
+          # Re-pin Node in case the merge or Claude's conflict resolution bumped engines.node.
+          if node_version="$(jq -er .engines.node package.json 2>/dev/null)"; then
+            vp env use "$node_version"
+          fi
           # Catch moved license notice paths before Fork Desktop fails on every platform.
           node -e '
             const fs = require("node:fs");
             const cfg = JSON.parse(fs.readFileSync("third-party-licenses.config.json", "utf8"));
             const missing = [];
             for (const entry of [...(cfg.customNotices ?? []), ...(cfg.packageOverrides ?? [])]) {
-              for (const file of [entry.noticeFile, ...(entry.noticeFiles ?? [])].filter(Boolean)) {
-                if (!fs.existsSync(file)) missing.push(file);
+              const files = [
+                ...(typeof entry.noticeFile === "string" ? [entry.noticeFile] : []),
+                ...(Array.isArray(entry.noticeFiles) ? entry.noticeFiles : []),
+              ];
+              for (const file of files) {
+                if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) missing.push(file);
               }
             }
             if (missing.length) {
@@ -298,7 +310,7 @@ jobs:
             fixed="fixed what the pre-commit hook rejected in"
           fi
           {
-            echo "Claude Code $fixed this merge of upstream \`$TAG\`. The pre-commit hook and typecheck passed."
+            echo "Claude Code $fixed this merge of upstream \`$TAG\`. The pre-commit hook, typecheck, and desktop bundle build passed."
             echo
             echo "The sync merges this PR by itself, which builds and publishes the update."
             echo

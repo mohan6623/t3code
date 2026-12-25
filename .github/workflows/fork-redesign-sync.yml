@@ -115,6 +115,9 @@ jobs:
           summary="$RUNNER_TEMP/claude-summary.md"
           : > "$summary"
           install() {
+            if node_version="$(jq -er .engines.node package.json 2>/dev/null)"; then
+              vp env use "$node_version"
+            fi
             vp install && vp run --filter @t3tools/desktop ensure:electron
             [[ -n "$(git config core.hooksPath)" ]] || vp config --no-agent
           }
@@ -203,6 +206,9 @@ jobs:
           if git grep -n -I -E '^(<<<<<<<|>>>>>>>) ' -- . ':!*.md' >/dev/null; then
             echo "::error::Conflict markers remain."
             exit 1
+          fi
+          if node_version="$(jq -er .engines.node package.json 2>/dev/null)"; then
+            vp env use "$node_version"
           fi
           vp exec effect-tsgo vp check --no-fmt --no-lint
 

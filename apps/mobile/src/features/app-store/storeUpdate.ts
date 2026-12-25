@@ -12,6 +12,11 @@ import { subscribeAppActive } from "../../lib/appState";
 import { whenLaunchSettled } from "../../lib/launchSettled";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { appAtomRegistry } from "../../state/atom-registry";
+import {
+  forkUpdateClient,
+  readForkUpdateNotice,
+  startRequestedForkUpdate,
+} from "../updates/forkUpdate";
 
 export const storePlatform = Platform.OS === "ios" ? "ios" : "android";
 
@@ -22,6 +27,8 @@ export const storeUpdateAtom = Atom.make<string | null>(null).pipe(
 );
 
 async function readStoreUpdate(): Promise<string | null> {
+  // Fork: Google Play does not know this app.
+  if (forkUpdateClient) return readForkUpdateNotice();
   if (Platform.OS === "android") {
     const playStore = requireNativeModule<{ readVersionCode: () => Promise<number | null> }>(
       "T3StoreUpdate",
@@ -48,5 +55,10 @@ export function installStoreUpdateChecks(): () => void {
 }
 
 export function openStorePage(): void {
+  if (forkUpdateClient) {
+    appAtomRegistry.set(storeUpdateAtom, null);
+    void startRequestedForkUpdate();
+    return;
+  }
   void tryOpenExternalUrl(storePageUrl(storePlatform));
 }

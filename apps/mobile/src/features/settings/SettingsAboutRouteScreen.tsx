@@ -21,6 +21,7 @@ import {
   registerHiddenUpdateTap,
   runAppUpdateCheck,
 } from "../updates/app-updates";
+import { requestedForkUpdateClient } from "../updates/forkUpdate";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -66,7 +67,7 @@ function AppSettingsSection() {
   const build = Application.nativeBuildVersion;
   const versionWithBuild = build ? `${version} (${build})` : version;
   const versionLabel = variantLabel ? `${versionWithBuild} · ${variantLabel}` : versionWithBuild;
-  const updateCheckAvailable = isAppUpdateCheckAvailable();
+  const updateCheckAvailable = isAppUpdateCheckAvailable(requestedForkUpdateClient);
   const busy =
     updateState === "checking" || updateState === "downloading" || updateState === "restarting";
 
@@ -78,6 +79,7 @@ function AppSettingsSection() {
     await settlePromise(() =>
       runAppUpdateCheck({
         applyMode: "immediate",
+        ...(requestedForkUpdateClient ? { client: requestedForkUpdateClient } : {}),
         onFailure: (message) => Dialog.alert(gt`Update failed`, message),
         onStateChange: (state) =>
           setCheckState({

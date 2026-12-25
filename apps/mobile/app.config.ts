@@ -494,6 +494,8 @@ const config: ExpoConfig = {
   ],
   extra: {
     appVariant: APP_VARIANT,
+    // Fork: the GitHub releases the Android app updates itself from; see forkUpdate.ts.
+    forkUpdateFeedUrl: repoEnv.T3CODE_MOBILE_UPDATE_FEED_URL,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
     relay: {
       url: repoEnv.T3CODE_RELAY_URL ?? null,

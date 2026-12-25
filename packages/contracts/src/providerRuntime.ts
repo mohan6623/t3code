@@ -41,9 +41,13 @@ export const ContextBreakdownKind = Schema.Literals([
 ]);
 export type ContextBreakdownKind = typeof ContextBreakdownKind.Type;
 
+// Fork: the main app stores it as an object. An unreadable breakdown is left out, because failing
+// here fails the whole turn record and its thread can no longer start. Use as an optional key.
 export const ContextBreakdown = Schema.Array(
   Schema.Struct({ kind: ContextBreakdownKind, tokens: NonNegativeInt }),
-).check(Schema.isMaxLength(16));
+)
+  .check(Schema.isMaxLength(16))
+  .pipe(Schema.catchDecoding(() => Effect.succeedNone));
 export type ContextBreakdown = typeof ContextBreakdown.Type;
 
 export const ThreadTokenUsageSnapshot = Schema.Struct({

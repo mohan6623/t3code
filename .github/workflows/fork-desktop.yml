@@ -228,7 +228,6 @@ jobs:
         with:
           path: ${{ steps.pnpm_store.outputs.path }}
           key: pnpm-win-desktop-v1-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
-          restore-keys: pnpm-win-desktop-v1-
 
       - name: Install desktop dependencies
         run: vp install --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...

@@ -48,9 +48,10 @@ function line(
 /** The commands' requests, answered with success instead of reaching a server. */
 function answerCommands() {
   const stack = new DisposableStack();
-  const link = stack.use(vi.spyOn(linkRemoteEnvironment, "run").mockReturnValue(Effect.void));
+  const link = stack.use(vi.spyOn(linkRemoteEnvironment, "run").mockReturnValue(Effect.undefined));
   const unlink = stack.use(vi.spyOn(unlinkRemoteEnvironment, "run").mockReturnValue(Effect.void));
-  const inputs = (command: typeof link) => command.mock.calls.map(([, input]) => input);
+  const inputs = (command: typeof link | typeof unlink) =>
+    command.mock.calls.map(([, input]) => input);
   return {
     linked: () => inputs(link),
     unlinked: () => inputs(unlink),

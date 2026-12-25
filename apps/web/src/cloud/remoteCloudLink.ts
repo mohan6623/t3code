@@ -3,13 +3,16 @@
  * client: its T3 Connect sign-in gets the relay link, its session there signs and
  * applies it. The server starts its tunnel on apply, so no restart is needed.
  */
+import {
+  CloudEnvironmentLinkError,
+  type CloudLinkTarget,
+} from "@t3tools/client-runtime/cloud-link";
 import { EnvironmentSupervisor, type PreparedConnection } from "@t3tools/client-runtime/connection";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import { isLoopbackHostname } from "../environments/primary/target";
-import { CloudEnvironmentLinkError, type CloudLinkTarget } from "./linkEnvironment";
 
 /**
  * The server signs a link proof only for a loopback request, which an SSH

@@ -110,6 +110,7 @@ export class GitWorkflowService extends Context.Service<
       input: VcsCreateWorktreeInput,
       options?: GitVcsDriver.CreateWorktreeOptions,
     ) => Effect.Effect<VcsCreateWorktreeResult, GitCommandError>;
+    readonly prepareWorktreeCheckout: GitVcsDriver.GitVcsDriver["Service"]["prepareWorktreeCheckout"];
     readonly updateWorktreeSubmodules: (input: {
       readonly cwd: string;
       readonly worktreePath: string;
@@ -229,6 +230,7 @@ type GitWorkflowManager = Pick<
   | "runStackedAction"
   | "cancelStackedAction"
   | "createWorktree"
+  | "prepareWorktreeCheckout"
   | "updateWorktreeSubmodules"
 >;
 
@@ -548,6 +550,7 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
         Effect.andThen(gitManager.createWorktree(input, options)),
       );
     }),
+    prepareWorktreeCheckout: gitManager.prepareWorktreeCheckout,
     updateWorktreeSubmodules: Effect.fn("GitWorkflowService.updateWorktreeSubmodules")(
       function (input) {
         return ensureGitCommand("GitWorkflowService.updateWorktreeSubmodules", input.cwd).pipe(
@@ -703,6 +706,7 @@ export const layerGitOnly = Layer.effect(
       // Fork: no stacked action runs here, so there is none to cancel.
       cancelStackedAction: () => Effect.succeed(false),
       createWorktree: (input, options) => git.createWorktree(input, options),
+      prepareWorktreeCheckout: git.prepareWorktreeCheckout,
       updateWorktreeSubmodules: (input) => git.updateWorktreeSubmodules(input.worktreePath),
     });
   }),

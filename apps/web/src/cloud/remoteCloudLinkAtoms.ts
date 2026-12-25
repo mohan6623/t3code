@@ -1,15 +1,17 @@
 // Fork: atoms for T3 Connect on a saved remote environment (see remoteCloudLink.ts).
 import {
-  createEnvironmentCommand,
-  createEnvironmentQueryAtomFamily,
-} from "@t3tools/client-runtime/state/runtime";
-
-import { connectionAtomRuntime } from "../connection/runtime";
-import {
   linkEnvironmentToCloud,
   readCloudLinkState,
   unlinkEnvironmentFromCloud,
-} from "./linkEnvironment";
+} from "@t3tools/client-runtime/cloud-link";
+import {
+  createEnvironmentCommand,
+  createEnvironmentQueryAtomFamily,
+} from "@t3tools/client-runtime/state/runtime";
+import * as Effect from "effect/Effect";
+
+import { connectionAtomRuntime } from "../connection/runtime";
+import { webCloudLinkHost } from "./linkEnvironmentAtoms";
 import { withPreparedBearerSession } from "./remoteCloudLink";
 
 export const remoteCloudLinkState = createEnvironmentQueryAtomFamily(connectionAtomRuntime, {
@@ -22,7 +24,9 @@ export const linkRemoteEnvironment = createEnvironmentCommand(connectionAtomRunt
   label: "web:cloud:link-remote-environment",
   execute: (input: { readonly clerkToken: string }) =>
     withPreparedBearerSession((target) =>
-      linkEnvironmentToCloud({ target, clerkToken: input.clerkToken, mode: "managed" }),
+      Effect.flatMap(webCloudLinkHost, (host) =>
+        linkEnvironmentToCloud(host, { target, clerkToken: input.clerkToken, mode: "managed" }),
+      ),
     ),
 });
 
@@ -30,6 +34,8 @@ export const unlinkRemoteEnvironment = createEnvironmentCommand(connectionAtomRu
   label: "web:cloud:unlink-remote-environment",
   execute: (input: { readonly clerkToken: string | null }) =>
     withPreparedBearerSession((target) =>
-      unlinkEnvironmentFromCloud({ target, clerkToken: input.clerkToken }),
+      Effect.flatMap(webCloudLinkHost, (host) =>
+        unlinkEnvironmentFromCloud(host, { target, clerkToken: input.clerkToken }),
+      ),
     ),
 });

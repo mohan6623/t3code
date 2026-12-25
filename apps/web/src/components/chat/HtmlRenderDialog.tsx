@@ -23,6 +23,8 @@ const MAX_ZOOM = 4;
 const CARD_PADDING = 16;
 
 export function HtmlRenderDialog(props: {
+  readonly onAskInSideChat?: ((text: string) => boolean) | undefined;
+  readonly onCite?: ((text: string) => boolean) | undefined;
   readonly src: string;
   readonly htmlRender: HtmlRenderReference;
   readonly threadRef?: ScopedThreadRef | undefined;
@@ -114,7 +116,7 @@ export function HtmlRenderDialog(props: {
             className="min-h-0 flex-1 overflow-auto overscroll-contain scrollbar-gutter-both rounded-lg bg-background p-4 shadow-2xl ring-1 ring-border/70"
           >
             <div ref={measureBox}>
-              <div className="mx-auto" style={{ width, height, zoom }}>
+              <div className="relative mx-auto" style={{ width, height, zoom }}>
                 <HtmlRenderDocument
                   key={props.src}
                   frameRef={previewRef}
@@ -125,6 +127,9 @@ export function HtmlRenderDialog(props: {
                   awaitingHeight={contentHeight === undefined}
                   onContentHeight={(height) => setContentHeight(height)}
                   {...(props.onComplete ? { onComplete: props.onComplete } : {})}
+                  onCite={props.onCite}
+                  onAskInSideChat={props.onAskInSideChat}
+                  onSelectionHandled={props.onClose}
                   onUnhandledEscape={props.onClose}
                   onZoomWheel={zoomWheel}
                 />

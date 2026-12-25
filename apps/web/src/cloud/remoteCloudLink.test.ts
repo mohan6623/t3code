@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
+import { mSource } from "gt-react";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
 import {
   AVAILABLE_CONNECTION_STATE,
@@ -16,9 +17,13 @@ import {
   SshConnectionTarget,
 } from "@t3tools/client-runtime/connection";
 import { type RpcSession, layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
+import {
+  type CloudLinkHost,
+  linkEnvironmentToCloud,
+  unlinkEnvironmentFromCloud,
+} from "@t3tools/client-runtime/cloud-link";
 import { ManagedRelay } from "@t3tools/client-runtime/relay";
 
-import { linkEnvironmentToCloud, unlinkEnvironmentFromCloud } from "./linkEnvironment";
 import { canLinkFromThisClient, withPreparedBearerSession } from "./remoteCloudLink";
 
 const ENVIRONMENT_ID = EnvironmentId.make("remote-1");
@@ -39,6 +44,12 @@ function preparedConnection(overrides?: Partial<PreparedConnection>): PreparedCo
     ...overrides,
   };
 }
+
+const host: CloudLinkHost = {
+  relayUrl: "https://relay.example.test",
+  m: mSource,
+  prepareTunnel: () => Effect.void,
+};
 
 const relay = {
   createEnvironmentLinkChallenge: vi.fn(),
@@ -109,7 +120,6 @@ async function requestAt(fetchMock: ReturnType<typeof respond>, index: number) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv("VITE_T3CODE_RELAY_URL", "https://relay.example.test");
   relay.createEnvironmentLinkChallenge.mockReturnValue(
     Effect.succeed({ challenge: "challenge-1", expiresAt: "2026-10-28T00:05:00.000Z" }),
   );
@@ -130,7 +140,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
 });
 
 describe("remote environment T3 Connect link", () => {
@@ -158,7 +167,7 @@ describe("remote environment T3 Connect link", () => {
       vi.stubGlobal("fetch", fetchMock);
 
       yield* withPreparedBearerSession((target) =>
-        linkEnvironmentToCloud({ target, clerkToken: "clerk-token", mode: "managed" }),
+        linkEnvironmentToCloud(host, { target, clerkToken: "clerk-token", mode: "managed" }),
       ).pipe(Effect.provide(layerServices(preparedConnection())));
 
       expect(relay.createEnvironmentLinkChallenge).toHaveBeenCalledWith(
@@ -199,7 +208,7 @@ describe("remote environment T3 Connect link", () => {
       vi.stubGlobal("fetch", fetchMock);
 
       yield* withPreparedBearerSession((target) =>
-        unlinkEnvironmentFromCloud({ target, clerkToken: "clerk-token" }),
+        unlinkEnvironmentFromCloud(host, { target, clerkToken: "clerk-token" }),
       ).pipe(Effect.provide(layerServices(preparedConnection())));
 
       const unlink = yield* Effect.promise(() => requestAt(fetchMock, 0));
@@ -220,7 +229,7 @@ describe("remote environment T3 Connect link", () => {
       vi.stubGlobal("fetch", fetchMock);
 
       const exit = yield* withPreparedBearerSession((target) =>
-        unlinkEnvironmentFromCloud({ target, clerkToken: null }),
+        unlinkEnvironmentFromCloud(host, { target, clerkToken: null }),
       ).pipe(Effect.provide(layerServices(null)), Effect.exit);
 
       expect(Exit.isFailure(exit)).toBe(true);

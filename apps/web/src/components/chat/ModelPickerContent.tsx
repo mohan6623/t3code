@@ -93,7 +93,7 @@ import {
   providerModelKey,
   refillArrangedItems,
   sortProviderModelItems,
-} from "../../modelOrdering";
+} from "@t3tools/client-runtime/model-ordering";
 import { hasRuntimeModelCatalog } from "../../providerModels";
 
 type ModelPickerItem = {

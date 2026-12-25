@@ -33,9 +33,7 @@ const GROUP_PART: Readonly<Record<number, keyof ContextBreakdown>> = {
 };
 
 /** Reads one `gen_metadata` record. Undefined when it holds no token breakdown. */
-export function decodeAntigravityContextBreakdown(
-  generation: Uint8Array,
-): ContextBreakdown | undefined {
+function decodeAntigravityContextBreakdown(generation: Uint8Array): ContextBreakdown | undefined {
   let bytes: Uint8Array | undefined = generation;
   for (const field of [1, 9, 10, 3]) {
     if (bytes === undefined) return undefined;

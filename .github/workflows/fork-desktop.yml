@@ -40,9 +40,11 @@ permissions:
   contents: write
 
 # A half-published release would leave the updater a manifest without its
-# installer, so a newer push waits instead of cancelling.
+# installer, so a newer push waits instead of cancelling. Each branch waits in
+# its own queue: GitHub keeps only the newest waiting run of a group, so a
+# shared one let a redesign push drop a release of the main app.
 concurrency:
-  group: fork-desktop
+  group: fork-desktop-${{ github.ref }}
   cancel-in-progress: false
 
 # T3 Connect (account sign-in and the relay). The values are public: the

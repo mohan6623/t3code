@@ -30,6 +30,8 @@ export function isToolLifecycleItemType(value: string): value is ToolLifecycleIt
 /**
  * Fork: estimated tokens of what every request carries besides the conversation, in one shape for
  * every harness. The conversation is the rest of `usedTokens`, so an older reading stays consistent.
+ * The redesign builds store it as an array. An unreadable estimate is left out, because
+ * failing here fails the whole turn record and its thread can no longer start. Use as an optional key.
  */
 export const ContextBreakdown = Schema.Struct({
   systemPrompt: Schema.optional(NonNegativeInt),
@@ -38,7 +40,7 @@ export const ContextBreakdown = Schema.Struct({
   rules: Schema.optional(NonNegativeInt),
   skills: Schema.optional(NonNegativeInt),
   subagents: Schema.optional(NonNegativeInt),
-});
+}).pipe(Schema.catchDecoding(() => Effect.succeedNone));
 export type ContextBreakdown = typeof ContextBreakdown.Type;
 
 export const ThreadTokenUsageSnapshot = Schema.Struct({

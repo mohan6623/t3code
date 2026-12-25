@@ -22,6 +22,7 @@ import {
   OrchestrationV2ProviderCapabilities,
   OrchestrationV2ProviderThread,
   OrchestrationV2ProviderThreadJson,
+  OrchestrationV2ProviderTurnTokenUsage,
   OrchestrationV2RpcSchemas,
   OrchestrationV2ShellStreamItem,
   OrchestrationV2SubscribeThreadInput,
@@ -41,6 +42,9 @@ const decodeOrchestrationV2ProviderThreadJson = Schema.decodeUnknownSync(
 );
 const encodeOrchestrationV2ProviderThreadJson = Schema.encodeSync(
   OrchestrationV2ProviderThreadJson,
+);
+const decodeProviderTurnTokenUsage = Schema.decodeUnknownSync(
+  OrchestrationV2ProviderTurnTokenUsage,
 );
 const decodeOrchestrationV2ProviderThread = Schema.decodeUnknownSync(OrchestrationV2ProviderThread);
 const encodeThreadHistoryPage = Schema.encodeSync(
@@ -480,6 +484,20 @@ describe("orchestration V2 contracts", () => {
     expect(runtimeThread.contextUsage).toBeNull();
     expect(runtimeThread.nativeMetadata).toBeNull();
   });
+});
+
+it("keeps a stored token usage whose context breakdown it cannot read", () => {
+  const breakdownOf = (breakdown: unknown) => {
+    const usage = decodeProviderTurnTokenUsage({
+      usedTokens: 10,
+      breakdown,
+      updatedAt: "2026-12-12T00:00:00.000Z",
+    });
+    expect(usage.usedTokens).toBe(10);
+    return usage.breakdown;
+  };
+  expect(breakdownOf([{ kind: "system_prompt", tokens: 5 }])).toBeUndefined();
+  expect(breakdownOf({ skills: 5 })).toEqual({ skills: 5 });
 });
 
 describe("background work kinds from older or newer servers", () => {

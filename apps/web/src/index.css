@@ -2151,63 +2151,70 @@ html[data-theme-id] [data-app-sidebar] {
   }
 }
 
-/* Fork: the sidebar's edge sweeps into the top of the window and tucks away at the bottom.
-   The top curve sits outside the sidebar, so it shows only while the sidebar is on screen. */
+/* Fork: the chat reads as a sheet with round left corners. One element draws the whole edge, so
+   the straight part and both curves cannot drift apart at any display scale. */
 [data-app-sidebar][data-slot="sidebar-container"] {
   --sidebar-curve: 20px;
-  border-bottom-right-radius: var(--sidebar-curve);
+  /* The curve and its 1px line; every arc below shares the centre this gives. */
+  --sidebar-curve-box: calc(var(--sidebar-curve) + 1px);
+  --sidebar-curve-cut: transparent calc(var(--sidebar-curve) + 0.5px), black 0;
+  border-right-width: 0;
 
-  & > [data-slot="sidebar-inner"] {
-    border-bottom-right-radius: calc(var(--sidebar-curve) - 1px);
-  }
-
+  &::before,
   &::after {
     content: "";
     position: absolute;
-    right: -1px;
-    bottom: 0;
-    width: var(--sidebar-curve);
-    height: var(--sidebar-curve);
-    pointer-events: none;
-    border: 0 solid;
-    border-color: inherit;
-    border-right-width: 1px;
-    border-bottom-width: 1px;
-    border-bottom-right-radius: var(--sidebar-curve);
-  }
-}
-
-[data-slot="sidebar"]:is([data-state="expanded"], [data-peek])
-  > [data-app-sidebar][data-slot="sidebar-container"] {
-  &::before {
-    content: "";
-    position: absolute;
-    top: 0;
     left: 100%;
-    width: var(--sidebar-curve);
-    height: var(--sidebar-curve);
+    width: var(--sidebar-curve-box);
     pointer-events: none;
-    border: 0 solid;
+  }
+
+  /* Sidebar surface in the two corners the curves leave. */
+  &::before {
+    inset-block: 0;
+    background: var(--surface-grain) 0 0 / var(--surface-grain-size) var(--sidebar);
+    mask:
+      radial-gradient(circle at 100% 100%, var(--sidebar-curve-cut)) top / 100% var(--sidebar-curve)
+        no-repeat,
+      radial-gradient(circle at 100% 0, var(--sidebar-curve-cut)) bottom / 100% var(--sidebar-curve)
+        no-repeat;
+  }
+
+  /* The edge itself, above the artwork. The 1px bleed keeps its ends off the window's border. */
+  &::after {
+    inset-block: -1px;
+    border: 1px solid;
     border-color: inherit;
-    border-top-width: 1px;
-    border-left-width: 1px;
-    border-top-left-radius: var(--sidebar-curve);
-    /* The spread paints sidebar colour in the corner the arc leaves; the clip drops the rest. */
-    box-shadow: 0 0 0 var(--sidebar-curve) var(--sidebar);
-    clip-path: inset(0);
+    border-right-width: 0;
+    border-radius: var(--sidebar-curve-box) 0 0 var(--sidebar-curve-box);
   }
 
   & .sidebar-stage-backdrop {
-    right: calc(var(--sidebar-curve) * -1);
+    right: calc(var(--sidebar-curve-box) * -1);
     mask:
       linear-gradient(to bottom, black 55%, transparent 92%) left /
-        calc(100% - var(--sidebar-curve) + 0.75px) 100% no-repeat,
-      radial-gradient(
-          circle at 100% 100%,
-          transparent calc(var(--sidebar-curve) - 0.25px),
-          black calc(var(--sidebar-curve) + 0.25px)
-        )
-        right top / var(--sidebar-curve) var(--sidebar-curve) no-repeat;
+        calc(100% - var(--sidebar-curve-box) + 0.5px) 100% no-repeat,
+      radial-gradient(circle at 100% 100%, var(--sidebar-curve-cut)) right top /
+        var(--sidebar-curve-box) var(--sidebar-curve) no-repeat;
+  }
+}
+
+/* The curves hang outside the sidebar, so a hidden one slides that much further. */
+[data-slot="sidebar"][data-collapsible="offcanvas"]:not([data-peek])
+  > [data-app-sidebar][data-slot="sidebar-container"] {
+  left: calc((var(--sidebar-width) + var(--sidebar-curve-box)) * -1);
+}
+
+/* A box shadow would draw a straight edge beside the curves; this shade follows them. */
+[data-slot="sidebar"][data-peek] > [data-app-sidebar][data-slot="sidebar-container"] {
+  box-shadow: none;
+
+  &::after {
+    background: linear-gradient(to right, rgb(0 0 0 / 7%), transparent);
+
+    @variant dark {
+      background: linear-gradient(to right, rgb(0 0 0 / 35%), transparent);
+    }
   }
 }
 

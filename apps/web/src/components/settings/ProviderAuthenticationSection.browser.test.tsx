@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 
 import "~/index.css";
 import { render } from "../../../test/render";
@@ -108,16 +109,17 @@ describe("Claude account", () => {
       .element(screen.getByRole("button", { name: "Sign in with Claude subscription" }))
       .toBeVisible();
     expect(screen.getByRole("button", { name: "Sign out" }).query()).toBeNull();
-    expect(screen.getByRole("button", { name: "Change account" }).query()).toBeNull();
+    expect(screen.getByRole("button", { name: "Manage account" }).query()).toBeNull();
   });
 
-  it("keeps change account and sign out for a subscription login", async () => {
+  it("keeps switch account and sign out for a subscription login", async () => {
     await using screen = await render(section(subscription));
     await expect
       .element(screen.getByText("Signed in with your Claude subscription (Max)."))
       .toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Change account" })).toBeVisible();
-    await expect.element(screen.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await screen.getByRole("button", { name: "Manage account" }).click();
+    await expect.element(page.getByRole("menuitem", { name: "Switch account" })).toBeVisible();
+    await expect.element(page.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
   });
 
   it("says when the sign-in removed the saved token", async () => {

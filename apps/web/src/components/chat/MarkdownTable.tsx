@@ -75,7 +75,7 @@ export function MarkdownTable({ children, ...props }: ComponentProps<"table">) {
       <ScrollArea
         radius="none"
         chainVerticalScroll
-        scrollFade
+        scrollFade="horizontal"
         hideScrollbars
         className="w-full max-w-full"
       >

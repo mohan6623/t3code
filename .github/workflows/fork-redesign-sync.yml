@@ -99,11 +99,9 @@ jobs:
 
       - name: Setup Vite+
         if: steps.sources.outputs.list != ''
-        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        uses: ./.github/actions/setup-ci-deps
         with:
-          node-version-file: package.json
-          cache: false
-          run-install: false
+          install: "false"
 
       # One merge commit per source, each through the pre-commit hook. Claude
       # Code only runs when rerere leaves conflicts or the hook rejects a merge.
@@ -117,6 +115,9 @@ jobs:
           summary="$RUNNER_TEMP/claude-summary.md"
           : > "$summary"
           install() {
+            if node_version="$(jq -er .engines.node package.json 2>/dev/null)"; then
+              vp env use "$node_version"
+            fi
             vp install && vp run --filter @t3tools/desktop ensure:electron
             [[ -n "$(git config core.hooksPath)" ]] || vp config --no-agent
           }
@@ -125,7 +126,8 @@ jobs:
               echo "::error::The merge of $1 needs fixes. Add CLAUDE_CODE_OAUTH_TOKEN or merge by hand."
               exit 1
             fi
-            command -v claude >/dev/null || npm install --global @anthropic-ai/claude-code
+            # Run outside the repo so a conflicted package.json does not break vp's npm shim.
+            command -v claude >/dev/null || (cd "$RUNNER_TEMP" && npm install --global @anthropic-ai/claude-code)
             cat > "$RUNNER_TEMP/prompt.md" <<EOF
           You are finishing a git merge of $1 into $REDESIGN_BRANCH, the redesign
           update channel of a personal T3 Code fork. The merge is in progress and
@@ -204,6 +206,9 @@ jobs:
           if git grep -n -I -E '^(<<<<<<<|>>>>>>>) ' -- . ':!*.md' >/dev/null; then
             echo "::error::Conflict markers remain."
             exit 1
+          fi
+          if node_version="$(jq -er .engines.node package.json 2>/dev/null)"; then
+            vp env use "$node_version"
           fi
           vp exec effect-tsgo vp check --no-fmt --no-lint
 

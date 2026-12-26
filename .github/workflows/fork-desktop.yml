@@ -418,15 +418,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      APP_VARIANT: preview
-      MOBILE_VERSION_POLICY: appVersion
-      # Upstream's over-the-air updates would replace the fork's code. The app
-      # installs newer APKs from this feed instead (apps/mobile/src/features/updates/forkUpdate.ts).
-      T3CODE_MOBILE_UPDATES_ENABLED: "0"
-      T3CODE_MOBILE_UPDATE_FEED_URL: https://api.github.com/repos/${{ github.repository }}/releases?per_page=10
-      T3CODE_MOBILE_VERSION: ${{ needs.version.outputs.version }}
-      EXPO_NO_GIT_STATUS: "1"
-      NODE_OPTIONS: --max-old-space-size=4096
+      VERSION: ${{ needs.version.outputs.version }}
+      NODE_OPTIONS: --max-old-space-size=8192
     steps:
       - name: Require the signing key
         env:
@@ -448,8 +441,8 @@ jobs:
           cache: false
           run-install: false
 
-      - name: Install mobile dependencies
-        run: vp install --filter=@t3tools/mobile... --filter=@t3tools/scripts...
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       - name: Setup Java
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
@@ -457,24 +450,25 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Generate the Android project
-        working-directory: apps/mobile
-        shell: bash
+      - name: Install mobile dependencies
         run: |
-          set -euo pipefail
-          vp exec expo prebuild --clean --platform android --no-install
-          # Android installs an update only when this number grows.
-          code="${T3CODE_MOBILE_VERSION##*.}"
-          sed -i -E "s/versionCode [0-9]+/versionCode $code/" android/app/build.gradle
-          grep -q "versionCode $code" android/app/build.gradle
+          sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+          vp install --filter=@t3tools/mobile-nitro...
 
+      # The steps of upstream's .github/actions/build-nitro-android, whose caches
+      # need Blacksmith runners.
+      - name: Prepare the Android project
+        run: vp run --filter @t3tools/mobile-nitro prepare:native
+
+      # Android installs an update only when its version code grows.
       - name: Build APK
-        working-directory: apps/mobile/android
+        working-directory: apps/mobile-nitro/android
         run: >-
-          ./gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a
-          -x lintVitalAnalyzeRelease -x lintVitalRelease --no-daemon --console=plain
+          ./gradlew :app:testReleaseUnitTest :app:assembleRelease --no-daemon --console=plain
+          -PnitroVersionCode="${VERSION##*.}" -PnitroVersionName="$VERSION" -PnitroUIAbis=arm64-v8a
+          -PforkUpdateFeedUrl="https://api.github.com/repos/$GITHUB_REPOSITORY/releases?per_page=10"
 
-      # The generated project signs with the public debug key; this replaces it.
+      # Without upstream's key the project signs with the public debug key; this replaces it.
       - name: Sign APK
         shell: bash
         env:
@@ -486,9 +480,10 @@ jobs:
           keystore="$RUNNER_TEMP/fork-android.p12"
           printf '%s' "$ANDROID_KEYSTORE" | base64 --decode > "$keystore"
           mkdir -p release
-          apk="release/T3-Code-$T3CODE_MOBILE_VERSION-arm64.apk"
+          # The installed app looks for this name (ForkReleases.kt).
+          apk="release/T3-Nitro-Android-$VERSION-arm64.apk"
           "$tools/apksigner" sign --ks "$keystore" --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
-            --out "$apk" apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+            --out "$apk" apps/mobile-nitro/android/app/build/outputs/apk/release/app-release.apk
           rm "$keystore"
           "$tools/apksigner" verify --print-certs "$apk" | tee "$RUNNER_TEMP/certs.txt"
           if grep -q "CN=Android Debug" "$RUNNER_TEMP/certs.txt"; then

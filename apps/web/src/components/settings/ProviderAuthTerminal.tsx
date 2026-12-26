@@ -219,7 +219,7 @@ export default function ProviderAuthTerminal({
         </Button>
       </form>
       {error ? (
-        <p role="alert" className="text-destructive">
+        <p role="alert" className="mt-2 text-xs text-destructive">
           {error}
         </p>
       ) : null}

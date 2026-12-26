@@ -16,23 +16,30 @@ concurrency:
   group: fork-check-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  KNIP_DISABLE_RAW_TRANSFER: "1"
+
 jobs:
-  check:
+  typecheck:
+    name: Typecheck
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      KNIP_DISABLE_RAW_TRANSFER: "1"
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
 
+      # Cache ~/.vite-plus (vp, Node, pnpm); a full-workspace pnpm store tarball
+      # is slower to restore on 4-vCPU runners than fetching directly.
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        uses: ./.github/actions/setup-ci-deps
         with:
-          node-version-file: package.json
-          cache: true
-          run-install: false
+          install: "false"
 
       - name: Install
         run: vp install --frozen-lockfile
@@ -47,12 +54,35 @@ jobs:
       - name: Typecheck
         run: vp exec effect-tsgo vp check --no-fmt --no-lint
 
+  lint_i18n:
+    name: Lint & translations
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install: "false"
+
+      - name: Install
+        run: vp install --frozen-lockfile
+
       # The fork carries lint debt in files the pre-commit hook never saw whole,
       # so only the files this branch changes are linted, as the hook does.
       - name: Lint changed files
         if: ${{ !cancelled() }}
         run: |
-          git fetch --no-tags origin custom/usage-badge
+          git fetch --no-tags --filter=blob:none origin custom/usage-badge
           mapfile -t files < <(git diff --name-only --diff-filter=ACMR FETCH_HEAD...HEAD -- '*.ts' '*.tsx' '*.js' '*.mjs')
           if [[ ${#files[@]} -eq 0 ]]; then echo "No changed source files."; exit 0; fi
           vp exec effect-tsgo vp lint --no-error-on-unmatched-pattern "${files[@]}"
@@ -61,7 +91,30 @@ jobs:
         if: ${{ !cancelled() }}
         run: vpr i18n:check
 
+  web_unit:
+    name: Web unit tests (${{ matrix.shard }}/6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          filter: blob:none
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=@t3tools/web...
+          save-pnpm-store: ${{ matrix.shard == 1 }}
+
       - name: Web unit tests
-        if: ${{ !cancelled() }}
         working-directory: apps/web
-        run: vp test run --project unit
+        run: vp test run --project unit --shard=${{ matrix.shard }}/${{ strategy.job-total }}

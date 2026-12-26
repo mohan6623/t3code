@@ -32,6 +32,8 @@ class MainActivity : NitroActivity() {
     if (savedInstanceState == null && !launchedFromHistory) {
       forwardIntent(intent)
     }
+    // Fork: updates come from this fork's GitHub releases.
+    ForkUpdater.start(this)
   }
 
   override fun onNewIntent(intent: Intent) {

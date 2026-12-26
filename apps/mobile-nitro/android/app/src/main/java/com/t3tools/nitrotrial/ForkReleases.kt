@@ -1,4 +1,4 @@
-package expo.modules.t3forkupdater
+package com.t3tools.nitrotrial
 
 import android.content.Context
 import androidx.core.content.pm.PackageInfoCompat
@@ -11,7 +11,7 @@ internal data class ForkRelease(val build: Int, val url: String)
 
 internal object ForkReleases {
   // Named by the "Sign APK" step in .github/workflows/fork-desktop.yml.
-  private val APK_NAME = Regex("""T3-Code-.+\.(\d+)-arm64\.apk""")
+  private val APK_NAME = Regex("""T3-Nitro-Android-.+\.(\d+)-arm64\.apk""")
   private const val TIMEOUT_MS = 20_000
 
   /** The newest release above the installed build, or null. Blocks on the network. */

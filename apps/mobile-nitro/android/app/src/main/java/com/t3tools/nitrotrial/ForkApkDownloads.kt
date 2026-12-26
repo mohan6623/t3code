@@ -1,4 +1,4 @@
-package expo.modules.t3forkupdater
+package com.t3tools.nitrotrial
 
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
@@ -11,7 +11,7 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** The system download service keeps a transfer going when the app is closed or the network drops. */
-internal class ApkDownloads(private val context: Context) {
+internal class ForkApkDownloads(private val context: Context) {
   private class Entry(val id: Long, val url: String, val status: Int, val reason: Int)
 
   private val manager = context.getSystemService(DownloadManager::class.java)
@@ -24,19 +24,13 @@ internal class ApkDownloads(private val context: Context) {
   }
 
   /** Joins a transfer already under way for the same release, and drops those for older ones. */
-  fun download(url: String, build: Int, allowMetered: Boolean, onDone: (error: String?) -> Unit) {
+  fun download(url: String, build: Int, onDone: (error: String?) -> Unit) {
     val current = entries().lastOrNull { it.url == url && it.status != DownloadManager.STATUS_FAILED }
     if (current?.status == DownloadManager.STATUS_SUCCESSFUL && file(build).exists()) {
       onDone(null)
       return
     }
-    val waitsForWifi = current?.status == DownloadManager.STATUS_PAUSED &&
-      current.reason == DownloadManager.PAUSED_QUEUED_FOR_WIFI
-    val joinable = current != null &&
-      current.status != DownloadManager.STATUS_SUCCESSFUL &&
-      !(allowMetered && waitsForWifi)
-
-    val id = if (joinable) {
+    val id = if (current != null && current.status != DownloadManager.STATUS_SUCCESSFUL) {
       current.id
     } else {
       clear()
@@ -44,7 +38,7 @@ internal class ApkDownloads(private val context: Context) {
         DownloadManager.Request(Uri.parse(url))
           .setTitle(context.applicationInfo.loadLabel(context.packageManager))
           .setMimeType("application/vnd.android.package-archive")
-          .setAllowedOverMetered(allowMetered)
+          .setAllowedOverMetered(false)
           .setDestinationInExternalFilesDir(context, DIRECTORY, file(build).name)
       )
     }

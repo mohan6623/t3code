@@ -1,0 +1,6 @@
+<resources>
+  <string name="fork_update_permission_title">Allow app updates</string>
+  <string name="fork_update_permission_message">To update itself, T3 Code needs permission to install apps. Turn it on in the next screen, then come back.</string>
+  <string name="fork_update_permission_later">Later</string>
+  <string name="fork_update_permission_open">Open settings</string>
+</resources>

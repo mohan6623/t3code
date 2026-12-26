@@ -8,6 +8,7 @@ import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import { cn } from "~/lib/utils";
 import { effortLevelLabel } from "./effortLevels";
+import { textDirection } from "~/textDirection";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -78,6 +79,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
   showProvider: boolean;
   showNewBadge?: boolean;
   unavailable?: boolean;
+  notice?: string | undefined;
   disabledReason?: string | null;
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
   effortChoices?: ReadonlyArray<{ id: string; label: string }>;
@@ -152,6 +154,14 @@ export const ModelListRow = memo(function ModelListRow(props: {
             </Badge>
           ) : null}
         </div>
+        {props.notice ? (
+          <div
+            className="mt-1 text-xs font-normal leading-snug text-muted-foreground wrap-break-word"
+            dir={textDirection(props.notice)}
+          >
+            {props.notice}
+          </div>
+        ) : null}
       </div>
 
       {/* The buttons reach into the row's padding, so they do not make it taller. */}

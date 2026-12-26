@@ -506,6 +506,8 @@ export const ProjectReadFileInput = Schema.Struct({
   // Fork: a larger read cap for copying a file to another machine. The server clamps it to
   // its own ceiling; older servers ignore it and keep their default cap.
   maxBytes: Schema.optional(Schema.Number),
+  // Returns the exact bytes. Omitted, the contents are text and a binary file fails.
+  encoding: Schema.optional(Schema.Literal("base64")),
 });
 export type ProjectReadFileInput = typeof ProjectReadFileInput.Type;
 
@@ -584,6 +586,8 @@ export const ProjectWriteFileInput = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   relativePath: Schema.NonEmptyString.check(Schema.isMaxLength(PROJECT_FILE_PATH_MAX_LENGTH)),
   contents: Schema.String,
+  // The contents are exact bytes, as a read with this encoding returns them.
+  encoding: Schema.optional(Schema.Literal("base64")),
   // `fileContentRevision` of each text this write may replace. A file with any other text than these
   // and `contents`, or a deleted one, stays as it is and the write fails with `changed_on_disk`.
   // Omitted, it replaces what is there.

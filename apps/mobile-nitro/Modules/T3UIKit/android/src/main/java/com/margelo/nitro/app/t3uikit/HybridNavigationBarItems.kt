@@ -415,6 +415,13 @@ private constructor(
           onTitleMenuSelected?.callAndForget(id)
         }
       }
+      // Fork: holding a thread's title goes straight to its details.
+      if (titleMenu.any { it.id == TITLE_DETAILS_ID }) {
+        setOnLongClickListener {
+          onTitleMenuSelected?.callAndForget(TITLE_DETAILS_ID)
+          true
+        }
+      }
     }
     val text = TextView(context).apply {
       this.text = label
@@ -763,6 +770,7 @@ private constructor(
   companion object : HybridNavigationBarItemsSpec.Companion {
     private val activeOwnerByToolbar = WeakHashMap<Toolbar, HybridNavigationBarItems>()
     private const val CUSTOM_TITLE_TAG = "t3_custom_title"
+    private const val TITLE_DETAILS_ID = "thread-details"
     private const val ID_GROUP = 1001
     // One open search per toolbar, which several screens' items can share.
     private val searchByToolbar = WeakHashMap<Toolbar, ToolbarSearch>()

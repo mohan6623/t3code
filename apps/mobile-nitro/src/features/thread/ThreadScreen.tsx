@@ -171,6 +171,7 @@ import { Composer, insertComposerCitation, useComposerQuoteLocked } from "./Comp
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
 import { useThreadGitMenu } from "./git/useThreadGitMenu.ts";
+import { showThreadDetails, withThreadDetails } from "./threadDetails.ts";
 import { useThreadTitleMenu } from "./useThreadTitleMenu.ts";
 import { LinkedThreadScreen } from "./LinkedThreadScreen.tsx";
 import { threadLinkStep } from "./messageLinks.ts";
@@ -504,7 +505,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const thread = useAtomValue(environmentThreadDetails.threadOutlineAtom(threadRef));
   const syncingMessages = useSyncingMessages(threadRef, thread !== null);
   const shell = useAtomValue(environmentThreadShells.quietThreadShellAtom(threadRef));
-  const titleMenu = useThreadTitleMenu(environmentId, inspectorPreview ? null : shell);
+  const titleActions = useThreadTitleMenu(environmentId, inspectorPreview ? null : shell);
   const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
   const requests = useAtomValue(environmentThreadDetails.pendingRequestsAtom(threadRef));
   const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
@@ -1263,6 +1264,21 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
     (syncingMessages
       ? m(msg("Syncing messages…"))
       : [usageLeft?.tightest, projectTitle, environmentLabel].filter(Boolean).join(" · "));
+  const titleMenu =
+    shell === null || inspectorPreview !== undefined
+      ? titleActions
+      : withThreadDetails(
+          titleActions,
+          () =>
+            void showThreadDetails({
+              thread: shell,
+              projectTitle,
+              machine: environmentLabel,
+              folder: cwd,
+              usage: usageLeft?.summary ?? null,
+              canRename: canOperate,
+            }),
+        );
   const header =
     titleMenu && Platform.OS === "ios" && !posture.startsWith("duo")
       ? iosThreadMenuTitle(

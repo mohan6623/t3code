@@ -1,8 +1,10 @@
 package com.margelo.nitro.app.t3uikit
 
 import android.content.Context
-import android.content.res.Configuration
-import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -12,6 +14,7 @@ import android.widget.ImageView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
+import com.margelo.nitro.navigation.AndroidNavigationChrome
 import com.margelo.nitro.renderer.AndroidHost
 import com.margelo.nitro.renderer.EndAnchoredList
 import com.margelo.nitro.renderer.HybridListView
@@ -58,6 +61,15 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
   private val scrollToEndMarginPx = (16 * density).roundToInt()
   private val scrollToEndButton = makeScrollToEndButton(context)
   private var scrollToEndShown = false
+  // Fork: the chat fades out behind the button, which would otherwise cover the ends of messages.
+  private val bandPaint = Paint()
+  private val bandGapPx = (8 * density).roundToInt()
+  private val bandFadePx = (16 * density).roundToInt()
+  private var bandColor: Int? = null
+  private var bandTop = -1
+  private var bandBottom = 0
+  private var listChild: View? = null
+  private val chromeListener: () -> Unit = { styleScrollToEndButton() }
 
   private var imeWindowPx = 0
   private var navWindowPx = 0
@@ -82,7 +94,10 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
     }
 
   init {
+    styleScrollToEndButton()
     addView(scrollToEndButton)
+    // The band shares the button's opacity and is drawn here, not by the button.
+    scrollToEndButton.animate().setUpdateListener { invalidate() }
     scrollToEndButton.setOnClickListener {
       boundList?.scrollToEnd(animated = true)
     }
@@ -106,29 +121,56 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
     )
   }
 
-  private fun makeScrollToEndButton(context: Context): ImageButton {
-    val isDark =
-      (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-        Configuration.UI_MODE_NIGHT_YES
-    val bg = GradientDrawable().apply {
-      shape = GradientDrawable.OVAL
-      setColor(if (isDark) 0xFF1F1F23.toInt() else 0xFFFFFFFF.toInt())
-      setStroke((1 * density).roundToInt().coerceAtLeast(1), if (isDark) 0xFF3F3F46.toInt() else 0xFFE4E4E7.toInt())
-    }
-    return ImageButton(context).apply {
-      background = bg
+  private fun makeScrollToEndButton(context: Context): ImageButton =
+    ImageButton(context).apply {
       scaleType = ImageView.ScaleType.CENTER_INSIDE
       elevation = 6f * density
       alpha = 0f
       visibility = View.GONE
       contentDescription = "Scroll to bottom"
-      val iconRes = context.resources.getIdentifier("ic_t3_arrow_down", "drawable", context.packageName)
-      if (iconRes != 0) {
-        val drawable = context.resources.getDrawable(iconRes, context.theme)?.mutate()
-        drawable?.setTint(if (isDark) 0xFFFAFAFA.toInt() else 0xFF18181B.toInt())
-        setImageDrawable(drawable)
-      }
     }
+
+  // Fork: follows the app's theme, which can differ from the phone's and change while this shows.
+  private fun styleScrollToEndButton() {
+    val isDark = AndroidNavigationChrome.paletteFor(context).dark
+    scrollToEndButton.background = GradientDrawable().apply {
+      shape = GradientDrawable.OVAL
+      setColor(if (isDark) 0xFF1F1F23.toInt() else 0xFFFFFFFF.toInt())
+      setStroke((1 * density).roundToInt().coerceAtLeast(1), if (isDark) 0xFF3F3F46.toInt() else 0xFFE4E4E7.toInt())
+    }
+    val iconRes = context.resources.getIdentifier("ic_t3_arrow_down", "drawable", context.packageName)
+    if (iconRes != 0) {
+      val drawable = context.resources.getDrawable(iconRes, context.theme)?.mutate()
+      drawable?.setTint(if (isDark) 0xFFFAFAFA.toInt() else 0xFF18181B.toInt())
+      scrollToEndButton.setImageDrawable(drawable)
+    }
+    invalidate()
+  }
+
+  override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
+    val more = super.drawChild(canvas, child, drawingTime)
+    if (child === listChild) drawScrollToEndBand(canvas)
+    return more
+  }
+
+  private fun drawScrollToEndBand(canvas: Canvas) {
+    val opacity = scrollToEndButton.alpha
+    if (scrollToEndButton.visibility != View.VISIBLE || opacity <= 0f || bandBottom <= 0) return
+    val top = scrollToEndButton.top - bandGapPx - bandFadePx
+    val color =
+      (background as? GradientDrawable)?.color?.defaultColor
+        ?: AndroidNavigationChrome.paletteFor(context).screenBg
+    if (color != bandColor || top != bandTop) {
+      bandColor = color
+      bandTop = top
+      // Clamps to the solid color below the fade.
+      bandPaint.shader = LinearGradient(
+        0f, top.toFloat(), 0f, (top + bandFadePx).toFloat(),
+        color and 0x00FFFFFF, color, Shader.TileMode.CLAMP,
+      )
+    }
+    bandPaint.alpha = (opacity * 255).roundToInt()
+    canvas.drawRect(0f, top.toFloat(), width.toFloat(), bandBottom.toFloat(), bandPaint)
   }
 
   private fun setScrollToEndVisible(show: Boolean) {
@@ -141,6 +183,7 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
     } else {
       scrollToEndButton.animate().alpha(0f).setDuration(120).withEndAction {
         if (!scrollToEndShown) scrollToEndButton.visibility = View.GONE
+        invalidate()
       }.start()
     }
   }
@@ -179,6 +222,15 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
     return (imeWindowPx - belowView - lowestGap + (8 * density).roundToInt()).coerceAtLeast(0)
   }
 
+  private fun findListChild(): View? {
+    for (i in 0 until childCount) {
+      val child = getChildAt(i)
+      if (child is HybridListView.ListViewShell) return child
+      if (child is ViewGroup && findEndAnchoredList(child) != null) return child
+    }
+    return null
+  }
+
   private fun findEndAnchoredList(root: ViewGroup): EndAnchoredList? {
     for (i in 0 until root.childCount) {
       val child = root.getChildAt(i)
@@ -196,6 +248,7 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
 
   private fun syncBoundList() {
     val found = findEndAnchoredList(this)
+    listChild = findListChild()
     if (found !== boundList) {
       boundList?.setOnScrollDistanceFromEndChanged(null)
       boundList = found
@@ -250,6 +303,8 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
       MeasureSpec.makeMeasureSpec(scrollToEndSizePx, MeasureSpec.EXACTLY),
     )
     scrollToEndButton.layout(left, top, left + scrollToEndSizePx, top + scrollToEndSizePx)
+    bandBottom = height - listBottom
+    if (scrollToEndShown) invalidate()
     if (indexOfChild(scrollToEndButton) != childCount - 1) {
       scrollToEndButton.bringToFront()
     }
@@ -257,8 +312,15 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
+    AndroidNavigationChrome.addListener(chromeListener)
+    styleScrollToEndButton()
     ViewCompat.requestApplyInsets(this)
     post { applyInsetsToChildren() }
+  }
+
+  override fun onDetachedFromWindow() {
+    AndroidNavigationChrome.removeListener(chromeListener)
+    super.onDetachedFromWindow()
   }
 
   override fun onViewAdded(child: View?) {

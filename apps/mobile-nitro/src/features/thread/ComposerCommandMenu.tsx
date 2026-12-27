@@ -83,7 +83,7 @@ import { ScrollView, ScrollViewContent, Text, View } from "nitro-ui-renderer";
 
 import { openModelPicker, useThreadPicks } from "../modelPicker/ModelPicker.tsx";
 import type { ModelOption } from "../modelPicker/modelOptions.ts";
-import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
+import { ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
 import { pullRequestStatus, toneColor } from "../pull-requests/pullRequestPresentation.ts";
 import { type MessageResolver, useMessages } from "../../i18n/messages.ts";
 import { openAppLink } from "../../navigation/rootNavigation.ts";
@@ -659,7 +659,12 @@ function ItemIcon(props: { readonly item: CommandItem; readonly theme: Theme }) 
   const { item, theme } = props;
   if (item.type === "model") {
     return (
-      <ProviderIcon driver={item.option.driver} iconUrl={item.option.providerIconUrl} size={16} />
+      <ProviderInstanceIcon
+        {...item.option.providerBadge}
+        driver={item.option.driver}
+        iconUrl={item.option.providerIconUrl}
+        size={16}
+      />
     );
   }
   if (item.type === "pull-request") {

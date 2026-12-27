@@ -86,7 +86,8 @@ import {
   optionDescriptors,
   withOption,
 } from "./modelOptions.ts";
-import { ProviderIcon } from "./ProviderIcon.tsx";
+import { type ProviderBadge, sameProviderBadge } from "./providerBadge.ts";
+import { ProviderInstanceIcon } from "./ProviderIcon.tsx";
 
 type ThreadRef = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 export type DraftModelPickerTarget = {
@@ -176,6 +177,7 @@ export function useModelSummary(ref: ThreadRef) {
   return {
     driver: current?.driver ?? null,
     iconUrl: current?.providerIconUrl ?? null,
+    badge: current?.providerBadge ?? null,
     label: current?.shortName ?? selection?.model ?? m(msg("Model")),
     effortLabel: getProviderOptionCurrentLabel(effort, selection),
   };
@@ -187,6 +189,7 @@ type RailRowMap = {
     readonly title: string;
     readonly driver: string | null;
     readonly iconUrl: string | null;
+    readonly badge: ProviderBadge | null;
     readonly selected: boolean;
   };
 };
@@ -196,6 +199,7 @@ type MainRowMap = {
     readonly title: string;
     readonly driver: string | null;
     readonly iconUrl: string | null;
+    readonly badge: ProviderBadge | null;
     readonly icon: string | null;
   };
   model: {
@@ -258,18 +262,20 @@ function RailItemView(props: RailRowMap["rail"]) {
           cornerCurve: "continuous",
         }}
       >
-        {props.driver === null ? (
+        {props.driver === null || props.badge === null ? (
           <Icon
             name="star.fill"
             size={20}
             color={props.selected ? theme.foreground : theme.secondary}
           />
         ) : (
-          <ProviderIcon
+          <ProviderInstanceIcon
+            {...props.badge}
             driver={props.driver}
             iconUrl={props.iconUrl}
             size={24}
             opacity={props.selected ? 1 : 0.72}
+            surfaceColor={props.selected ? theme.groupedCard : theme.screen}
           />
         )}
       </Pressable>
@@ -296,8 +302,13 @@ function SectionHeaderView(props: MainRowMap["header"]) {
       }}
     >
       {props.icon !== null ? <Icon name={props.icon} size={13} color={theme.secondary} /> : null}
-      {props.driver !== null ? (
-        <ProviderIcon driver={props.driver} iconUrl={props.iconUrl} size={15} />
+      {props.driver !== null && props.badge !== null ? (
+        <ProviderInstanceIcon
+          {...props.badge}
+          driver={props.driver}
+          iconUrl={props.iconUrl}
+          size={15}
+        />
       ) : null}
       <Text
         fontSize={13}
@@ -339,10 +350,12 @@ function ModelRowView(props: MainRowMap["model"]) {
           }}
         >
           {props.showProvider ? (
-            <ProviderIcon
+            <ProviderInstanceIcon
+              {...props.option.providerBadge}
               driver={props.option.driver}
               iconUrl={props.option.providerIconUrl}
               size={20}
+              surfaceColor={props.selected ? theme.groupedCard : theme.screen}
             />
           ) : null}
           <View layout={{ flex: 1, paddingTop: 6, paddingBottom: 6, gap: 2 }}>
@@ -841,6 +854,7 @@ function ModelPickerContent() {
             left.data.title === right.data.title &&
             left.data.driver === right.data.driver &&
             left.data.iconUrl === right.data.iconUrl &&
+            sameProviderBadge(left.data.badge, right.data.badge) &&
             left.data.selected === right.data.selected,
         },
       }),
@@ -854,12 +868,14 @@ function ModelPickerContent() {
             left.data.title === right.data.title &&
             left.data.driver === right.data.driver &&
             left.data.iconUrl === right.data.iconUrl &&
+            sameProviderBadge(left.data.badge, right.data.badge) &&
             left.data.icon === right.data.icon,
           model: (left, right) =>
             left.data.option.key === right.data.option.key &&
             left.data.option.label === right.data.option.label &&
             left.data.option.providerLabel === right.data.option.providerLabel &&
             left.data.option.providerIconUrl === right.data.option.providerIconUrl &&
+            sameProviderBadge(left.data.option.providerBadge, right.data.option.providerBadge) &&
             left.data.option.isDefault === right.data.option.isDefault &&
             left.data.option.isLegacy === right.data.option.isLegacy &&
             left.data.option.notice === right.data.option.notice &&
@@ -910,6 +926,7 @@ function ModelPickerContent() {
         title: m(msg({ context: "section heading for favorite models" })`Favorites`),
         driver: null,
         iconUrl: null,
+        badge: null,
         selected: rail === "favorites",
       },
     },
@@ -921,6 +938,7 @@ function ModelPickerContent() {
         title: group.providerLabel,
         driver: group.driver as string | null,
         iconUrl: group.providerIconUrl,
+        badge: group.providerBadge,
         selected: rail === group.providerKey,
       },
     })),
@@ -951,6 +969,7 @@ function ModelPickerContent() {
           title: m(msg({ context: "section heading for favorite models" })`Favorites`),
           driver: null,
           iconUrl: null,
+          badge: null,
           icon: "star.fill",
         },
       });
@@ -962,6 +981,7 @@ function ModelPickerContent() {
           title: activeGroup.providerLabel,
           driver: activeGroup.driver,
           iconUrl: activeGroup.providerIconUrl,
+          badge: activeGroup.providerBadge,
           icon: null,
         },
       });

@@ -99,7 +99,7 @@ import {
   findModelOption,
   isModelSelectionUnavailable,
 } from "../modelPicker/modelOptions.ts";
-import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
+import { ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
 import type { DetailRoutes } from "../../routes.ts";
 import {
   addPastedImages,
@@ -369,7 +369,8 @@ function ComposerSurface(props: { readonly radius: number; readonly children: Re
         cornerRadius: props.radius,
         ...(Platform.OS === "android"
           ? {
-              background: theme.composerSurface,
+              // Fork: Android has no blur, so a see-through pill mixes the chat into the draft.
+              background: theme.groupedCard,
               borderWidth: 1,
               borderColor: theme.composerBorder,
             }
@@ -394,6 +395,44 @@ function ComposerSurface(props: { readonly radius: number; readonly children: Re
     </View>
   );
 }
+
+/**
+ * Fork: hides the chat behind the composer and in the gap under it, fading out above. Android
+ * draws no blur there, so rows showed through the notices, the draft and the bottom gap.
+ */
+function ComposerBackdrop(props: {
+  readonly left: number;
+  readonly right: number;
+  readonly bottom: number;
+}) {
+  const theme = useTheme();
+  if (Platform.OS !== "android") return null;
+  const edges = { left: -props.left, right: -props.right } as const;
+  return (
+    <>
+      <View
+        isUserInteractionEnabled={false}
+        layout={{ position: "absolute", ...edges, top: -BACKDROP_FADE, height: BACKDROP_FADE }}
+        style={{
+          background: {
+            type: "linear-gradient",
+            colors: [theme.screenClear, theme.screen],
+            start: { x: 0.5, y: 0 },
+            end: { x: 0.5, y: 1 },
+          },
+        }}
+      />
+      <View
+        isUserInteractionEnabled={false}
+        layout={{ position: "absolute", ...edges, top: 0, bottom: -props.bottom }}
+        style={{ background: theme.screen }}
+      />
+    </>
+  );
+}
+
+// The list ends 12 points above the composer, so a chat at rest sits clear of the fade.
+const BACKDROP_FADE = 12;
 
 const LEVEL_PILL_WIDTH = 160;
 const LEVEL_PILL_HEIGHT = 36;
@@ -518,8 +557,14 @@ function ModelChip(props: { readonly threadRef: ScopedThreadRef; readonly compac
         minWidth: 0,
       }}
     >
-      {summary.driver === null ? null : (
-        <ProviderIcon driver={summary.driver} iconUrl={summary.iconUrl} size={16} />
+      {summary.driver === null || summary.badge === null ? null : (
+        <ProviderInstanceIcon
+          {...summary.badge}
+          driver={summary.driver}
+          iconUrl={summary.iconUrl}
+          size={16}
+          surfaceColor={theme.groupedCard}
+        />
       )}
       {props.compact ? null : (
         <Text
@@ -619,6 +664,8 @@ export const Composer = memo(function Composer(props: {
   /** Shown above the draft, like apps/mobile's new-task context controls. */
   readonly accessory?: React.ReactNode;
   readonly onFocusChange?: (focused: boolean) => void;
+  /** Fork: when the thread's menu last asked for the usage card; a new time opens it. */
+  readonly usageRequestedAt?: number | null;
   /** Runs on each edit of the message. */
   readonly onEdit?: () => void;
   /** An existing thread's run: Stop, Resume, the send-mode menu and approvals a send declines. */
@@ -694,6 +741,12 @@ export const Composer = memo(function Composer(props: {
   const [trigger, setTrigger] = useState<ComposerTrigger | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [usageOpenedAt, setUsageOpenedAt] = useState<number | null>(null);
+  const usageRequestedAt = props.usageRequestedAt ?? null;
+  const [seenUsageRequest, setSeenUsageRequest] = useState(usageRequestedAt);
+  if (usageRequestedAt !== seenUsageRequest) {
+    setSeenUsageRequest(usageRequestedAt);
+    setUsageOpenedAt(usageRequestedAt);
+  }
   const [resuming, setResuming] = useState(false);
   const [uploading, setUploading] = useState(false);
   // The handed-off text stays visible; this keeps it from being sent again or edited into the
@@ -1908,6 +1961,7 @@ export const Composer = memo(function Composer(props: {
       }}
       layout={outerLayout}
     >
+      <ComposerBackdrop left={sides.left + 12} right={sides.right + 12} bottom={composerBottom} />
       <ComposerCommandMenu
         threadRef={props.threadRef}
         draftKey={draftKey}

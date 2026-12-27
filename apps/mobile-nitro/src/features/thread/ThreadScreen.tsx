@@ -175,6 +175,7 @@ import { useThreadTitleMenu } from "./useThreadTitleMenu.ts";
 import { LinkedThreadScreen } from "./LinkedThreadScreen.tsx";
 import { threadLinkStep } from "./messageLinks.ts";
 import { ProviderSubagentBar } from "./ProviderSubagentBar.tsx";
+import { useThreadUsageLeft } from "./threadUsageLeft.ts";
 import { PendingApprovalCard } from "./RequestCards.tsx";
 import {
   ThreadAgentsScreen,
@@ -776,6 +777,20 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   }
   const showBackgroundWork = useCallback(() => setAccessory("background"), []);
   const hideAccessory = useCallback(() => setAccessory(null), []);
+  const usageLeft = useThreadUsageLeft(threadRef);
+  const [usageRequestedAt, setUsageRequestedAt] = useState<number | null>(null);
+  const usageMenuItems =
+    usageLeft === null || !hasComposer
+      ? []
+      : [
+          {
+            id: "thread-usage-limits",
+            title: m(msg("Usage limits")),
+            icon: "chart.bar.xaxis",
+            ...(usageLeft.summary === null ? {} : { subtitle: usageLeft.summary }),
+            onPress: () => setUsageRequestedAt(Date.now()),
+          },
+        ];
   const activityMenuItems = [
     ...(canShowSideChats
       ? [
@@ -1242,13 +1257,12 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
 
   const title = shell?.title ?? params.title;
   // A running git action shows here, like apps/mobile's progress toast.
+  // Fork: the usage left leads, so a long project name cannot push it out of the bar.
   const subtitle =
     gitMenu.busy ??
     (syncingMessages
       ? m(msg("Syncing messages…"))
-      : environmentLabel !== undefined
-        ? `${projectTitle} · ${environmentLabel}`
-        : projectTitle);
+      : [usageLeft?.tightest, projectTitle, environmentLabel].filter(Boolean).join(" · "));
   const header =
     titleMenu && Platform.OS === "ios" && !posture.startsWith("duo")
       ? iosThreadMenuTitle(
@@ -1392,7 +1406,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                     id: "git",
                     title: gitMenu.title,
                     icon: "point.topleft.down.curvedto.point.bottomright.up",
-                    items: [...gitMenu.items, ...threadMenuItems],
+                    items: [...usageMenuItems, ...gitMenu.items, ...threadMenuItems],
                   },
                   ...(terminalMenuItems.length === 0
                     ? []
@@ -1527,6 +1541,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             workspaceMissing={missingWorkspace !== null}
             run={composerRun}
             accessory={composerAccessory}
+            usageRequestedAt={usageRequestedAt}
           />
         )}
       </KeyboardInset>

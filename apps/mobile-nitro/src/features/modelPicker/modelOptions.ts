@@ -10,6 +10,8 @@ import type { ServerConfig } from "@t3tools/contracts/server";
 import { resolveReportedProviderEnabled } from "@t3tools/contracts/settings";
 import { getProviderOptionDescriptors } from "@t3tools/shared/model";
 
+import { type ProviderBadge, resolveProviderBadge } from "./providerBadge.ts";
+
 export type ModelOption = {
   readonly key: string;
   readonly label: string;
@@ -17,6 +19,7 @@ export type ModelOption = {
   readonly providerKey: string;
   readonly providerLabel: string;
   readonly providerIconUrl: string | null;
+  readonly providerBadge: ProviderBadge;
   readonly driver: string;
   readonly isDefault: boolean;
   readonly isLegacy: boolean;
@@ -31,6 +34,7 @@ export type ProviderGroup = {
   readonly providerKey: string;
   readonly providerLabel: string;
   readonly providerIconUrl: string | null;
+  readonly providerBadge: ProviderBadge;
   readonly driver: string;
   readonly models: ReadonlyArray<ModelOption>;
 };
@@ -118,6 +122,7 @@ function computeModelOptions(
   projectId: ProjectId | null,
 ): ReadonlyArray<ModelOption> {
   const options = new Map<string, ModelOption>();
+  if (config === null) return [];
   const usable = (provider: Provider) =>
     (!isProviderDriverKind(provider.driver) ||
       isManagedDriverAllowed(config?.managedPolicy, provider.driver)) &&
@@ -128,8 +133,9 @@ function computeModelOptions(
     provider.auth.status !== "unauthenticated" &&
     !(provider.driver === "antigravity" && provider.availability === "unavailable");
 
-  for (const provider of config?.providers ?? []) {
+  for (const provider of config.providers) {
     if (!usable(provider)) continue;
+    const providerBadge = resolveProviderBadge(config, provider);
     const providerLabel = resolveProviderInstanceDisplayName({
       instanceId: provider.instanceId,
       driver: provider.driver,
@@ -161,6 +167,7 @@ function computeModelOptions(
         providerKey: provider.instanceId,
         providerLabel,
         providerIconUrl: provider.iconUrl ?? null,
+        providerBadge,
         driver: provider.driver,
         isDefault: model.isDefault === true,
         isLegacy: model.isLegacy === true,
@@ -185,6 +192,7 @@ export function groupByProvider(options: ReadonlyArray<ModelOption>): ReadonlyAr
         providerKey: option.providerKey,
         providerLabel: option.providerLabel,
         providerIconUrl: option.providerIconUrl,
+        providerBadge: option.providerBadge,
         driver: option.driver,
         models: [option],
       });

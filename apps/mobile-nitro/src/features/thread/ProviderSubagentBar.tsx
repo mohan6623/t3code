@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import {
   formatProviderSubagentStatus,
@@ -5,6 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { isOrchestrationV2WorkActive } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { msg } from "gt-i18n";
 import { type StackNavigationProp, useNavigation } from "nitro-ui-navigation";
 import { MaskedView, Text, View } from "nitro-ui-renderer";
@@ -12,9 +14,11 @@ import { MaskedView, Text, View } from "nitro-ui-renderer";
 import { useMessages } from "../../i18n/messages.ts";
 import { useSecondClock } from "../../lib/useSecondClock.ts";
 import type { DetailRoutes } from "../../routes.ts";
+import { serverEnvironment } from "../../state/server.ts";
 import { Button } from "../../ui/Button.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
+import { resolveProviderBadge } from "../modelPicker/providerBadge.ts";
+import { ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
 import { ReadOnlyComposerBar } from "./ReadOnlyComposerBar.tsx";
 
 /**
@@ -22,7 +26,7 @@ import { ReadOnlyComposerBar } from "./ReadOnlyComposerBar.tsx";
  * threads, showing model/status, an optional "Work" inspector sheet, and "Open parent".
  */
 export function ProviderSubagentBar(props: {
-  readonly provider: { readonly driver: string; readonly iconUrl?: string | undefined } | null;
+  readonly provider: ServerProvider | null;
   readonly modelLabel: string;
   readonly effortLabel: string | null;
   readonly environmentId: EnvironmentId;
@@ -35,6 +39,7 @@ export function ProviderSubagentBar(props: {
   const m = useMessages();
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const { status } = props;
+  const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
   const live = status !== null && isOrchestrationV2WorkActive(status.status);
   const nowMs = toServerClock(props.environmentId, useSecondClock(live));
   const visibleStatus = formatProviderSubagentStatus(status, nowMs, m);
@@ -46,8 +51,9 @@ export function ProviderSubagentBar(props: {
     <ReadOnlyComposerBar>
       <View layout={{ flex: 1, minWidth: 0, gap: 2 }}>
         <View layout={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
-          {props.provider ? (
-            <ProviderIcon
+          {props.provider && config ? (
+            <ProviderInstanceIcon
+              {...resolveProviderBadge(config, props.provider)}
               driver={props.provider.driver}
               iconUrl={props.provider.iconUrl}
               size={16}

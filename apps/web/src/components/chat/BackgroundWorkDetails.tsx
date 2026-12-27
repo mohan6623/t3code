@@ -1,3 +1,4 @@
+import { toServerClock } from "@t3tools/client-runtime/clock";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2PendingBackgroundTask,
@@ -97,8 +98,9 @@ function withTurnItemDetails(
 }
 
 /** Whole seconds, ticking; mounted only inside the open popover. */
-function RunningFor(props: { readonly startedAt: number }) {
-  const elapsed = Math.floor((useNowSecond() - props.startedAt) / 1_000) * 1_000;
+function RunningFor(props: { readonly environmentId: EnvironmentId; readonly startedAt: number }) {
+  const now = toServerClock(props.environmentId, useNowSecond());
+  const elapsed = Math.floor((now - props.startedAt) / 1_000) * 1_000;
   return <>{formatDuration(Math.max(1_000, elapsed))}</>;
 }
 
@@ -223,7 +225,11 @@ export function BackgroundWorkDetails(props: {
           />
         ) : (
           <>
-            <BackgroundWorkList items={items} onSelect={setSelectedTaskId} />
+            <BackgroundWorkList
+              environmentId={props.environmentId}
+              items={items}
+              onSelect={setSelectedTaskId}
+            />
             {watches.length > 0 ? (
               <WatchedPullRequests threadRef={parentRef} tasks={watches} onClose={close} />
             ) : null}
@@ -235,6 +241,7 @@ export function BackgroundWorkDetails(props: {
 }
 
 function BackgroundWorkList(props: {
+  readonly environmentId: EnvironmentId;
   readonly items: ReadonlyArray<PendingBackgroundWorkItem>;
   readonly onSelect: (taskId: string) => void;
 }) {
@@ -277,7 +284,10 @@ function BackgroundWorkList(props: {
                       </span>
                       {item.startedAt === undefined ? null : (
                         <span className="shrink-0 text-muted-foreground tabular-nums">
-                          <RunningFor startedAt={item.startedAt} />
+                          <RunningFor
+                            environmentId={props.environmentId}
+                            startedAt={item.startedAt}
+                          />
                         </span>
                       )}
                       <RunningDot />
@@ -359,7 +369,7 @@ function BackgroundWorkItemDetails(props: {
               <T>
                 for{" "}
                 <Var>
-                  <RunningFor startedAt={item.startedAt} />
+                  <RunningFor environmentId={props.environmentId} startedAt={item.startedAt} />
                 </Var>{" "}
                 · since{" "}
                 <Var>

@@ -5,7 +5,11 @@ import "~/index.css";
 
 import { render } from "../../../test/render";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "./menu";
-import { Sidebar, SidebarProvider, SidebarTrigger } from "./sidebar";
+import { Sidebar, SidebarProvider, SidebarTrigger, useSidebar } from "./sidebar";
+
+function SidebarLayoutProbe() {
+  return <p>{useSidebar().isMobile ? "Narrow layout" : "Wide layout"}</p>;
+}
 
 function PeekHarness() {
   return (
@@ -101,4 +105,25 @@ it("restores collapsed and expanded desktop state after remounting", async () =>
     .element(screen.getByRole("button", { name: "Toggle Sidebar" }))
     .toHaveAttribute("aria-pressed", "true");
   localStorage.removeItem(storageKey);
+});
+
+it("does not reopen the narrow sidebar after the window was widened", async () => {
+  await page.viewport(504, 892);
+  await using screen = await render(
+    <SidebarProvider>
+      <SidebarTrigger />
+      <SidebarLayoutProbe />
+    </SidebarProvider>,
+    { router: false /* no routes involved */ },
+  );
+  const trigger = screen.getByRole("button", { name: "Toggle Sidebar" });
+  await expect.element(trigger).toHaveAttribute("aria-pressed", "false");
+  await userEvent.click(trigger);
+  await expect.element(trigger).toHaveAttribute("aria-pressed", "true");
+
+  await page.viewport(1440, 900);
+  await expect.element(screen.getByText("Wide layout")).toBeVisible();
+  await page.viewport(504, 892);
+  await expect.element(screen.getByText("Narrow layout")).toBeVisible();
+  await expect.element(trigger).toHaveAttribute("aria-pressed", "false");
 });

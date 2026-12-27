@@ -222,7 +222,6 @@ export function MediaActions({
   const showMenu = async (position: { x: number; y: number }, menuSource: ContextMenuSource) => {
     const api = readLocalApi();
     if (!api || menuOpen.current) return;
-    menuOpen.current = true;
     setTooltipOpen(false);
     let failureTitle = m(msg("Could not open media menu"));
     const result = await settlePromise(async () => {
@@ -257,7 +256,10 @@ export function MediaActions({
         items.push({ id: "copy-file", label: m(msg("Copy file")), disabled: !canSave });
       }
 
-      const action = await api.contextMenu.show(items, position, menuSource);
+      menuOpen.current = true;
+      const action = await api.contextMenu.show(items, position, menuSource).finally(() => {
+        menuOpen.current = false;
+      });
       if (!action) return;
       failureTitle =
         action === "copy-full-path"
@@ -313,7 +315,6 @@ export function MediaActions({
         }),
       );
     }
-    menuOpen.current = false;
   };
 
   return (

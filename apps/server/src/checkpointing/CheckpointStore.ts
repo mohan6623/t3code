@@ -118,6 +118,12 @@ export class CheckpointStore extends Context.Service<
       input: Omit<RestoreCheckpointInput, "fallbackToHead">,
     ) => Effect.Effect<boolean, CheckpointStoreError>;
 
+    readonly markCheckpointScope: (
+      input: Parameters<VcsCheckpointOps["markCheckpointScope"]>[0] & {
+        readonly excludePaths?: ReadonlyArray<string>;
+      },
+    ) => Effect.Effect<void, CheckpointStoreError>;
+
     readonly copyCheckpointRef: VcsCheckpointOps["copyCheckpointRef"];
 
     readonly copyCheckpointRefIfUnchanged: VcsCheckpointOps["copyCheckpointRefIfUnchanged"];
@@ -274,6 +280,7 @@ export const make = Effect.gen(function* () {
           ...(input.onStagingTimeout === undefined
             ? {}
             : { onStagingTimeout: input.onStagingTimeout }),
+          ...(input.anySize ? { anySize: true } : {}),
         });
       }),
     );
@@ -303,6 +310,23 @@ export const make = Effect.gen(function* () {
       (target) => hasRefIn(target, input.checkpointRef),
     );
     return found.every(Boolean);
+  });
+
+  const markCheckpointScope: CheckpointStore["Service"]["markCheckpointScope"] = Effect.fn(
+    "CheckpointStore.markCheckpointScope",
+  )(function* (input) {
+    // Fork: `hasCheckpointRef` finds a mark only when every repository has it.
+    yield* forEachTarget(yield* resolveTargets(input.cwd, input.excludePaths), (target) =>
+      resolveCheckpoints(target.cwd).pipe(
+        Effect.flatMap((checkpoints) =>
+          checkpoints.markCheckpointScope({
+            cwd: target.cwd,
+            checkpointRef: input.checkpointRef,
+            markRef: input.markRef,
+          }),
+        ),
+      ),
+    );
   });
 
   const copyCheckpointRef: CheckpointStore["Service"]["copyCheckpointRef"] = Effect.fn(
@@ -515,6 +539,7 @@ export const make = Effect.gen(function* () {
     resolveCleanHead,
     captureHeadCheckpoint,
     hasCheckpointRef,
+    markCheckpointScope,
     copyCheckpointRef,
     copyCheckpointRefIfUnchanged,
     prepareRestore,

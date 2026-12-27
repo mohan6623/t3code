@@ -155,6 +155,16 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
           checkpointRef: toCheckpointRef,
         });
 
+        const markRef = checkpointRefForThreadTurn(threadId, 2);
+        yield* checkpointStore.markCheckpointScope({
+          cwd: workspace,
+          checkpointRef: toCheckpointRef,
+          markRef,
+        });
+        expect(
+          yield* checkpointStore.hasCheckpointRef({ cwd: workspace, checkpointRef: markRef }),
+        ).toBe(true);
+
         const numstat = yield* checkpointStore.diffCheckpoints({
           cwd: workspace,
           fromCheckpointRef,
@@ -1011,6 +1021,11 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
         const copy = { cwd: tmp, fromCheckpointRef: captured };
 
         yield* checkpointStore.captureCheckpoint({ cwd: tmp, checkpointRef: captured });
+        yield* checkpointStore.markCheckpointScope({
+          cwd: tmp,
+          checkpointRef: captured,
+          markRef: ref("mark"),
+        });
         yield* checkpointStore.captureHeadCheckpoint({ cwd: tmp, checkpointRef: ref("2"), head });
         expect(
           yield* checkpointStore.copyCheckpointRef({ ...copy, toCheckpointRef: ref("3") }),
@@ -1023,7 +1038,7 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
         ).toBe(true);
         yield* checkpointStore.deleteCheckpointRefs({
           cwd: tmp,
-          checkpointRefs: [captured, ref("2")],
+          checkpointRefs: [captured, ref("2"), ref("mark")],
         });
         // An invalid name aborts the batch, so the others are deleted one by one.
         yield* checkpointStore.deleteCheckpointRefs({

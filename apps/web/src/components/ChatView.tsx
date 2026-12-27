@@ -454,10 +454,7 @@ import {
   latestProviderTurnTokenUsage,
   resumeCompactionAvailableAtMs,
 } from "@t3tools/client-runtime/state/context-window";
-import {
-  MOBILE_COMPOSER_VIEW_TRANSITION_NAME,
-  MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME,
-} from "./chat/draftHeroTransition";
+import { MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME } from "./chat/draftHeroTransition";
 import {
   buildLocalDraftThread,
   deriveCommittedServerUserMessageIds,
@@ -2334,48 +2331,6 @@ export default function ChatView(props: ChatViewProps) {
           providerSubagentModels,
           reportedModelSelection,
         );
-  const mountComposerContextStrip =
-    !embedded &&
-    shouldShowComposerContextStrip({
-      isDraftHeroState,
-      persistInActiveThreads: settings.persistComposerContextStrip,
-      hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      isGitRepo: hasGitSurfaces,
-      showEnvironmentIndicator: showComposerEnvironmentIndicator,
-      hostsRestingComposerControls: routeKind === "server",
-    });
-  // Fork: shown whenever mounted, like the model strip, since it always holds
-  // the usage badge. Hiding it when the model controls did not fit changed the
-  // composer's width, which made them fit again, and the strip flickered.
-  const showComposerContextStrip = mountComposerContextStrip;
-  const mountComposerModelStrip =
-    routeKind === "server" && !mountComposerContextStrip && !showProviderSubagentBar;
-  // The strip holds the model controls and usage badge in every composer state.
-  const showComposerModelStrip = mountComposerModelStrip;
-  // Fork: the model strip folds its labels (the usage figures) before the model
-  // controls run out of room, the same way the Git strip does.
-  // Starts whichever strip hosts the model controls.
-  const composerUsageStrip = (
-    <ComposerUsageStrip
-      provider={activeProviderStatus}
-      providers={providerStatuses as ServerProvider[]}
-      environmentId={environmentId}
-      modelSlug={activeThread?.modelSelection.model ?? activeProjectDefaultModelSelection?.model}
-      promptCacheTtlMs={activeThreadLiveTokenUsage?.promptCacheTtlMs}
-      lastRun={activeLatestRun}
-    />
-  );
-  const composerUsageBadge = maximizedComposerShown ? (
-    <>
-      {composerUsageStrip}
-      <MaximizedComposerMinimizeButton
-        shortcutLabel={maximizedComposerShortcutLabel}
-        onMinimize={toggleMaximizedComposerStable}
-      />
-    </>
-  ) : (
-    composerUsageStrip
-  );
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -2944,6 +2899,48 @@ export default function ChatView(props: ChatViewProps) {
     isGitRepo: hasGitSurfaces,
     tracksGitRepositories: worktreeRepositoryChoices.tracksGitRepositories,
   });
+  const mountComposerContextStrip =
+    !embedded &&
+    shouldShowComposerContextStrip({
+      isDraftHeroState,
+      persistInActiveThreads: settings.persistComposerContextStrip,
+      hasActiveProject: activeProject !== null && !showProviderSubagentBar,
+      workspaceModesOffered,
+      showEnvironmentIndicator: showComposerEnvironmentIndicator,
+      hostsRestingComposerControls: routeKind === "server",
+    });
+  // Fork: shown whenever mounted, like the model strip, since it always holds
+  // the usage badge. Hiding it when the model controls did not fit changed the
+  // composer's width, which made them fit again, and the strip flickered.
+  const showComposerContextStrip = mountComposerContextStrip;
+  const mountComposerModelStrip =
+    routeKind === "server" && !mountComposerContextStrip && !showProviderSubagentBar;
+  // The strip holds the model controls and usage badge in every composer state.
+  const showComposerModelStrip = mountComposerModelStrip;
+  // Fork: the model strip folds its labels (the usage figures) before the model
+  // controls run out of room, the same way the Git strip does.
+  // Starts whichever strip hosts the model controls.
+  const composerUsageStrip = (
+    <ComposerUsageStrip
+      provider={activeProviderStatus}
+      providers={providerStatuses as ServerProvider[]}
+      environmentId={environmentId}
+      modelSlug={activeThread?.modelSelection.model ?? activeProjectDefaultModelSelection?.model}
+      promptCacheTtlMs={activeThreadLiveTokenUsage?.promptCacheTtlMs}
+      lastRun={activeLatestRun}
+    />
+  );
+  const composerUsageBadge = maximizedComposerShown ? (
+    <>
+      {composerUsageStrip}
+      <MaximizedComposerMinimizeButton
+        shortcutLabel={maximizedComposerShortcutLabel}
+        onMinimize={toggleMaximizedComposerStable}
+      />
+    </>
+  ) : (
+    composerUsageStrip
+  );
   const rememberedWorktreeRepositories = useRememberedWorktreeRepositories(activeProject ?? null);
   const sendEnvMode = resolveSendEnvMode({
     requestedEnvMode: envMode,
@@ -4180,7 +4177,11 @@ export default function ChatView(props: ChatViewProps) {
       return;
     }
     if (sendEnvMode !== "local") {
-      setDraftThreadContext(composerDraftTarget, { envMode: "local", startFromOrigin: false });
+      setDraftThreadContext(composerDraftTarget, {
+        envMode: "local",
+        startFromOrigin: false,
+        workspaceExplicit: true,
+      });
       return;
     }
     resendAfterWorkLocallyStable();
@@ -4817,12 +4818,12 @@ export default function ChatView(props: ChatViewProps) {
                   ) : null}
                   <div
                     ref={draftHeroComposerAnchorRef}
-                    className="relative z-10"
-                    style={
-                      forceExpandedMobileComposer
-                        ? { viewTransitionName: MOBILE_COMPOSER_VIEW_TRANSITION_NAME }
-                        : undefined
-                    }
+                    className={cn(
+                      "relative z-10",
+                      // Only while the transition runs: the name stops the glass inside from blurring.
+                      forceExpandedMobileComposer &&
+                        "in-data-[mobile-composer-route-transition=true]:[view-transition-name:t3-mobile-composer]",
+                    )}
                   >
                     <ChildThreadApprovals
                       threadRef={activeThreadRef}
@@ -4850,6 +4851,7 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                                 modelLabel={providerSubagentModelLabel}
                                 effortLabel={providerSubagentEffortLabel}
+                                environmentId={environmentId}
                                 status={providerSubagentStatus}
                                 contextWindow={
                                   settings.contextWindowMeterEnabled ? activeContextWindow : null

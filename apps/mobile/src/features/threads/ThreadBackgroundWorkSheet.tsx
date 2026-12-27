@@ -46,8 +46,14 @@ import { ThreadCommandOutput, useCommandOutputStreaming } from "./thread-command
 import { CommandCodeText } from "./thread-work-log";
 import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
-function AgentElapsed({ subagent }: { subagent: Parameters<typeof useSubagentElapsed>[0] }) {
-  const elapsed = useSubagentElapsed(subagent, true);
+function AgentElapsed({
+  environmentId,
+  subagent,
+}: {
+  environmentId: EnvironmentId;
+  subagent: Parameters<typeof useSubagentElapsed>[1];
+}) {
+  const elapsed = useSubagentElapsed(environmentId, subagent, true);
   return elapsed ? (
     <Text className="shrink-0 text-xs tabular-nums text-foreground-muted">{elapsed}</Text>
   ) : null;
@@ -64,7 +70,7 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
   const target = route.params;
   const threadRef = scopeThreadRef(target.environmentId, target.threadId);
   const thread = useAtomValue(environmentThreadShells.threadShellAtom(threadRef));
-  const detail = useAtomValue(environmentThreadDetails.threadAtom(threadRef));
+  const detail = useAtomValue(environmentThreadDetails.quietThreadAtom(threadRef));
   const pendingTasks = thread?.pendingBackgroundTasks ?? [];
   const turnItems = detail?.projection.turnItems ?? [];
   const presentation = presentPendingBackgroundWork(pendingTasks, m);
@@ -193,7 +199,9 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
                           {status}
                         </Text>
                       ) : null}
-                      {agent?.startedAt ? <AgentElapsed subagent={agent} /> : null}
+                      {agent?.startedAt ? (
+                        <AgentElapsed environmentId={target.environmentId} subagent={agent} />
+                      ) : null}
                     </View>
                     {progress && progress !== title ? (
                       <Text numberOfLines={1} className="text-xs text-foreground-muted">
@@ -215,9 +223,10 @@ export function ThreadBackgroundWorkSheet({ route }: StaticScreenProps<Backgroun
                 const showHeader = !!title || item.needsUserAction;
                 // Fork: work with no command row still shows how long it has run.
                 const elapsed = execution?.startedAt ? (
-                  <AgentElapsed subagent={execution} />
+                  <AgentElapsed environmentId={target.environmentId} subagent={execution} />
                 ) : item.startedAt !== undefined ? (
                   <AgentElapsed
+                    environmentId={target.environmentId}
                     subagent={{
                       status: "running",
                       startedAt: DateTime.makeUnsafe(item.startedAt),

@@ -61,6 +61,7 @@ export interface CommandOutputHubShape {
       readonly replace?: boolean | undefined;
       readonly background?: boolean | undefined;
       readonly done?: boolean | undefined;
+      readonly snapshot?: (() => string) | undefined;
     },
   ) => Effect.Effect<void>;
   /** Retains the tail briefly for settlements without output; otherwise rows use persisted output. */
@@ -151,29 +152,28 @@ export const make = Effect.gen(function* () {
       { discard: true },
     );
 
-  const append: CommandOutputHubShape["append"] = ({
-    chunk,
-    replace,
-    background: isBackground,
-    done,
-    ...target
-  }) =>
+  const append: CommandOutputHubShape["append"] = (input) =>
     Effect.suspend(() => {
-      const key = commandKey(target);
-      if (isBackground === true) {
-        setBounded(background, key, { done: done === true }, MAX_FINISHED_COMMANDS);
-        const end = done === true ? finish(target) : Effect.void;
-        if (chunk.length === 0) return end.pipe(Effect.andThen(wakeAll(key, "")));
-        return appendChunk(key, chunk, replace === true).pipe(Effect.andThen(end));
-      }
-      if (chunk.length === 0) return Effect.void;
-      return appendChunk(key, chunk, replace === true);
+      const key = commandKey(input);
+      if (input.background !== true) return appendChunk(key, input);
+      const done = input.done === true;
+      setBounded(background, key, { done }, MAX_FINISHED_COMMANDS);
+      return appendChunk(key, input).pipe(
+        Effect.andThen(done ? finish(input) : Effect.void),
+        // A chunk already woke the viewers; without one they still need to see the state change.
+        Effect.andThen(input.chunk.length === 0 ? wakeAll(key, "") : Effect.void),
+      );
     });
 
-  const appendChunk = (key: string, chunk: string, replace: boolean) =>
+  const appendChunk = (key: string, input: Parameters<CommandOutputHubShape["append"]>[0]) =>
     Effect.suspend(() => {
+      if (input.chunk.length === 0 && !input.replace) return Effect.void;
+      const previous = tails.get(key);
+      const recover = !input.replace && previous === undefined ? input.snapshot : undefined;
+      const replace = input.replace === true || recover !== undefined;
+      const chunk = recover === undefined ? input.chunk : recover();
       const tail = appendTerminalOutput(
-        replace ? EMPTY_TERMINAL_OUTPUT : (tails.get(key) ?? EMPTY_TERMINAL_OUTPUT),
+        replace ? EMPTY_TERMINAL_OUTPUT : (previous ?? EMPTY_TERMINAL_OUTPUT),
         chunk,
       );
       setBounded(tails, key, tail, MAX_LIVE_COMMANDS, (oldest) => {

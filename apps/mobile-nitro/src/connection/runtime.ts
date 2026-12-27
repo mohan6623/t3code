@@ -1,6 +1,7 @@
 import * as ClientState from "@t3tools/client-runtime/state/client-state";
 import { Connection } from "@t3tools/client-runtime/connection";
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
+import * as LinkedAdoption from "@t3tools/client-runtime/state/linkedAdoption";
 import { PullRequestDiffLoader } from "@t3tools/client-runtime/state/pull-requests";
 import { ShellSnapshotLoader } from "@t3tools/client-runtime/state/shell";
 import {
@@ -163,7 +164,8 @@ export const serverConfigOptions = {
 const layerClientState = ClientState.layer();
 
 // Background-work leases ride on the environment connections, like apps/mobile's.
-const layerConnection = layerClientState.pipe(
+const layerConnection = LinkedAdoption.layer.pipe(
+  Layer.provideMerge(layerClientState),
   Layer.provideMerge(
     Layer.mergeAll(
       BackgroundActivity.layerReporter,

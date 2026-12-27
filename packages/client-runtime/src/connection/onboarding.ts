@@ -145,7 +145,7 @@ function differentMachineError(label: string) {
   });
 }
 
-const preparePairingRegistration = Effect.fn(
+export const preparePairingRegistration = Effect.fn(
   "clientRuntime.connection.onboarding.preparePairingRegistration",
 )(function* (input: PairingConnectionInput) {
   const target = yield* resolvePairingTarget(input);
@@ -370,7 +370,9 @@ const pairDirectlyConnection = Effect.fn("clientRuntime.connection.onboarding.pa
 
 const REACHABILITY_TIMEOUT_MS = 6_000;
 
-const reachesEnvironment = Effect.fn("clientRuntime.connection.onboarding.reachesEnvironment")(
+export const reachesEnvironment = Effect.fn(
+  "clientRuntime.connection.onboarding.reachesEnvironment",
+)(
   function* (input: { readonly host: string; readonly environmentId: EnvironmentId }) {
     const httpBaseUrl = yield* Effect.try({
       try: () => normalizeHttpBaseUrl(input.host),

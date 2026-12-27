@@ -9,15 +9,22 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
 import java.io.File
 
 internal object ForkApkInstaller {
   /**
    * Android 12 and later let an app replace itself without asking. Android can still ask, for one
-   * when the last update was under 30 seconds ago; that counts as a failure, and a later run retries.
+   * when the last update was under 30 seconds ago. `onConfirm` shows that question; without it the
+   * question counts as a failure, and a later run retries.
    */
   @RequiresApi(Build.VERSION_CODES.S)
-  fun install(context: Context, apk: File, onDone: (error: String?) -> Unit) {
+  fun install(
+    context: Context,
+    apk: File,
+    onConfirm: ((question: Intent) -> Unit)? = null,
+    onDone: (error: String?) -> Unit
+  ) {
     val installer = context.packageManager.packageInstaller
     installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
 
@@ -31,7 +38,7 @@ internal object ForkApkInstaller {
         apk.inputStream().use { it.copyTo(output) }
         session.fsync(output)
       }
-      session.commit(statusSender(context, sessionId, onDone))
+      session.commit(statusSender(context, sessionId, onConfirm, onDone))
     }
   }
 
@@ -39,6 +46,7 @@ internal object ForkApkInstaller {
   private fun statusSender(
     context: Context,
     sessionId: Int,
+    onConfirm: ((question: Intent) -> Unit)?,
     onDone: (error: String?) -> Unit
   ) = "${context.packageName}.FORK_UPDATE_STATUS.$sessionId".let { action ->
     val receiver = object : BroadcastReceiver() {
@@ -47,6 +55,12 @@ internal object ForkApkInstaller {
           PackageInstaller.EXTRA_STATUS,
           PackageInstaller.STATUS_FAILURE
         )
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION && onConfirm != null) {
+          // The final status arrives here too, once the question is answered.
+          IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
+            ?.let { onConfirm(it) }
+          return
+        }
         context.unregisterReceiver(this)
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
         onDone(

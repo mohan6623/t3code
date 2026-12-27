@@ -3,4 +3,8 @@
   <string name="fork_update_permission_message">To update itself, T3 Code needs permission to install apps. Turn it on in the next screen, then come back.</string>
   <string name="fork_update_permission_later">Later</string>
   <string name="fork_update_permission_open">Open settings</string>
+  <string name="fork_update_ready_title">Update ready</string>
+  <string name="fork_update_ready_message">Build %1$d is downloaded. T3 Code closes to install it, which takes a few seconds. Then open it again.</string>
+  <string name="fork_update_ready_later">When I leave</string>
+  <string name="fork_update_ready_install">Install now</string>
 </resources>

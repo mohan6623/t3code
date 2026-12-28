@@ -5,7 +5,8 @@ import { previewPdfAssetUrl } from "@t3tools/shared/preview";
 import { msg } from "gt-i18n";
 import { useState } from "react";
 import { Platform } from "nitro-ui-core";
-import { View } from "nitro-ui-renderer";
+import { Text, View } from "nitro-ui-renderer";
+import { WebView } from "../../ui/WebView.tsx";
 
 import { useMessages } from "../../i18n/messages.ts";
 import { useThreadServerBrowserTabs } from "../../state/preview.ts";
@@ -29,7 +30,27 @@ const LONG_SIDE = Platform.OS === "android" ? ANDROID_LONG_SIDE : PLAYER_LONG_SI
  * it floats over the thread; tapping it opens the browser, the x dismisses it. Fork: on Android it
  * moves, resizes and tucks away like the phone's own picture in picture.
  */
-export function ThreadBrowserFloat(props: {
+const FAKE = {
+  tabId: "fake",
+  navStatus: { _tag: "Success", url: "https://example.invalid", title: "FAKE PAGE" },
+} as unknown as PreviewSessionSnapshot;
+const PAGE = `<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0;font:18px sans-serif;background:#fff"><div style="background:#1d4ed8;color:#fff;padding:12px">Example page</div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:8px">${["#f87171", "#fbbf24", "#34d399", "#60a5fa", "#a78bfa", "#f472b6"].map((c) => `<div style="height:60px;background:${c}">Tile</div>`).join("")}</div></body>`;
+export function ThreadBrowserFloat(props: Parameters<typeof RealThreadBrowserFloat>[0]) {
+  const [shown, setShown] = useState(true);
+  const [opens, setOpens] = useState(0);
+  const focused = useIsFocused();
+  return (
+    <>
+      <View layout={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} isUserInteractionEnabled={false}>
+        <Text fontSize={8} color="#888888" layout={{ position: "absolute", top: 150, left: 8 }}>{`opens=${opens} shown=${shown}`}</Text>
+      </View>
+      {shown && focused ? (
+        <FloatingBrowserPlayer {...props} tab={FAKE} live onOpen={() => setOpens(opens + 1)} onClose={() => setShown(false)} />
+      ) : null}
+    </>
+  );
+}
+export function RealThreadBrowserFloat(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   /** Whether the environment serves browser tabs. */
@@ -104,7 +125,7 @@ function FloatingBrowserPlayer(props: {
       layout={{ flex: 1 }}
     >
       <View layout={{ flex: 1 }} isUserInteractionEnabled={false}>
-        <PreviewStream
+        {props.tab === FAKE ? <WebView source={{ html: PAGE }} layout={{ flex: 1 }} nested scrollEnabled={false} /> : <PreviewStream
           environmentId={props.environmentId}
           threadId={props.threadId}
           tabId={props.tab.tabId}
@@ -119,7 +140,7 @@ function FloatingBrowserPlayer(props: {
           paused={!props.live}
           onViewport={setViewport}
           onGone={props.onClose}
-        />
+        />}
       </View>
     </Pressable>
   );

@@ -797,7 +797,10 @@ export const layer = Layer.effect(
               key,
               options?.replace === true
                 ? provider
-                : mergeProviderSnapshot(mergedProviders.get(key), provider),
+                : mergeProviderSnapshot(mergedProviders.get(key), {
+                    ...provider,
+                    slashCommands: [{ name: "compact" }],
+                  }),
             );
           }
 

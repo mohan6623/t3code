@@ -22,7 +22,6 @@ import android.view.ViewGroup
 import android.view.Window
 import android.webkit.MimeTypeMap
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.MediaController
 import android.widget.TextView
@@ -562,11 +561,8 @@ internal object CacheFilePreviewer {
           ),
         )
       } else {
-        val imageView = ImageView(activity).apply {
-          scaleType = ImageView.ScaleType.FIT_CENTER
-          val bmp = runCatching { BitmapFactory.decodeFile(file.absolutePath) }.getOrNull()
-          setImageBitmap(bmp)
-        }
+        // Fork: zooms like the chat's own viewer.
+        val imageView = ZoomableImageView(activity).apply { loadIfChanged(Uri.fromFile(file).toString()) }
         stage.addView(
           imageView,
           FrameLayout.LayoutParams(

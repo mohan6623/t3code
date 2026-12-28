@@ -149,7 +149,7 @@ private class PagingGalleryScrollView(context: Context) : HorizontalScrollView(c
   }
 }
 
-private class ZoomableImageView(context: Context) : ImageView(context) {
+internal class ZoomableImageView(context: Context) : ImageView(context) {
   private var zoomScale = 1f
   private var panX = 0f
   private var panY = 0f

@@ -53,6 +53,7 @@ def optional(name, pattern, seconds=15):
     step(name + "-missing", 0); print("MISSING", name, pattern, flush=True); return False
 
 try:
+    print(subprocess.run(["adb", "root"], capture_output=True, text=True).stdout, flush=True); time.sleep(4); subprocess.run(["adb", "wait-for-device"], timeout=60)
     subprocess.run(["adb", "reverse", "tcp:14991", "tcp:14991"], check=True)
     subprocess.run(["adb", "install", "-g", "apks/app-release.apk"], check=True)
     link("t3nitro://connections/new?pairingUrl=" + urllib.parse.quote((BASE / "pair").read_text().strip(), safe=""))
@@ -121,9 +122,46 @@ try:
         finger("DOWN", x1, y1)
         for i in range(1, steps + 1): finger("MOVE", x1 + (x2 - x1) * i // steps, y1 + (y2 - y1) * i // steps)
         time.sleep(0.6); finger("MOVE", x2, y2); finger("UP", x2, y2); time.sleep(1)
+    listing = sh("getevent", "-p"); touch = []
+    for block in listing.split("add device")[1:]:
+        if "multi_touch" in block:
+            limits = {k: int(v) for k, v in re.findall(r"\b(0035|0036)\s+: value \d+, min \d+, max (\d+)", block)}
+            touch.append((re.search(r"/dev/input/event\d+", block).group(0), limits.get("0035", 32767), limits.get("0036", 32767)))
+    touch.sort(key=lambda t: int(re.search(r"\d+$", t[0]).group(0))); print("touch", touch, flush=True)
+    device = {}
+    def gesture(lines, dev):
+        path, mx, my = dev; out = []
+        for line in lines:
+            if line[0] == "sleep": out.append(f"sleep {line[1]}"); continue
+            for slot, point in enumerate(line[1]):
+                if point is None: continue
+                out.append(f"sendevent {path} 3 47 {slot}")
+                if point == "up": out.append(f"sendevent {path} 3 57 -1"); continue
+                if line[0] == "down": out.append(f"sendevent {path} 3 57 {slot + 1}"); out.append(f"sendevent {path} 3 58 1024")
+                out += [f"sendevent {path} 3 53 {int(point[0] * mx / 1080)}", f"sendevent {path} 3 54 {int(point[1] * my / 2400)}"]
+            out.append(f"sendevent {path} 0 0 0")
+        pathlib.Path("gesture.sh").write_text("\n".join(out)); subprocess.run(["adb", "push", "gesture.sh", "/data/local/tmp/"], stdout=subprocess.DEVNULL)
+        done = subprocess.run(["adb", "shell", "sh /data/local/tmp/gesture.sh"], capture_output=True, text=True, timeout=60); print((done.stdout + done.stderr)[:200], end="")
+    def pixels():
+        raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=60).stdout
+        width, height = int.from_bytes(raw[:4], "little"), int.from_bytes(raw[4:8], "little"); return raw, len(raw) - width * height * 4, width
+    def colored_rows(x=8):
+        raw, start, width = pixels()
+        return sum(1 for y in range(420, 2150) if max(raw[start + (y * width + x) * 4:start + (y * width + x) * 4 + 3]) > 100)
+    def double_tap():
+        spot = [(540, 1300)]
+        for dev in ([device["touch"]] if device else touch):
+            gesture([("down", spot), ("up", ["up"]), ("sleep", 0.08), ("down", spot), ("up", ["up"])], dev); time.sleep(1.5)
+            if colored_rows() > 1500: device["touch"] = dev; print("touch device", dev, flush=True); return True
+        return False
+    def spread(a, b, c, d, lift_first=False):
+        steps = 12; lines = [("down", [a, None]), ("down", [None, b])]
+        for i in range(1, steps + 1): lines.append(("move", [(a[0] + (c[0] - a[0]) * i / steps, a[1] + (c[1] - a[1]) * i / steps), (b[0] + (d[0] - b[0]) * i / steps, b[1] + (d[1] - b[1]) * i / steps)])); lines.append(("sleep", 0.02))
+        lines += [("sleep", 0.5), ("up", ["up", None] if lift_first else [None, "up"]), ("sleep", 0.3), ("up", [None, "up"] if lift_first else ["up", None])]
+        gesture(lines, device["touch"]); time.sleep(1.2)
     def viewer(name):
-        step(name + "-open", 4); print(name, "edge", edge(), flush=True)
-        sh("input tap 540 1300; input tap 540 1300"); time.sleep(2); step(name + "-zoomed", 0); first = edge()
+        step(name + "-open", 4); print(name, "edge", edge(), "rows", colored_rows(), flush=True)
+        check(name + ": a double tap zooms in", double_tap()); step(name + "-zoomed", 0); first = edge()
         drag(400, 1500, 700, 1500); second = edge(); step(name + "-dragged", 0)
         print(name, "edge zoomed", first, "after a 300 px drag", second, flush=True)
         check(name + ": the picture moves as far as the finger", first and second and abs(second - first - 300) < 25)
@@ -131,6 +169,13 @@ try:
         check(name + ": and as far back", second and third and abs(third - second + 400) < 25)
         sh("input", "swipe", "500", "1500", "700", "1500", "80"); time.sleep(1.5); fourth = edge(); print(name, "after a 200 px flick", fourth, flush=True)
         check(name + ": a flick glides on", fourth is None or (third and fourth - third > 230)); step(name + "-flicked", 0)
+        if not device: return
+        double_tap(); time.sleep(1); rows = colored_rows(); print(name, "rows zoomed out", rows, "edge", edge(), flush=True)
+        # The colour edge sits at 540; pinching around x=740 at twice the span must leave it at 740 - 200 * 2 = 340.
+        for lift_first in (False, True):
+            spread((640, 1300), (840, 1300), (540, 1300), (940, 1300), lift_first); pinched = edge(); print(name, "edge after a 2x pinch around 740", pinched, "first finger lifted first" if lift_first else "", flush=True)
+            check(name + ": a pinch zooms around the fingers, with no jump", pinched and abs(pinched - 340) < 45); step(name + f"-pinched{int(lift_first)}", 0)
+            spread((340, 1300), (940, 1300), (590, 1300), (690, 1300)); print(name, "edge after pinching out", edge(), flush=True)
     box = editor(); sh("input", "tap", "500", str(box[1] - 60)); viewer("28-attached"); back()
     compose(); step("27-images-typing"); back()
     sh("cmd", "uimode", "night", "yes"); time.sleep(5); link(chat); time.sleep(4)

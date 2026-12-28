@@ -400,6 +400,20 @@ describe("buildProjectGroups", () => {
     expect(groups[1]?.label).toBe("julius/t3code-fork");
   });
 
+  it("names a repository by the title most of its checkouts share", () => {
+    const label = (...titles: ReadonlyArray<string>) =>
+      buildProjectGroups({
+        projects: titles.map((title, index) =>
+          makeProject(`checkout-${index}`, `/work/checkout-${index}`, { title }),
+        ),
+        settings: settings("repository"),
+      }).map((group) => group.label);
+
+    expect(label("Shop", "Shop (gate)", "Shop", "Shop nightly")).toEqual(["Shop"]);
+    expect(label("Slash", "slash")).toEqual(["Slash"]);
+    expect(label("Shop", "Shop nightly")).toEqual(["T3 Code"]);
+  });
+
   it("applies a physical-project override without dropping its siblings", () => {
     const first = makeProject("t3code", "/work/t3code");
     const second = makeProject("t3code-2", "/work/t3code-2");

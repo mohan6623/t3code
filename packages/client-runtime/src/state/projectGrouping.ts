@@ -338,6 +338,32 @@ function singleGroupRenameTitle(
   return renamedTitles.length === 1 ? renamedTitles[0]! : null;
 }
 
+/**
+ * Fork: the title most of a repository's checkouts share, so one named "App nightly" doesn't turn
+ * "App" into "owner/app". Null when no title is on two checkouts, two titles tie, or people renamed
+ * checkouts to different names.
+ */
+function commonGroupTitle(
+  groupKey: string,
+  members: ReadonlyArray<
+    Pick<EnvironmentProject, "title" | "hasCustomTitle" | "repositoryIdentity" | "workspaceRoot">
+  >,
+): string | null {
+  if (members.some((member) => member.hasCustomTitle === true)) return null;
+  const byTitle = new Map<string, { readonly title: string; readonly count: number }>();
+  for (const member of members) {
+    const title = member.title.trim();
+    if (title === "" || isSubfolderOfRepositoryGroup(groupKey, member)) continue;
+    const key = title.toLowerCase();
+    const known = byTitle.get(key);
+    byTitle.set(key, { title: known?.title ?? title, count: (known?.count ?? 0) + 1 });
+  }
+  const [first, second] = [...byTitle.values()].sort((left, right) => right.count - left.count);
+  return first !== undefined && first.count > 1 && first.count > (second?.count ?? 0)
+    ? first.title
+    : null;
+}
+
 export function deriveProjectGroupLabel(input: {
   readonly groupKey: string;
   readonly representative: Pick<EnvironmentProject, "title" | "repositoryIdentity">;
@@ -358,6 +384,10 @@ export function deriveProjectGroupLabel(input: {
     )
   ) {
     return input.representative.title;
+  }
+  const commonTitle = commonGroupTitle(input.groupKey, input.members);
+  if (commonTitle !== null) {
+    return commonTitle;
   }
   const sharedTitles = uniqueNonEmptyValues(input.members.map((member) => member.title));
   const sharedDisplayNames = uniqueNonEmptyValues(

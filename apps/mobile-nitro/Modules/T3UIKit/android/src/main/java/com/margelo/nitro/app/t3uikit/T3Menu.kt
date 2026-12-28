@@ -25,6 +25,8 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.margelo.nitro.navigation.AndroidNavigationChrome
 import org.json.JSONObject
 import kotlin.math.min
@@ -86,6 +88,10 @@ internal class T3Menu private constructor(
   private fun show(sections: List<T3MenuSection>) {
     val display = Rect()
     anchor.getWindowVisibleDisplayFrame(display)
+    // Fork: an open keyboard stays open under a menu, so its height is not free space.
+    ViewCompat.getRootWindowInsets(anchor)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom
+      ?.takeIf { it > 0 }
+      ?.let { display.bottom = min(display.bottom, anchor.rootView.height - it) }
     val location = IntArray(2)
     anchor.getLocationInWindow(location)
     val edge = dp(8f)
@@ -149,6 +155,9 @@ internal class T3Menu private constructor(
     popup.height = maxCardHeight + 2 * shadowMargin
     popup.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
     popup.isOutsideTouchable = true
+    // Fork: taking the keyboard's focus closed it, dropped the composer from under its menu, and
+    // brought the keyboard back once the menu closed.
+    popup.inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
     popup.isClippingEnabled = false
     popup.animationStyle = 0
     popup.setOnDismissListener {

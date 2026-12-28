@@ -24,11 +24,13 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.MimeTypeMap
 import android.widget.EditText
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.callAndForget
 import com.margelo.nitro.renderer.AndroidHost
@@ -206,7 +208,7 @@ private constructor(
       onPasteImages?.callAndForget(urls.toTypedArray(), false, providerFailed)
     }
     editor.setOnFocusChangeListener { _, focused ->
-      onFocusChange?.callAndForget(focused)
+      reportTyping()
       if (focused) {
         editor.post {
           val input = editor.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
@@ -222,6 +224,7 @@ private constructor(
         input?.showSoftInput(editor, InputMethodManager.SHOW_IMPLICIT)
       }
     }
+    editor.onKeyboardShownChanged = { reportTyping() }
     editor.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> reportContentSize() }
     editor.setOnKeyListener { _, keyCode, event ->
       if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
@@ -253,6 +256,17 @@ private constructor(
         false
       }
     }
+  }
+
+  // Fork: the composer opens up while the user types, so a closed keyboard counts as unfocused. The
+  // editor keeps its focus, which dictation apps write into.
+  private var typing = false
+
+  private fun reportTyping() {
+    val next = editor.hasFocus() && editor.keyboardShown
+    if (typing == next) return
+    typing = next
+    onFocusChange?.callAndForget(next)
   }
 
   private var documentId = 0.0
@@ -481,6 +495,9 @@ class ComposerEditText(context: Context) : EditText(context) {
   var onChipTapped: ((ComposerChip) -> Unit)? = null
   var onLargeTextPaste: ((String) -> Unit)? = null
   var onImagePaste: ((List<String>, Boolean) -> Unit)? = null
+  var onKeyboardShownChanged: (() -> Unit)? = null
+  var keyboardShown = false
+    private set
 
   private var activeChips: Array<ComposerChip> = emptyArray()
   private var downX = 0f
@@ -572,6 +589,20 @@ class ComposerEditText(context: Context) : EditText(context) {
         }
       },
     )
+  }
+
+  override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+    val shown = WindowInsetsCompat.toWindowInsetsCompat(insets, this).isVisible(WindowInsetsCompat.Type.ime())
+    if (shown != keyboardShown) {
+      keyboardShown = shown
+      onKeyboardShownChanged?.invoke()
+    }
+    return super.onApplyWindowInsets(insets)
+  }
+
+  override fun onAttachedToWindow() {
+    super.onAttachedToWindow()
+    requestApplyInsets()
   }
 
   fun reapplyCurrentChips() {

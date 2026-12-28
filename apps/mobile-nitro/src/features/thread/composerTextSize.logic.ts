@@ -11,7 +11,12 @@ export function nextComposerTextSize(
   size: ComposerTextSize,
   measured: { readonly width: number; readonly height: number; readonly viewWidth: number },
   draft: string,
-  metrics: { readonly lineHeight: number; readonly minMeasurableWidth: number },
+  metrics: {
+    readonly lineHeight: number;
+    readonly minMeasurableWidth: number;
+    /** Fork: the row above the controls holds even a one-line draft, while the user types. */
+    readonly opened?: boolean;
+  },
 ): ComposerTextSize {
   const { width, height, viewWidth } = measured;
   // A slot too narrow for a word wraps whatever is typed (it is unlaid-out, or squeezed by the
@@ -22,19 +27,20 @@ export function nextComposerTextSize(
   // A draft that fits the inline slot again collapses; measuring against that slot keeps the
   // wider row from bouncing it back and forth. A line break can expand the draft before the slot
   // was ever measured: then one line collapses, and the slot's own measure decides from there.
-  const next = size.expanded
-    ? {
-        height,
-        expanded:
-          draft !== "" &&
-          (multiline || (size.inlineWidth > 0 && (width === 0 || width > size.inlineWidth - 8))),
-        inlineWidth: size.inlineWidth,
-      }
-    : {
-        height: measurable ? height : metrics.lineHeight,
-        expanded: draft !== "" && multiline,
-        inlineWidth: measurable ? viewWidth : size.inlineWidth,
-      };
+  const next =
+    size.expanded || metrics.opened === true
+      ? {
+          height,
+          expanded:
+            draft !== "" &&
+            (multiline || (size.inlineWidth > 0 && (width === 0 || width > size.inlineWidth - 8))),
+          inlineWidth: size.inlineWidth,
+        }
+      : {
+          height: measurable ? height : metrics.lineHeight,
+          expanded: draft !== "" && multiline,
+          inlineWidth: measurable ? viewWidth : size.inlineWidth,
+        };
   return next.height === size.height &&
     next.expanded === size.expanded &&
     next.inlineWidth === size.inlineWidth

@@ -163,6 +163,7 @@ private constructor(
       clearToolbar()
     } else if (shown) {
       val toolbar = configuredToolbar
+      if (toolbar != null) hideBackButton(toolbar)
       if (toolbar != null && !usesCustomTitleView()) {
         val expected = leadingTitle
         if (!expected.isNullOrEmpty() && toolbar.title?.toString() != expected) {
@@ -179,6 +180,19 @@ private constructor(
 
   private fun usesCustomTitleView(): Boolean =
     !statusTitle.isNullOrEmpty() || leadingTitleBrand || titleMenu.isNotEmpty()
+
+  /** Fork: a thread's header drops its back button and chevron to leave the name more room. */
+  private fun isThreadTitle(): Boolean = titleMenu.any { it.id == TITLE_DETAILS_ID }
+
+  // The phone's own back gesture still leaves the thread. A split's sidebar toggle has none, so it stays.
+  private fun hideBackButton(toolbar: Toolbar) {
+    if (
+      isThreadTitle() && toolbar.navigationIcon != null &&
+        toolbar.navigationContentDescription == BACK_DESCRIPTION
+    ) {
+      toolbar.navigationIcon = null
+    }
+  }
 
   private fun isHostFragmentVisible(): Boolean {
     if (!nativeState.view.isAttachedToWindow) return false
@@ -409,21 +423,25 @@ private constructor(
         "" -> label
         else -> "$label, $subtitle"
       }
-      setPadding(0, dp(context, 6f), dp(context, 8f), dp(context, 6f))
-      setOnClickListener { anchor ->
-        T3Menu.show(anchor, filterMenuSections(titleMenu.toList())) { id ->
-          onTitleMenuSelected?.callAndForget(id)
-        }
+      val inset = dp(context, if (isThreadTitle()) 2f else 6f)
+      setPadding(0, inset, dp(context, 8f), inset)
+      // Fork: a thread's title opens its details; holding it opens the menu of its actions.
+      val details = isThreadTitle()
+      val openMenu = { anchor: View, items: List<NavigationFilter> ->
+        T3Menu.show(anchor, filterMenuSections(items)) { id -> onTitleMenuSelected?.callAndForget(id) }
       }
-      // Fork: holding a thread's title goes straight to its details.
-      if (titleMenu.any { it.id == TITLE_DETAILS_ID }) {
-        setOnLongClickListener {
-          onTitleMenuSelected?.callAndForget(TITLE_DETAILS_ID)
+      setOnClickListener { anchor ->
+        if (details) onTitleMenuSelected?.callAndForget(TITLE_DETAILS_ID) else openMenu(anchor, titleMenu.toList())
+      }
+      if (details) {
+        setOnLongClickListener { anchor ->
+          val actions = titleMenu.filter { it.id != TITLE_DETAILS_ID }
+          if (actions.isEmpty()) onTitleMenuSelected?.callAndForget(TITLE_DETAILS_ID) else openMenu(anchor, actions)
           true
         }
       }
     }
-    val text = TextView(context).apply {
+    val text = (if (isThreadTitle()) FittingTitleView(context) else TextView(context)).apply {
       this.text = label
       setTextColor(palette.headerFg)
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
@@ -456,7 +474,7 @@ private constructor(
       )
     }
     val chevronId = context.resources.getIdentifier("ic_t3_chevron_down", "drawable", context.packageName)
-    if (chevronId != 0) {
+    if (chevronId != 0 && !isThreadTitle()) {
       val chevron = ImageView(context).apply {
         setImageResource(chevronId)
         setColorFilter(palette.headerMuted)
@@ -476,6 +494,7 @@ private constructor(
     toolbar.setBackgroundColor(headerBg)
     toolbar.setTitleTextColor(palette.headerFg)
     toolbar.setSubtitleTextColor(palette.headerMuted)
+    hideBackButton(toolbar)
     toolbar.navigationIcon?.mutate()?.setTint(palette.headerFg)
     toolbar.overflowIcon = tintedIcon(toolbar.context, "ic_t3_more", palette.headerFg) ?: toolbar.overflowIcon
     (toolbar.parent as? View)?.setBackgroundColor(headerBg)
@@ -676,8 +695,12 @@ private constructor(
           onActionSelected?.callAndForget(action.id)
         }
       }
-      val icon = actionIconName(action.systemImage)?.let { tintedIcon(context, it, iconTint) }
-      if (icon != null) group.addIcon(icon, action.title, onPress) else group.addText(action.title, onPress)
+      val left = action.systemImage.takeIf { it.startsWith(CONTEXT_RING_PREFIX) }
+        ?.removePrefix(CONTEXT_RING_PREFIX)?.toIntOrNull()
+      val icon =
+        if (left != null) ContextRingDrawable(context, left, palette)
+        else actionIconName(action.systemImage)?.let { tintedIcon(context, it, iconTint) }
+      if (icon != null) group.addIcon(icon, action.title, sizeDp = if (left != null) 28f else 20f, onClick = onPress) else group.addText(action.title, onPress)
     }
     leading.forEach(::addAction)
     if (filters.isNotEmpty()) {
@@ -771,6 +794,10 @@ private constructor(
     private val activeOwnerByToolbar = WeakHashMap<Toolbar, HybridNavigationBarItems>()
     private const val CUSTOM_TITLE_TAG = "t3_custom_title"
     private const val TITLE_DETAILS_ID = "thread-details"
+    /** NavigationStackScreenView's name for its back button. */
+    private const val BACK_DESCRIPTION = "Navigate up"
+    /** threadContext.ts's symbol for the context circle, followed by the percentage left. */
+    private const val CONTEXT_RING_PREFIX = "context.ring."
     private const val ID_GROUP = 1001
     // One open search per toolbar, which several screens' items can share.
     private val searchByToolbar = WeakHashMap<Toolbar, ToolbarSearch>()

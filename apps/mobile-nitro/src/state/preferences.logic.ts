@@ -317,6 +317,8 @@ const Preferences = Schema.Struct({
   openThreadsAtLastUserMessage: Schema.Boolean,
   /** Fill usage limit bars from 0% to 100% used instead of draining remaining allowance. */
   usageLimitsShowUsed: Schema.Boolean,
+  /** Fork: web's setting: a send into an old Claude thread compacts it first. */
+  compactBeforeSendEnabled: Schema.Boolean,
 });
 export type Preferences = typeof Preferences.Type;
 
@@ -380,6 +382,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   resizeImageAttachments: true,
   openThreadsAtLastUserMessage: false,
   usageLimitsShowUsed: false,
+  compactBeforeSendEnabled: true,
 };
 
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
@@ -658,6 +661,10 @@ export function decodePreferences(raw: string | undefined): Preferences {
     usageLimitsShowUsed: boolOr(
       record.usageLimitsShowUsed,
       DEFAULT_PREFERENCES.usageLimitsShowUsed,
+    ),
+    compactBeforeSendEnabled: boolOr(
+      record.compactBeforeSendEnabled,
+      DEFAULT_PREFERENCES.compactBeforeSendEnabled,
     ),
   };
 }

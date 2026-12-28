@@ -12,7 +12,8 @@ import * as Actions from "../home/threadListActions.ts";
 import { resolveProviderBadge } from "../modelPicker/providerBadge.ts";
 import { threadDetailsText } from "./threadDetails.logic.ts";
 
-// Android's title opens this choice on a long press; HybridNavigationBarItems.kt has the same id.
+// Android's title opens this choice on a tap and the others on a long press; HybridNavigationBarItems.kt
+// has the same id.
 const DETAILS_ID = "thread-details";
 
 type TitleMenu = {

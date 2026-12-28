@@ -171,6 +171,7 @@ import { Composer, insertComposerCitation, useComposerQuoteLocked } from "./Comp
 import { useThreadContentInsets, useTimelineEmbedWidth } from "./embedWidth.ts";
 import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
 import { useThreadGitMenu } from "./git/useThreadGitMenu.ts";
+import { openThreadContextSheet, useThreadContextLeft } from "./ThreadContextSheet.tsx";
 import { showThreadDetails, withThreadDetails } from "./threadDetails.ts";
 import { useThreadTitleMenu } from "./useThreadTitleMenu.ts";
 import { LinkedThreadScreen } from "./LinkedThreadScreen.tsx";
@@ -792,6 +793,28 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
             onPress: () => setUsageRequestedAt(Date.now()),
           },
         ];
+  const contextLeft = useThreadContextLeft(threadRef);
+  const openFiles = () => {
+    if (canUseInspector) toggleInspectorMode("files");
+    else navigation.push("ThreadFiles", { environmentId, threadId });
+  };
+  const filesMenuItems =
+    Platform.OS === "android" && cwd !== null
+      ? [{ id: "thread-files", title: m(msg("Files")), icon: "folder", onPress: openFiles }]
+      : [];
+  // The header's Git button opened what this menu calls More.
+  const gitMenuItems =
+    Platform.OS === "android"
+      ? gitMenu.items.map((item) =>
+          item.id === "git-more"
+            ? {
+                ...item,
+                title: m(msg({ context: "screen title" })`Git`),
+                icon: "arrow.triangle.branch",
+              }
+            : item,
+        )
+      : gitMenu.items;
   const activityMenuItems = [
     ...(canShowSideChats
       ? [
@@ -1144,6 +1167,15 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
 
   // apps/mobile shows these beside its floating working control; here they are header buttons.
   const headerActions = [
+    ...(contextLeft === null || inspectorPreview !== undefined
+      ? []
+      : [
+          {
+            id: "context",
+            title: m(msg`Context window: ${{ left: contextLeft }}% left`),
+            systemImage: `context.ring.${contextLeft}`,
+          },
+        ]),
     ...(inspectorPreview?.onBackToAgents === undefined
       ? []
       : [
@@ -1193,24 +1225,17 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           },
         ]
       : []),
+    // Fork: Android has Files and Git in its overflow menu, which leaves the name more room.
     ...(cwd === null || inspectorPreview !== undefined
       ? []
       : [
-          { id: "files", title: m(msg("Files")), systemImage: "folder" },
-          ...(Platform.OS === "android"
-            ? [
-                {
-                  id: "git",
-                  title: m(msg({ context: "screen title" })`Git`),
-                  systemImage: "arrow.triangle.branch",
-                },
-                {
-                  id: "terminal",
-                  title: m(msg({ context: "screen title" })`Terminal`),
-                  systemImage: "terminal",
-                },
-              ]
-            : []),
+          Platform.OS === "android"
+            ? {
+                id: "terminal",
+                title: m(msg({ context: "screen title" })`Terminal`),
+                systemImage: "terminal",
+              }
+            : { id: "files", title: m(msg("Files")), systemImage: "folder" },
         ]),
     ...(canUseInspectorColumn && cwd === null
       ? [{ id: "inspector", title: m(msg("Toggle inspector")), systemImage: "sidebar.right" }]
@@ -1420,9 +1445,14 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                 menus: [
                   {
                     id: "git",
-                    title: gitMenu.title,
+                    title: Platform.OS === "android" ? m(msg("More actions")) : gitMenu.title,
                     icon: "point.topleft.down.curvedto.point.bottomright.up",
-                    items: [...usageMenuItems, ...gitMenu.items, ...threadMenuItems],
+                    items: [
+                      ...usageMenuItems,
+                      ...filesMenuItems,
+                      ...gitMenuItems,
+                      ...threadMenuItems,
+                    ],
                   },
                   ...(terminalMenuItems.length === 0
                     ? []
@@ -1442,7 +1472,9 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                 actions: {
                   items: headerActions,
                   onSelect: (id) => {
-                    if (id === "back-to-agents") {
+                    if (id === "context") {
+                      openThreadContextSheet(threadRef);
+                    } else if (id === "back-to-agents") {
                       inspectorPreview?.onBackToAgents?.();
                     } else if (id === "maximize") {
                       inspectorPreview?.onMaximize();
@@ -1452,17 +1484,13 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
                       openDevicePreview();
                     } else if (id === "browser") {
                       openBrowserPreview();
-                    } else if (id === "git") {
-                      if (canUseInspector) toggleInspectorMode("git");
-                      else navigation.push("GitOverview", { environmentId, threadId });
                     } else if (id === "terminal") {
                       if (canUseInspectorColumn) toggleInspectorMode("terminal");
                       else navigation.push("ThreadTerminal", { environmentId, threadId });
                     } else if (id === "inspector") {
                       toggleInspectorMode(activeInspectorMode);
                     } else if (id === "files") {
-                      if (canUseInspector) toggleInspectorMode("files");
-                      else navigation.push("ThreadFiles", { environmentId, threadId });
+                      openFiles();
                     }
                   },
                 },

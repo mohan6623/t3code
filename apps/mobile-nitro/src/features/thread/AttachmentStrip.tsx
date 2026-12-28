@@ -329,8 +329,19 @@ function QueuedTile(props: {
 
 function tileLayout(attachment: ChatAttachment | DraftAttachment) {
   return voiceMessageDuration(attachment) === null
-    ? { width: TILE, height: TILE }
-    : { paddingRight: REMOVE + 8, height: VOICE_HEIGHT };
+    ? { width: TILE, height: TILE, flexShrink: 0 }
+    : { flexShrink: 0, paddingRight: REMOVE + 8, height: VOICE_HEIGHT };
+}
+
+const STRIP_GAP = 10;
+// The widest a voice message with its remove button gets.
+const VOICE_WIDTH = 220;
+
+function stripWidth(tiles: ReadonlyArray<ChatAttachment | DraftAttachment>): number {
+  return tiles.reduce(
+    (width, tile) => width + (voiceMessageDuration(tile) === null ? TILE : VOICE_WIDTH) + STRIP_GAP,
+    -STRIP_GAP,
+  );
 }
 
 /** apps/mobile's ComposerAttachmentStrip: a horizontal row of removable tiles above the draft. */
@@ -351,9 +362,13 @@ export function AttachmentStrip(props: {
   )
     ? VOICE_HEIGHT
     : TILE;
+  const tiles = [...props.queued, ...props.attachments];
   return (
     <ScrollView layout={{ flex: undefined, flexDirection: "row", height }}>
-      <ScrollViewContent layout={{ flexDirection: "row", gap: 10 }}>
+      {/* Fork: layout squeezes the content into the viewport, so without its own width it never scrolls. */}
+      <ScrollViewContent
+        layout={{ flexDirection: "row", gap: STRIP_GAP, flexShrink: 0, width: stripWidth(tiles) }}
+      >
         {props.queued.map((attachment) => (
           <View key={attachment.id} layout={tileLayout(attachment)}>
             <Pressable onPress={() => props.onPreviewQueued(attachment)}>

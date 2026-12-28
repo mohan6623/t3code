@@ -116,6 +116,8 @@ export declare class T3UIKit extends HybridObject {
     onSearchTextChanged: (text: string) => void,
     onDismiss: () => void,
     onConfirm?: () => void,
+    /** Fork: on Android, the content's height for a sheet no taller than it. */
+    contentHeight?: number,
   ): void;
 
   /** Dismisses the topmost sheet. */

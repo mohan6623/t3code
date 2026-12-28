@@ -136,6 +136,7 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
     onSearchTextChanged: Callback<(text: String) -> Unit>,
     onDismiss: Callback<() -> Unit>,
     onConfirm: Callback<() -> Unit>?,
+    contentHeight: Double?,
   ) {
     val controller = content as? HybridViewController ?: return
     mainHandler.post {
@@ -277,17 +278,25 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
           ViewGroup.LayoutParams.MATCH_PARENT,
         ),
       )
+      val maxHeight = (activity.window.decorView.height * 0.85).toInt()
+      // Fork: a short sheet, such as the context card, is as tall as its content.
+      val shortHost = contentHeight?.let { height ->
+        val bottomInset = ViewCompat.getRootWindowInsets(activity.window.decorView)
+          ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        ((height * density).toInt() + bottomInset).coerceAtMost(maxHeight - dp(80))
+      }
       root.addView(
         host,
-        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
+        if (shortHost != null) LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, shortHost)
+        else LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
       )
 
       dialog.setContentView(root)
       dialog.setOnShowListener {
         val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
         if (sheet != null) {
-          val maxHeight = (activity.window.decorView.height * 0.85).toInt()
-          sheet.layoutParams.height = maxHeight
+          sheet.layoutParams.height =
+            if (shortHost != null) ViewGroup.LayoutParams.WRAP_CONTENT else maxHeight
           sheet.requestLayout()
           dialog.behavior.peekHeight = maxHeight
           dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED

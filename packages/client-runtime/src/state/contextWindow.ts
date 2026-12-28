@@ -4,7 +4,10 @@ import type {
   OrchestrationV2ProviderTurnTokenUsage,
   OrchestrationV2ProviderThread,
 } from "@t3tools/contracts/orchestrationV2";
-import type { ThreadTokenUsageSnapshot } from "@t3tools/contracts/providerRuntime";
+import type {
+  ContextBreakdown,
+  ThreadTokenUsageSnapshot,
+} from "@t3tools/contracts/providerRuntime";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import { resolveIdleCompaction, type ServerSettings } from "@t3tools/contracts/settings";
 import {
@@ -416,4 +419,37 @@ export function compactBeforeSendTokens(input: {
     })
     ? contextWindow.usedTokens
     : null;
+}
+
+export type ContextCategory = keyof ContextBreakdown | "conversation";
+
+const CONTEXT_CATEGORIES = [
+  "systemPrompt",
+  "tools",
+  "mcp",
+  "rules",
+  "skills",
+  "subagents",
+] as const satisfies ReadonlyArray<ContextCategory>;
+
+/**
+ * Fork: what fills the used context, in a fixed order, or null when the harness does not say. The
+ * conversation is whatever the fixed parts leave, so the rows always add up to the used tokens.
+ */
+export function contextCategories(usage: {
+  readonly usedTokens: number;
+  readonly breakdown?: ContextBreakdown | null | undefined;
+}): ReadonlyArray<{ readonly kind: ContextCategory; readonly tokens: number }> | null {
+  const { breakdown } = usage;
+  if (breakdown == null) return null;
+  let remaining = Math.max(0, usage.usedTokens);
+  const rows: Array<{ kind: ContextCategory; tokens: number }> = [];
+  for (const kind of CONTEXT_CATEGORIES) {
+    const tokens = Math.min(remaining, breakdown[kind] ?? 0);
+    remaining -= tokens;
+    if (tokens > 0) rows.push({ kind, tokens });
+  }
+  if (rows.length === 0) return null;
+  if (remaining > 0) rows.push({ kind: "conversation", tokens: remaining });
+  return rows;
 }

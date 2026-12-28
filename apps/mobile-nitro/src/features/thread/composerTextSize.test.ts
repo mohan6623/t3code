@@ -40,4 +40,25 @@ describe("nextComposerTextSize", () => {
       ).expanded,
     ).toBe(true);
   });
+
+  it("keeps the inline slot's width while the composer is open for typing", () => {
+    const inline = { height: 23, expanded: false, inlineWidth: 200 };
+    const open = { ...metrics, opened: true };
+    const short = nextComposerTextSize(
+      inline,
+      { width: 40, height: 23, viewWidth: 330 },
+      "one",
+      open,
+    );
+    expect(short).toEqual(inline);
+    // Fits the open row but not the inline slot, so it stays open once the keyboard closes.
+    expect(
+      nextComposerTextSize(
+        inline,
+        { width: 260, height: 23, viewWidth: 330 },
+        "a draft wider than the slot",
+        open,
+      ),
+    ).toEqual({ height: 23, expanded: true, inlineWidth: 200 });
+  });
 });

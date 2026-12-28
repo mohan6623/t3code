@@ -369,7 +369,7 @@ function ComposerSurface(props: { readonly radius: number; readonly children: Re
         cornerRadius: props.radius,
         ...(Platform.OS === "android"
           ? {
-              // Fork: Android has no blur, so a see-through pill mixes the chat into the draft.
+              // Fork: solid, since Android has no blur to keep the chat behind it from mixing into the draft.
               background: theme.groupedCard,
               borderWidth: 1,
               borderColor: theme.composerBorder,
@@ -397,42 +397,57 @@ function ComposerSurface(props: { readonly radius: number; readonly children: Re
 }
 
 /**
- * Fork: hides the chat behind the composer and in the gap under it, fading out above. Android
- * draws no blur there, so rows showed through the notices, the draft and the bottom gap.
+ * Fork: the chat runs on behind the composer and fades into the screen at the bottom edge, as in
+ * Claude's app. Android draws no blur to do it with.
  */
-function ComposerBackdrop(props: {
+function ComposerFade(props: {
   readonly left: number;
   readonly right: number;
   readonly bottom: number;
 }) {
   const theme = useTheme();
   if (Platform.OS !== "android") return null;
-  const edges = { left: -props.left, right: -props.right } as const;
   return (
-    <>
-      <View
-        isUserInteractionEnabled={false}
-        layout={{ position: "absolute", ...edges, top: -BACKDROP_FADE, height: BACKDROP_FADE }}
-        style={{
-          background: {
-            type: "linear-gradient",
-            colors: [theme.screenClear, theme.screen],
-            start: { x: 0.5, y: 0 },
-            end: { x: 0.5, y: 1 },
-          },
-        }}
-      />
-      <View
-        isUserInteractionEnabled={false}
-        layout={{ position: "absolute", ...edges, top: 0, bottom: -props.bottom }}
-        style={{ background: theme.screen }}
-      />
-    </>
+    <View
+      isUserInteractionEnabled={false}
+      layout={{
+        position: "absolute",
+        left: -props.left,
+        right: -props.right,
+        top: -FADE_ABOVE,
+        bottom: -props.bottom,
+      }}
+      style={{
+        background: {
+          type: "linear-gradient",
+          colors: [theme.screenClear, theme.screen],
+          start: { x: 0.5, y: 0 },
+          end: { x: 0.5, y: 1 },
+        },
+      }}
+    />
   );
 }
 
-// The list ends 12 points above the composer, so a chat at rest sits clear of the fade.
-const BACKDROP_FADE = 12;
+const FADE_ABOVE = 24;
+
+/** Fork: a card under a line of text above the composer, where the chat shows through. */
+function NoticeSurface(props: { readonly children: React.ReactNode }) {
+  const theme = useTheme();
+  if (Platform.OS !== "android") return props.children;
+  return (
+    <View
+      layout={{ paddingTop: 6, paddingBottom: 6, borderWidth: 1 }}
+      style={{
+        background: theme.groupedCard,
+        borderColor: theme.composerBorder,
+        cornerRadius: 18,
+      }}
+    >
+      {props.children}
+    </View>
+  );
+}
 
 const LEVEL_PILL_WIDTH = 160;
 const LEVEL_PILL_HEIGHT = 36;
@@ -503,36 +518,38 @@ function ComposerNotice(props: {
   const m = useMessages();
   const color = props.tone === "danger" ? theme.danger : theme.muted;
   return (
-    <View
-      layout={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 8,
-        paddingLeft: 16,
-        paddingRight: props.onDismiss ? 4 : 16,
-      }}
-    >
-      <Icon name={props.icon} size={12} color={color} />
-      <View layout={{ flex: 1, gap: 2, paddingTop: 4, paddingBottom: 4 }}>
-        <Text fontSize={12} color={color}>
-          {props.text}
-        </Text>
-        {props.detail ? (
-          <Text fontSize={11} color={theme.tertiary} numberOfLines={2}>
-            {props.detail}
+    <NoticeSurface>
+      <View
+        layout={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          paddingLeft: 16,
+          paddingRight: props.onDismiss ? 4 : 16,
+        }}
+      >
+        <Icon name={props.icon} size={12} color={color} />
+        <View layout={{ flex: 1, gap: 2, paddingTop: 4, paddingBottom: 4 }}>
+          <Text fontSize={12} color={color}>
+            {props.text}
           </Text>
+          {props.detail ? (
+            <Text fontSize={11} color={theme.tertiary} numberOfLines={2}>
+              {props.detail}
+            </Text>
+          ) : null}
+        </View>
+        {props.onDismiss ? (
+          <Pressable
+            onPress={props.onDismiss}
+            accessibilityTitle={m(msg("Dismiss message"))}
+            layout={{ width: 32, height: 32, justifyContent: "center", alignItems: "center" }}
+          >
+            <Icon name="xmark" size={11} color={theme.secondary} />
+          </Pressable>
         ) : null}
       </View>
-      {props.onDismiss ? (
-        <Pressable
-          onPress={props.onDismiss}
-          accessibilityTitle={m(msg("Dismiss message"))}
-          layout={{ width: 32, height: 32, justifyContent: "center", alignItems: "center" }}
-        >
-          <Icon name="xmark" size={11} color={theme.secondary} />
-        </Pressable>
-      ) : null}
-    </View>
+    </NoticeSurface>
   );
 }
 
@@ -550,8 +567,8 @@ function ModelChip(props: { readonly threadRef: ScopedThreadRef; readonly compac
         alignItems: "center",
         gap: 5,
         height: BUTTON,
-        paddingLeft: 6,
-        paddingRight: 6,
+        paddingLeft: props.compact ? 2 : 6,
+        paddingRight: props.compact ? 0 : 6,
         // Only the spelled-out label truncates; shrinking the icon-only chip would clip it.
         flexShrink: props.compact ? 0 : 1,
         minWidth: 0,
@@ -578,7 +595,6 @@ function ModelChip(props: { readonly threadRef: ScopedThreadRef; readonly compac
           {title}
         </Text>
       )}
-      <Icon name="chevron.down" size={10} color={theme.secondary} />
     </Pressable>
   );
 }
@@ -754,8 +770,15 @@ export const Composer = memo(function Composer(props: {
   const [handingOff, setHandingOff] = useState(false);
   const [sendInFlight, setSendInFlight] = useState(false);
   const sendInFlightRef = useRef(false);
-  const { followUpBehavior, composerEnterBehavior, rawAudioEnabled, dictationEnabled } =
-    useAtomValue(preferencesAtom);
+  const {
+    followUpBehavior,
+    composerEnterBehavior,
+    rawAudioEnabled,
+    dictationEnabled,
+    compactBeforeSendEnabled,
+  } = useAtomValue(preferencesAtom);
+  // Fork: Android's editor counts as focused only while the keyboard is up.
+  const [typing, setTyping] = useState(false);
   // The draft's fitted text height, whether it has its own row above the controls (apps/mobile's
   // expanded editor), and the width it had inline, so a draft that fits there collapses again.
   const [textSize, setTextSize] = useState({
@@ -1270,6 +1293,7 @@ export const Composer = memo(function Composer(props: {
     empty && !showStop && !workspaceBlocked && queuedEdit === null && controls?.canResume === true;
   const compaction = useCompactBeforeSend(props.threadRef, composerKey, {
     enabled:
+      compactBeforeSendEnabled &&
       props.run !== undefined &&
       props.onSend === undefined &&
       connected &&
@@ -1649,7 +1673,11 @@ export const Composer = memo(function Composer(props: {
       ? (props.run?.promptSuggestion?.text ?? null)
       : null;
   // apps/mobile's expanded editor: a multi-line draft takes the row and the controls move below.
-  const expanded = textSize.expanded && (draft !== "" || offeredPromptSuggestion !== null);
+  // Fork: on Android it also opens while the user types, and stays open to show attached files.
+  const opened =
+    Platform.OS === "android" && (typing || attachments.length > 0 || keptAttachments.length > 0);
+  const expanded =
+    opened || (textSize.expanded && (draft !== "" || offeredPromptSuggestion !== null));
   const suggestionHint = m(msg("Space to use"));
   // A new offer is sized from a native measure before it draws. The editor's own report lands
   // frames later, so the offer would wrap in the one-row composer, then grow and shrink.
@@ -1961,7 +1989,6 @@ export const Composer = memo(function Composer(props: {
       }}
       layout={outerLayout}
     >
-      <ComposerBackdrop left={sides.left + 12} right={sides.right + 12} bottom={composerBottom} />
       <ComposerCommandMenu
         threadRef={props.threadRef}
         draftKey={draftKey}
@@ -1991,61 +2018,67 @@ export const Composer = memo(function Composer(props: {
         />
       ) : null}
       {queuedEdit === null ? null : (
-        <View
-          layout={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-            paddingLeft: 16,
-            paddingRight: 8,
-          }}
-        >
-          <Icon name="pencil" size={12} color={theme.muted} />
-          <Text
-            fontSize={12}
-            color={theme.muted}
-            numberOfLines={1}
-            iosRenderer="core-text"
-            layout={{ flex: 1 }}
-          >
-            {m(msg("Editing queued message"))}
-          </Text>
-          <Pressable
-            onPress={() => {
-              if (savingEdit) return;
-              dictation.cancel();
-              endQueuedRunEdit(props.threadRef);
+        <NoticeSurface>
+          <View
+            layout={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              paddingLeft: 16,
+              paddingRight: 8,
             }}
-            layout={{ height: 36, justifyContent: "center", paddingLeft: 8, paddingRight: 8 }}
           >
+            <Icon name="pencil" size={12} color={theme.muted} />
             <Text
-              fontSize={15}
-              fontWeight="medium"
-              color={savingEdit ? theme.muted : theme.primaryText}
+              fontSize={12}
+              color={theme.muted}
+              numberOfLines={1}
+              iosRenderer="core-text"
+              layout={{ flex: 1 }}
             >
-              {m(msg("Cancel"))}
+              {m(msg("Editing queued message"))}
             </Text>
-          </Pressable>
-        </View>
+            <Pressable
+              onPress={() => {
+                if (savingEdit) return;
+                dictation.cancel();
+                endQueuedRunEdit(props.threadRef);
+              }}
+              layout={{ height: 36, justifyContent: "center", paddingLeft: 8, paddingRight: 8 }}
+            >
+              <Text
+                fontSize={15}
+                fontWeight="medium"
+                color={savingEdit ? theme.muted : theme.primaryText}
+              >
+                {m(msg("Cancel"))}
+              </Text>
+            </Pressable>
+          </View>
+        </NoticeSurface>
       )}
       {advisory ? (
-        <Text
-          fontSize={12}
-          color={advisory.broken ? theme.danger : theme.foreground}
-          layout={{ paddingLeft: 16, paddingRight: 16 }}
-        >
-          {advisory.message}
-        </Text>
+        <NoticeSurface>
+          <Text
+            fontSize={12}
+            color={advisory.broken ? theme.danger : theme.foreground}
+            layout={{ paddingLeft: 16, paddingRight: 16 }}
+          >
+            {advisory.message}
+          </Text>
+        </NoticeSurface>
       ) : null}
       {modelUnavailable ? (
-        <Pressable
-          onPress={() => openModelPicker(props.threadRef)}
-          layout={{ paddingLeft: 16, paddingRight: 16, paddingTop: 4, paddingBottom: 4 }}
-        >
-          <Text fontSize={13} fontWeight="medium" color={theme.primaryText}>
-            {m(msg("Model unavailable. Open model settings."))}
-          </Text>
-        </Pressable>
+        <NoticeSurface>
+          <Pressable
+            onPress={() => openModelPicker(props.threadRef)}
+            layout={{ paddingLeft: 16, paddingRight: 16, paddingTop: 4, paddingBottom: 4 }}
+          >
+            <Text fontSize={13} fontWeight="medium" color={theme.primaryText}>
+              {m(msg("Model unavailable. Open model settings."))}
+            </Text>
+          </Pressable>
+        </NoticeSurface>
       ) : null}
       {freshSession && local.offersFreshSession && queuedEdit === null && !redirectsApproval ? (
         <ComposerNotice
@@ -2079,181 +2112,191 @@ export const Composer = memo(function Composer(props: {
           />
         )
       ) : message === null ? null : (
-        <Text
-          fontSize={13}
-          color={theme.danger}
-          numberOfLines={3}
-          layout={{ paddingLeft: 16, paddingRight: 16 }}
-        >
-          {message}
-        </Text>
+        <NoticeSurface>
+          <Text
+            fontSize={13}
+            color={theme.danger}
+            numberOfLines={3}
+            layout={{ paddingLeft: 16, paddingRight: 16 }}
+          >
+            {message}
+          </Text>
+        </NoticeSurface>
       )}
-      <ComposerSurface radius={pillRadius}>
-        {showAttachmentStrip ? (
-          <View layout={{ paddingLeft: 14, paddingRight: 14, paddingTop: 12, paddingBottom: 2 }}>
-            <AttachmentStrip
-              environmentId={environmentId}
-              attachments={attachments}
-              queued={keptAttachments}
-              enabled={editable}
-              onRemove={(id) => removeDraftAttachment(draftKey, environmentId, id)}
-              onRemoveQueued={(id) => {
-                removeQueuedRunEditAttachment(props.threadRef, id);
-                // The native editor holds its own text, so it takes the draft without that chip.
-                const text = readComposerDraft(draftKey).text;
-                if (text !== draftRef.current) replaceDraft(text);
-              }}
-              onPreview={(id) => {
-                if (editable) void previewDraftAttachments(attachments, id);
-              }}
-              onPreviewQueued={(attachment) => {
-                if (editable) openAttachment(navigation, props.threadRef, attachment);
-              }}
-            />
-          </View>
-        ) : null}
-        <View ref={pillRow} layout={pillContainerLayout}>
-          <View layout={{ flexDirection: "row", alignItems: "flex-end", gap: 2 }}>
-            {expanded ? null : attachButton}
-            <View layout={textLayout}>
-              <ComposerEditor
-                placeholder={offeredPromptSuggestion ?? placeholder}
-                placeholderHint={offeredPromptSuggestion === null ? undefined : suggestionHint}
-                textColor={theme.foreground}
-                placeholderColor={theme.secondary}
-                fontSize={FONT_SIZE}
-                font={uiFonts.regular}
-                lineHeight={LINE_HEIGHT}
-                contentInsetVertical={TEXT_INSET}
-                editable={editable}
-                scrollEnabled={editorScrolls}
-                enterBehavior={composerEnterBehavior}
-                submitTitle={presentation.label}
-                alternateSubmitTitle={
-                  presentation.alternate === null
-                    ? presentation.label
-                    : m(FOLLOW_UP_ACTION_LABEL[presentation.alternate])
-                }
-                textPasteThresholdBytes={PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES}
-                maxInputChars={PROVIDER_SEND_TURN_MAX_INPUT_CHARS}
-                {...(props.onFocusChange === undefined
-                  ? {}
-                  : { onFocusChange: props.onFocusChange })}
-                onAttach={(handle) => {
-                  editor.current = handle;
-                  const text = draftRef.current;
-                  handle.setDocument(
-                    {
-                      text,
-                      selectionStart: selection.current?.start ?? text.length,
-                      selectionEnd: selection.current?.end ?? text.length,
-                    },
-                    chipsFor(text),
-                  );
-                  return () => {
-                    if (editor.current === handle) editor.current = null;
-                    props.onFocusChange?.(false);
-                  };
+      <View>
+        <ComposerFade left={sides.left + 12} right={sides.right + 12} bottom={composerBottom} />
+        <ComposerSurface radius={pillRadius}>
+          {showAttachmentStrip ? (
+            <View layout={{ paddingLeft: 14, paddingRight: 14, paddingTop: 12, paddingBottom: 2 }}>
+              <AttachmentStrip
+                environmentId={environmentId}
+                attachments={attachments}
+                queued={keptAttachments}
+                enabled={editable}
+                onRemove={(id) => removeDraftAttachment(draftKey, environmentId, id)}
+                onRemoveQueued={(id) => {
+                  removeQueuedRunEditAttachment(props.threadRef, id);
+                  // The native editor holds its own text, so it takes the draft without that chip.
+                  const text = readComposerDraft(draftKey).text;
+                  if (text !== draftRef.current) replaceDraft(text);
                 }}
-                onChange={(state) => {
-                  // Mobile has no Tab key; a leading space has no other use in an empty draft.
-                  if (
-                    offeredPromptSuggestion !== null &&
-                    (state.text === " " || state.text === "\u3000")
-                  ) {
-                    const end = offeredPromptSuggestion.length;
-                    replaceDraft(offeredPromptSuggestion);
-                    // UIKit places its caret after the typed space once this edit returns.
-                    requestAnimationFrame(() => editor.current?.setSelection(end, end));
-                    return;
-                  }
-                  const previous = draftRef.current;
-                  draftRef.current = state.text;
-                  setDraft(state.text);
-                  setComposerDraftText(draftKey, state.text);
-                  props.onEdit?.();
-                  track(state.text, { start: state.selectionStart, end: state.selectionEnd });
-                  editor.current?.setChips(state.text, chipsFor(state.text));
-                  offerToSecurePastedKeys(previous, state.text);
+                onPreview={(id) => {
+                  if (editable) void previewDraftAttachments(attachments, id);
                 }}
-                onSelectionChange={(state) =>
-                  track(state.text, { start: state.selectionStart, end: state.selectionEnd })
-                }
-                onSubmit={(alternate) =>
-                  void (dictating ? sendDictation : send)(
-                    alternate && presentation.alternate !== null
-                      ? presentation.alternate
-                      : undefined,
-                  )
-                }
-                onPasteImages={(fileURLs, loading, providerFailed) => {
-                  if (
-                    (editable || dictation.sendQueued) &&
-                    (fileURLs.length > 0 || providerFailed)
-                  ) {
-                    void addPastedImages({
-                      key: draftKey,
-                      environmentId,
-                      existingCount: keptAttachments.length,
-                      fileURLs,
-                      providerFailed,
-                      onFailure: () => globalVoiceSession.cancelPendingSend(composerKey),
-                    });
-                  }
-                  loadingPasteRef.current = loading;
-                  setLoadingPaste(loading);
+                onPreviewQueued={(attachment) => {
+                  if (editable) openAttachment(navigation, props.threadRef, attachment);
                 }}
-                onPasteText={(text, state) => void pasteText(text, state)}
-                onChipPress={openChip}
-                onContentSizeChange={(width, height, viewWidth) => {
-                  setTextSize((size) =>
-                    nextComposerTextSize(
-                      size,
-                      { width, height, viewWidth },
-                      draftRef.current || (offeredPromptSuggestion ?? ""),
-                      {
-                        lineHeight: LINE_HEIGHT,
-                        minMeasurableWidth: MIN_MEASURABLE_WIDTH,
-                      },
-                    ),
-                  );
-                }}
-                layout={EDITOR_FILL_LAYOUT}
               />
             </View>
-            {expanded ? null : (
-              <>
-                {attachments.length > 0 && !showAttachmentStrip ? (
-                  <CompactAttachments
-                    attachments={attachments}
-                    environmentId={environmentId}
-                    limit={splitExpanded ? 3 : 1}
-                    {...(editable
-                      ? {
-                          onRemove: (id) => removeDraftAttachment(draftKey, environmentId, id),
-                        }
-                      : {})}
-                    onPreview={(id) => {
-                      if (editable) void previewDraftAttachments(attachments, id);
-                    }}
-                  />
-                ) : null}
-                {trailingControls}
-              </>
-            )}
-          </View>
-          {expanded ? (
-            <View layout={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-              {attachButton}
-              {trailingControls}
-            </View>
           ) : null}
-        </View>
-      </ComposerSurface>
+          <View ref={pillRow} layout={pillContainerLayout}>
+            <View layout={{ flexDirection: "row", alignItems: "flex-end", gap: 2 }}>
+              {expanded ? null : attachButton}
+              <View layout={textLayout}>
+                <ComposerEditor
+                  placeholder={offeredPromptSuggestion ?? placeholder}
+                  placeholderHint={offeredPromptSuggestion === null ? undefined : suggestionHint}
+                  textColor={theme.foreground}
+                  placeholderColor={theme.secondary}
+                  fontSize={FONT_SIZE}
+                  font={uiFonts.regular}
+                  lineHeight={LINE_HEIGHT}
+                  contentInsetVertical={TEXT_INSET}
+                  editable={editable}
+                  scrollEnabled={editorScrolls}
+                  enterBehavior={composerEnterBehavior}
+                  submitTitle={presentation.label}
+                  alternateSubmitTitle={
+                    presentation.alternate === null
+                      ? presentation.label
+                      : m(FOLLOW_UP_ACTION_LABEL[presentation.alternate])
+                  }
+                  textPasteThresholdBytes={PASTED_TEXT_ATTACHMENT_THRESHOLD_BYTES}
+                  maxInputChars={PROVIDER_SEND_TURN_MAX_INPUT_CHARS}
+                  onFocusChange={(focused) => {
+                    setTyping(focused);
+                    props.onFocusChange?.(focused);
+                  }}
+                  onAttach={(handle) => {
+                    editor.current = handle;
+                    const text = draftRef.current;
+                    handle.setDocument(
+                      {
+                        text,
+                        selectionStart: selection.current?.start ?? text.length,
+                        selectionEnd: selection.current?.end ?? text.length,
+                      },
+                      chipsFor(text),
+                    );
+                    return () => {
+                      if (editor.current === handle) editor.current = null;
+                      setTyping(false);
+                      props.onFocusChange?.(false);
+                    };
+                  }}
+                  onChange={(state) => {
+                    // Mobile has no Tab key; a leading space has no other use in an empty draft.
+                    if (
+                      offeredPromptSuggestion !== null &&
+                      (state.text === " " || state.text === "\u3000")
+                    ) {
+                      const end = offeredPromptSuggestion.length;
+                      replaceDraft(offeredPromptSuggestion);
+                      // UIKit places its caret after the typed space once this edit returns.
+                      requestAnimationFrame(() => editor.current?.setSelection(end, end));
+                      return;
+                    }
+                    const previous = draftRef.current;
+                    draftRef.current = state.text;
+                    setDraft(state.text);
+                    setComposerDraftText(draftKey, state.text);
+                    props.onEdit?.();
+                    track(state.text, { start: state.selectionStart, end: state.selectionEnd });
+                    editor.current?.setChips(state.text, chipsFor(state.text));
+                    offerToSecurePastedKeys(previous, state.text);
+                  }}
+                  onSelectionChange={(state) =>
+                    track(state.text, { start: state.selectionStart, end: state.selectionEnd })
+                  }
+                  onSubmit={(alternate) =>
+                    void (dictating ? sendDictation : send)(
+                      alternate && presentation.alternate !== null
+                        ? presentation.alternate
+                        : undefined,
+                    )
+                  }
+                  onPasteImages={(fileURLs, loading, providerFailed) => {
+                    if (
+                      (editable || dictation.sendQueued) &&
+                      (fileURLs.length > 0 || providerFailed)
+                    ) {
+                      void addPastedImages({
+                        key: draftKey,
+                        environmentId,
+                        existingCount: keptAttachments.length,
+                        fileURLs,
+                        providerFailed,
+                        onFailure: () => globalVoiceSession.cancelPendingSend(composerKey),
+                      });
+                    }
+                    loadingPasteRef.current = loading;
+                    setLoadingPaste(loading);
+                  }}
+                  onPasteText={(text, state) => void pasteText(text, state)}
+                  onChipPress={openChip}
+                  onContentSizeChange={(width, height, viewWidth) => {
+                    setTextSize((size) =>
+                      nextComposerTextSize(
+                        size,
+                        { width, height, viewWidth },
+                        draftRef.current || (offeredPromptSuggestion ?? ""),
+                        {
+                          lineHeight: LINE_HEIGHT,
+                          minMeasurableWidth: MIN_MEASURABLE_WIDTH,
+                          opened,
+                        },
+                      ),
+                    );
+                  }}
+                  layout={EDITOR_FILL_LAYOUT}
+                />
+              </View>
+              {expanded ? null : (
+                <>
+                  {attachments.length > 0 && !showAttachmentStrip ? (
+                    <CompactAttachments
+                      attachments={attachments}
+                      environmentId={environmentId}
+                      limit={splitExpanded ? 3 : 1}
+                      {...(editable
+                        ? {
+                            onRemove: (id) => removeDraftAttachment(draftKey, environmentId, id),
+                          }
+                        : {})}
+                      onPreview={(id) => {
+                        if (editable) void previewDraftAttachments(attachments, id);
+                      }}
+                    />
+                  ) : null}
+                  {trailingControls}
+                </>
+              )}
+            </View>
+            {expanded ? (
+              <View layout={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+                {attachButton}
+                {trailingControls}
+              </View>
+            ) : null}
+          </View>
+        </ComposerSurface>
+      </View>
       {operateDenied ? (
-        <Text fontSize={12} color={theme.muted} layout={{ paddingLeft: 16, paddingRight: 16 }}>
-          {m(msg("This connection cannot control this task. You can still edit your draft."))}
-        </Text>
+        <NoticeSurface>
+          <Text fontSize={12} color={theme.muted} layout={{ paddingLeft: 16, paddingRight: 16 }}>
+            {m(msg("This connection cannot control this task. You can still edit your draft."))}
+          </Text>
+        </NoticeSurface>
       ) : null}
     </View>
   );

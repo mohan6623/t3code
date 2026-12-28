@@ -237,6 +237,21 @@ export function ChatScreen() {
           }
         />
       </GroupedSection>
+      <GroupedSection title={m(msg("Context window"))}>
+        <ToggleRow
+          title={m(msg("Compact and send"))}
+          description={m(
+            msg(
+              "When an old Claude thread has a large context, the send button becomes Compact and send. Turn this off to keep the plain send button and compact by hand with /compact.",
+            ),
+          )}
+          value={preferences.compactBeforeSendEnabled}
+          disabled={!preferencesLoaded}
+          onChange={(compactBeforeSendEnabled) =>
+            void savePreferences({ compactBeforeSendEnabled })
+          }
+        />
+      </GroupedSection>
       <GroupedSection title={m(msg("Attachments"))}>
         <ToggleRow
           title={m(msg("Resize image attachments"))}

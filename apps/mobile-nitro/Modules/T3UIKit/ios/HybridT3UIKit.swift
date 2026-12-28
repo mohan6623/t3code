@@ -21,7 +21,7 @@ final class HybridT3UIKit: HybridT3UIKitSpec {
   func presentSheet(
     content: any HybridViewControllerSpec, title: String, searchPlaceholder: String,
     onSearchTextChanged: any Callback<(String), Void>, onDismiss: any Callback<(), Void>,
-    onConfirm: (any Callback<(), Void>)?
+    onConfirm: (any Callback<(), Void>)?, contentHeight: Double?
   ) throws {
     guard let hybrid = content as? HybridViewController else {
       throw RuntimeError("presentSheet needs a nitro-ui-renderer ViewController")

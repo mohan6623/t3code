@@ -11,10 +11,13 @@ import android.util.LruCache
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
+import android.view.VelocityTracker
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.OverScroller
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.callAndForget
 import com.margelo.nitro.renderer.AndroidHost
@@ -24,6 +27,7 @@ import com.margelo.nitro.renderer.ViewState
 import java.io.File
 import java.net.URL
 import java.util.concurrent.Executors
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -160,7 +164,13 @@ private class ZoomableImageView(context: Context) : ImageView(context) {
     context,
     object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
       override fun onScale(detector: ScaleGestureDetector): Boolean {
+        val previous = zoomScale
         zoomScale = (zoomScale * detector.scaleFactor).coerceIn(1f, 5f)
+        // Fork: the picture grows from between the fingers, not from the middle of the screen.
+        val focusX = detector.focusX - width * 0.5f
+        val focusY = detector.focusY - height * 0.5f
+        panX = focusX - (focusX - panX) * zoomScale / previous
+        panY = focusY - (focusY - panY) * zoomScale / previous
         if (zoomScale <= 1.02f) {
           zoomScale = 1f
           panX = 0f
@@ -190,21 +200,34 @@ private class ZoomableImageView(context: Context) : ImageView(context) {
     },
   )
 
+  private val scroller = OverScroller(context)
+  private var velocity: VelocityTracker? = null
+  private val minFlingVelocity = ViewConfiguration.get(context).scaledMinimumFlingVelocity
+  private val maxFlingVelocity = ViewConfiguration.get(context).scaledMaximumFlingVelocity.toFloat()
+  private val flingStep = object : Runnable {
+    override fun run() {
+      if (!scroller.computeScrollOffset()) return
+      panX = scroller.currX.toFloat()
+      panY = scroller.currY.toFloat()
+      applyTransform()
+      postOnAnimation(this)
+    }
+  }
+
   init {
     scaleType = ScaleType.FIT_CENTER
   }
 
   fun resetZoom() {
+    scroller.forceFinished(true)
     zoomScale = 1f
     panX = 0f
     panY = 0f
     applyTransform()
   }
 
-  private fun applyTransform() {
-    scaleX = zoomScale
-    scaleY = zoomScale
-    // FIT_CENTER letterboxes the image, so pan only as far as the image itself overflows the view.
+  // FIT_CENTER letterboxes the image, so pan only as far as the image itself overflows the view.
+  private fun panLimits(): Pair<Float, Float> {
     var imageWidth = width.toFloat()
     var imageHeight = height.toFloat()
     val intrinsicWidth = drawable?.intrinsicWidth ?: 0
@@ -214,8 +237,16 @@ private class ZoomableImageView(context: Context) : ImageView(context) {
       imageWidth = intrinsicWidth * fit
       imageHeight = intrinsicHeight * fit
     }
-    val maxX = max(0f, (imageWidth * zoomScale - width) * 0.5f)
-    val maxY = max(0f, (imageHeight * zoomScale - height) * 0.5f)
+    return Pair(
+      max(0f, (imageWidth * zoomScale - width) * 0.5f),
+      max(0f, (imageHeight * zoomScale - height) * 0.5f),
+    )
+  }
+
+  private fun applyTransform() {
+    scaleX = zoomScale
+    scaleY = zoomScale
+    val (maxX, maxY) = panLimits()
     panX = panX.coerceIn(-maxX, maxX)
     panY = panY.coerceIn(-maxY, maxY)
     translationX = panX
@@ -223,32 +254,61 @@ private class ZoomableImageView(context: Context) : ImageView(context) {
   }
 
   override fun onTouchEvent(event: MotionEvent): Boolean {
-    // Local coordinates shift with this view's own zoom and pan, which the detector would read as
-    // finger movement. Parent coordinates stay put under a still finger.
+    // Local coordinates shift with this view's own zoom and pan, which would read as finger
+    // movement. Parent coordinates stay put under a still finger.
     val stableEvent = MotionEvent.obtain(event)
     stableEvent.transform(matrix)
+    drag(stableEvent)
     scaleDetector.onTouchEvent(stableEvent)
     stableEvent.recycle()
     gestureDetector.onTouchEvent(event)
     if (isZoomed || event.pointerCount > 1) {
       parent?.requestDisallowInterceptTouchEvent(true)
     }
-    when (event.actionMasked) {
-      MotionEvent.ACTION_DOWN -> {
-        lastX = event.x
-        lastY = event.y
-      }
-      MotionEvent.ACTION_MOVE -> {
-        if (isZoomed && !scaleDetector.isInProgress) {
-          panX += event.x - lastX
-          panY += event.y - lastY
-          applyTransform()
-        }
-        lastX = event.x
-        lastY = event.y
-      }
-    }
     return true
+  }
+
+  /** Fork: moves the zoomed picture as far as the fingers move, and lets a flick glide on. */
+  private fun drag(event: MotionEvent) {
+    val action = event.actionMasked
+    // The middle of the fingers still down, so lifting one does not make the picture jump.
+    val lifted = if (action == MotionEvent.ACTION_POINTER_UP) event.actionIndex else -1
+    val fingers = (0 until event.pointerCount).filter { it != lifted }
+    val x = fingers.sumOf { event.getX(it).toDouble() }.toFloat() / fingers.size
+    val y = fingers.sumOf { event.getY(it).toDouble() }.toFloat() / fingers.size
+    if (action == MotionEvent.ACTION_DOWN) {
+      scroller.forceFinished(true)
+      velocity?.recycle()
+      velocity = VelocityTracker.obtain()
+    }
+    velocity?.addMovement(event)
+    // One finger scales after a double tap, and must not drag as well.
+    val quickScaling = scaleDetector.isInProgress && event.pointerCount == 1
+    if (action == MotionEvent.ACTION_MOVE && isZoomed && !quickScaling) {
+      panX += x - lastX
+      panY += y - lastY
+      applyTransform()
+    }
+    lastX = x
+    lastY = y
+    if (action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL) return
+    val tracker = velocity ?: return
+    velocity = null
+    if (action == MotionEvent.ACTION_UP && isZoomed && !quickScaling) {
+      tracker.computeCurrentVelocity(1000, maxFlingVelocity)
+      fling(tracker.xVelocity, tracker.yVelocity)
+    }
+    tracker.recycle()
+  }
+
+  private fun fling(velocityX: Float, velocityY: Float) {
+    if (hypot(velocityX, velocityY) < minFlingVelocity) return
+    val (maxX, maxY) = panLimits()
+    scroller.fling(
+      panX.roundToInt(), panY.roundToInt(), velocityX.roundToInt(), velocityY.roundToInt(),
+      -maxX.toInt(), maxX.toInt(), -maxY.toInt(), maxY.toInt(),
+    )
+    postOnAnimation(flingStep)
   }
 
   fun loadIfChanged(urlString: String) {

@@ -61,10 +61,10 @@ try:
     later = find(r"^later$")
     if later: tap(later); time.sleep(2)
     step("01b-pair")
-    sh("input", "tap", "990", "201")
-    step("02-paired", 10)
+    def confirm(): tap(wait("the pairing button", lambda: next((n.attrib for n in nodes() if n.get("content-desc") == "Add environment"), None), 20))
+    confirm(); step("02-paired", 10)
     link("t3nitro://connections/new?pairingUrl=" + urllib.parse.quote((BASE / "pair2").read_text().strip(), safe=""))
-    step("03-pair2", 5); sh("input", "tap", "990", "201"); step("03-paired2", 8)
+    step("03-pair2", 5); confirm(); step("03-paired2", 8)
     chat = "t3nitro://threads/" + (BASE / "path").read_text().strip()
     def up(): sh("input", "swipe", "540", "900", "540", "1700", "500")
     def hold(node):

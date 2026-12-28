@@ -130,24 +130,33 @@ try:
     touch.sort(key=lambda t: int(re.search(r"\d+$", t[0]).group(0))); print("touch", touch, flush=True)
     device = {}
     def gesture(lines, dev):
-        path, mx, my = dev; out = []
+        # One write per touch frame, so the events arrive as fast as a finger's do.
+        import struct
+        path, mx, my = dev; frames = []; out = ["cd /data/local/tmp"]
         for line in lines:
             if line[0] == "sleep": out.append(f"sleep {line[1]}"); continue
+            events = []
             for slot, point in enumerate(line[1]):
                 if point is None: continue
-                out.append(f"sendevent {path} 3 47 {slot}")
-                if point == "up": out.append(f"sendevent {path} 3 57 -1"); continue
-                if line[0] == "down": out.append(f"sendevent {path} 3 57 {slot + 1}"); out.append(f"sendevent {path} 3 58 1024")
-                out += [f"sendevent {path} 3 53 {int(point[0] * mx / 1080)}", f"sendevent {path} 3 54 {int(point[1] * my / 2400)}"]
-            out.append(f"sendevent {path} 0 0 0")
-        pathlib.Path("gesture.sh").write_text("\n".join(out)); subprocess.run(["adb", "push", "gesture.sh", "/data/local/tmp/"], stdout=subprocess.DEVNULL)
-        done = subprocess.run(["adb", "shell", "sh /data/local/tmp/gesture.sh"], capture_output=True, text=True, timeout=60); print((done.stdout + done.stderr)[:200], end="")
+                events.append((3, 47, slot))
+                if point == "up": events.append((3, 57, -1)); continue
+                if line[0] == "down": events += [(3, 57, slot + 1), (3, 58, 1024)]
+                events += [(3, 53, int(point[0] * mx / 1080)), (3, 54, int(point[1] * my / 2400))]
+            events.append((0, 0, 0)); name = f"f{len(frames)}"
+            frames.append(b"".join(struct.pack("<qqHHi", 0, 0, *event) for event in events)); out.append(f"cat {name} > {path}")
+        folder = pathlib.Path("frames"); folder.mkdir(exist_ok=True)
+        for old in folder.iterdir(): old.unlink()
+        for index, frame in enumerate(frames): (folder / f"f{index}").write_bytes(frame)
+        (folder / "gesture.sh").write_text("\n".join(out))
+        subprocess.run(["adb", "push", *map(str, folder.iterdir()), "/data/local/tmp/"], stdout=subprocess.DEVNULL)
+        done = subprocess.run(["adb", "shell", "time sh /data/local/tmp/gesture.sh"], capture_output=True, text=True, timeout=60)
+        print("gesture", len(frames), "frames", " ".join((done.stdout + done.stderr).split())[:120], flush=True)
     def pixels():
         raw = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=60).stdout
         width, height = int.from_bytes(raw[:4], "little"), int.from_bytes(raw[4:8], "little"); return raw, len(raw) - width * height * 4, width
     def colored_rows(x=8):
         raw, start, width = pixels()
-        return sum(1 for y in range(420, 2150) if max(raw[start + (y * width + x) * 4:start + (y * width + x) * 4 + 3]) > 100)
+        return sum(1 for y in range(300, 2150) if max(raw[start + (y * width + x) * 4:start + (y * width + x) * 4 + 3]) > 100)
     def double_tap():
         spot = [(540, 1300)]
         for dev in ([device["touch"]] if device else touch):
@@ -170,14 +179,14 @@ try:
         if not device: return
         def top():
             raw, start, width = pixels()
-            return next((y for y in range(420, 2150) if max(raw[start + (y * width + 8) * 4:start + (y * width + 8) * 4 + 3]) > 100), None)
+            return next((y for y in range(300, 2150) if max(raw[start + (y * width + 8) * 4:start + (y * width + 8) * 4 + 3]) > 100), None)
         def flat():
             if colored_rows() > 1100: double_tap_once(); time.sleep(1)
             return edge()
         def double_tap_once():
             spot = [(540, 1300)]; gesture([("down", spot), ("up", ["up"]), ("sleep", 0.08), ("down", spot), ("up", ["up"])], device["touch"]); time.sleep(1.5)
         glides = []
-        for attempt in range(4):
+        for attempt in range(6):
             flat(); double_tap_once(); start_edge = edge()
             lines = [("down", [(700, 1500)])] + [("move", [(700 - 25 * k, 1500)]) for k in range(1, 9)] + [("up", ["up"])]
             gesture(lines, device["touch"]); time.sleep(1.5); end_edge = edge()
@@ -187,7 +196,7 @@ try:
         for lift_first in (False, True):
             plain = flat(); middle = top() + 540
             spread((640, 900), (840, 1400), (560, 700), (920, 1600), lift_first)
-            zoom = (middle - (top() or 420)) / 540; pinched = edge(); expected = 740 - 200 * zoom
+            zoom = (middle - (top() or 300)) / 540; pinched = edge(); expected = 740 - 200 * zoom
             print(name, "edge", plain, "-> pinched", pinched, "zoom %.2f" % zoom, "expected %.0f" % expected, "left finger lifted first" if lift_first else "", flush=True)
             check(name + ": a pinch zooms around the fingers, with no jump", zoom > 1.2 and pinched and abs(pinched - expected) < 20); step(name + f"-pinched{int(lift_first)}", 0)
     box = editor(); sh("input", "tap", "500", str(box[1] - 60)); viewer("28-attached"); back()

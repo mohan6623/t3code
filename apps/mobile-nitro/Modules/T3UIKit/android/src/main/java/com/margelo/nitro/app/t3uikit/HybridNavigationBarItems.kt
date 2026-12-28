@@ -423,8 +423,7 @@ private constructor(
         "" -> label
         else -> "$label, $subtitle"
       }
-      val inset = dp(context, if (isThreadTitle()) 2f else 6f)
-      setPadding(0, inset, dp(context, 8f), inset)
+      setPadding(0, dp(context, 6f), dp(context, 8f), dp(context, 6f))
       // Fork: a thread's title opens its details; holding it opens the menu of its actions.
       val details = isThreadTitle()
       val openMenu = { anchor: View, items: List<NavigationFilter> ->
@@ -441,7 +440,7 @@ private constructor(
         }
       }
     }
-    val text = (if (isThreadTitle()) FittingTitleView(context) else TextView(context)).apply {
+    val text = TextView(context).apply {
       this.text = label
       setTextColor(palette.headerFg)
       setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)

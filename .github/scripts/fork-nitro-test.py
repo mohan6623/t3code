@@ -157,7 +157,7 @@ try:
     up(); up(); step("27-scrolled"); arrow = bounds(r"^scroll to bottom$"); print("arrow", arrow, flush=True); check("the arrow is by the composer", arrow and arrow[1] > 1500)
     if arrow: tap(find(r"^scroll to bottom$")); time.sleep(1.5)
     step("28-end", 0)
-    c = mid(win()); gesture(path(c, (c[0] - 300, 1900), 12, hold=0.3), dev); time.sleep(1.2); low = win(); step("29-low", 0); print("low", low, flush=True)
+    c = mid(win()); gesture(path(c, (c[0], 1900), 12, hold=0.3), dev); time.sleep(1.2); low = win(); step("29-low", 0); print("low", low, flush=True)
     editor = next(n.attrib for n in nodes() if n.get("class") == "android.widget.EditText"); check("it rests above the composer", low[3] <= int(re.findall(r"\d+", editor["bounds"])[1]))
     tap(editor); time.sleep(3); step("30-keyboard", 0); editor = next(n.attrib for n in nodes() if n.get("class") == "android.widget.EditText")
     check("it makes room for the keyboard", keyboard() and win()[3] <= int(re.findall(r"\d+", editor["bounds"])[1])); back()

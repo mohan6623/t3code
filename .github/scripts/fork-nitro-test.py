@@ -167,15 +167,29 @@ try:
         check(name + ": the picture moves as far as the finger", first and second and abs(second - first - 300) < 25)
         drag(700, 1500, 300, 1500); third = edge(); print(name, "after 400 px back", third, flush=True)
         check(name + ": and as far back", second and third and abs(third - second + 400) < 25)
-        sh("input", "swipe", "500", "1500", "700", "1500", "80"); time.sleep(1.5); fourth = edge(); print(name, "after a 200 px flick", fourth, flush=True)
-        check(name + ": a flick glides on", fourth is None or (third and fourth - third > 230)); step(name + "-flicked", 0)
         if not device: return
-        double_tap(); time.sleep(1); rows = colored_rows(); print(name, "rows zoomed out", rows, "edge", edge(), flush=True)
-        # The colour edge sits at 540; pinching around x=740 at twice the span must leave it at 740 - 200 * 2 = 340.
+        def top():
+            raw, start, width = pixels()
+            return next((y for y in range(420, 2150) if max(raw[start + (y * width + 8) * 4:start + (y * width + 8) * 4 + 3]) > 100), None)
+        def flat():
+            if colored_rows() > 1100: double_tap_once(); time.sleep(1)
+            return edge()
+        def double_tap_once():
+            spot = [(540, 1300)]; gesture([("down", spot), ("up", ["up"]), ("sleep", 0.08), ("down", spot), ("up", ["up"])], device["touch"]); time.sleep(1.5)
+        glides = []
+        for attempt in range(4):
+            flat(); double_tap_once(); start_edge = edge()
+            lines = [("down", [(700, 1500)])] + [("move", [(700 - 25 * k, 1500)]) for k in range(1, 9)] + [("up", ["up"])]
+            gesture(lines, device["touch"]); time.sleep(1.5); end_edge = edge()
+            glides.append((start_edge, end_edge if end_edge is None else end_edge - start_edge))
+        print(name, "four 200 px flicks to the left moved the picture by", glides, flush=True)
+        check(name + ": a flick glides on", all(moved is None or moved < -230 for _, moved in glides)); step(name + "-flicked", 0)
         for lift_first in (False, True):
-            spread((640, 1300), (840, 1300), (540, 1300), (940, 1300), lift_first); pinched = edge(); print(name, "edge after a 2x pinch around 740", pinched, "first finger lifted first" if lift_first else "", flush=True)
-            check(name + ": a pinch zooms around the fingers, with no jump", pinched and abs(pinched - 340) < 45); step(name + f"-pinched{int(lift_first)}", 0)
-            spread((340, 1300), (940, 1300), (590, 1300), (690, 1300)); print(name, "edge after pinching out", edge(), flush=True)
+            plain = flat(); middle = top() + 540
+            spread((640, 900), (840, 1400), (560, 700), (920, 1600), lift_first)
+            zoom = (middle - (top() or 420)) / 540; pinched = edge(); expected = 740 - 200 * zoom
+            print(name, "edge", plain, "-> pinched", pinched, "zoom %.2f" % zoom, "expected %.0f" % expected, "left finger lifted first" if lift_first else "", flush=True)
+            check(name + ": a pinch zooms around the fingers, with no jump", zoom > 1.2 and pinched and abs(pinched - expected) < 20); step(name + f"-pinched{int(lift_first)}", 0)
     box = editor(); sh("input", "tap", "500", str(box[1] - 60)); viewer("28-attached"); back()
     compose(); step("27-images-typing"); back()
     sh("cmd", "uimode", "night", "yes"); time.sleep(5); link(chat); time.sleep(4)

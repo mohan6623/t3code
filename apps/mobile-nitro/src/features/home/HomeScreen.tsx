@@ -158,7 +158,6 @@ import { type ChipButton, MenuChips } from "../../ui/MenuChips.tsx";
 import {
   type FilterGroup,
   filterGroup,
-  filterMenu,
   NavigationBar,
   useSearchField,
 } from "../../ui/NavigationBar.tsx";
@@ -166,6 +165,7 @@ import { useTheme } from "../../ui/theme.ts";
 import { impactHaptic, isListScrolling, waitForScrollIdle } from "../../ui/uikit.ts";
 import { reviewPrompt } from "../appStore/reviewPrompt.ts";
 import { HostPressurePill } from "./HostPressurePill.tsx";
+import { openProjectFilterSheet } from "./ProjectFilterSheet.tsx";
 import * as Actions from "./threadListActions.ts";
 import { ThreadListSelectionBar } from "./ThreadListSelectionBar.tsx";
 import { ThreadSearchRecents } from "./ThreadSearchRecents.tsx";
@@ -1722,7 +1722,8 @@ function ChatsContent() {
     changeQuery(text);
   };
   // Android keeps Environment and Project in this menu; iOS shows them as chips above the list.
-  const headerFilterGroups = Platform.OS === "android" && environmentCount > 0 ? chipGroups : [];
+  // Fork: a sheet of projects and machines, in place of upstream's one long menu.
+  const showsProjectSheet = Platform.OS === "android" && environmentCount > 0;
   const searchHistory = preferences.threadSearchHistory;
   const showSearchRecents = searchOpen && query === "" && searchHistory.length > 0;
   const openEnvironments = () =>
@@ -1885,7 +1886,23 @@ function ChatsContent() {
           onActiveChange: setSearchOpen,
           field: searchField,
         }}
-        {...(headerFilterGroups.length > 0 ? { filters: filterMenu(headerFilterGroups) } : {})}
+        {...(showsProjectSheet
+          ? {
+              actions: {
+                items: [
+                  {
+                    id: "projects",
+                    title: m(msg("Projects")),
+                    systemImage:
+                      projectFilter === "all" && environmentFilter === "all"
+                        ? "line.3.horizontal.decrease"
+                        : "line.3.horizontal.decrease.circle.fill",
+                  },
+                ],
+                onSelect: openProjectFilterSheet,
+              },
+            }
+          : {})}
         {...(Platform.OS === "android" && hasVisibleThreads && !selectionMode
           ? {
               menu: {

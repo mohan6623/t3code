@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -276,6 +277,16 @@ private constructor(
       current = current.parent
     }
     return null
+  }
+
+  private fun filteredIcon(context: Context, palette: AndroidNavigationChrome.Palette): Drawable? {
+    val lines = tintedIcon(context, "ic_t3_filter_filled", palette.actionFg) ?: return null
+    val disc = GradientDrawable().apply {
+      shape = GradientDrawable.OVAL
+      setColor(palette.actionBg)
+    }
+    val inset = (6 * context.resources.displayMetrics.density).toInt()
+    return LayerDrawable(arrayOf(disc, lines)).apply { setLayerInset(1, inset, inset, inset, inset) }
   }
 
   private fun tintedIcon(context: Context, name: String, tint: Int): Drawable? {
@@ -663,7 +674,7 @@ private constructor(
     val iconTint = palette.headerFg
     val filterCustomized = isFilterCustomized()
     val signature = buildString {
-      append(iconTint).append('|').append(palette.headerBg).append('|')
+      append(iconTint).append('|').append(palette.headerBg).append('|').append(palette.actionBg).append('|')
       append(searchPlaceholder ?: "").append('|')
       append(filterCustomized).append('|')
       filters.forEach { append(it.id).append(':').append(it.on).append(',') }
@@ -703,10 +714,13 @@ private constructor(
       }
       val left = action.systemImage.takeIf { it.startsWith(CONTEXT_RING_PREFIX) }
         ?.removePrefix(CONTEXT_RING_PREFIX)?.toIntOrNull()
+      // Fork: a filter that is on stands out as a filled disc.
+      val filtered = action.systemImage == "line.3.horizontal.decrease.circle.fill"
       val icon =
         if (left != null) ContextRingDrawable(context, left, palette)
+        else if (filtered) filteredIcon(context, palette)
         else actionIconName(action.systemImage)?.let { tintedIcon(context, it, iconTint) }
-      if (icon != null) group.addIcon(icon, action.title, sizeDp = if (left != null) 28f else 20f, onClick = onPress) else group.addText(action.title, onPress)
+      if (icon != null) group.addIcon(icon, action.title, sizeDp = if (left != null || filtered) 28f else 20f, onClick = onPress) else group.addText(action.title, onPress)
     }
     leading.forEach(::addAction)
     if (filters.isNotEmpty()) {
@@ -771,6 +785,7 @@ private constructor(
     "arrow.triangle.branch" -> "ic_t3_git_branch"
     "point.topleft.down.curvedto.point.bottomright.up" -> "ic_t3_git_merge"
     "exclamationmark.triangle" -> "ic_t3_warning"
+    "line.3.horizontal.decrease" -> "ic_t3_filter"
     else -> null
   }
 

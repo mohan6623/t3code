@@ -12,6 +12,7 @@ export {
   type ComposerChip,
   type ComposerEditorState,
 } from "./ComposerEditorView.nitro";
+export { FloatingPlayerView } from "./FloatingPlayerView.nitro";
 export { KeyboardInsetView } from "./KeyboardInsetView.nitro";
 export {
   NavigationBarItems,

@@ -237,6 +237,10 @@ private class KeyboardInsetHostView(context: Context) : NitroViewGroup(context) 
     // The list runs under the composer to the bottom edge, so its padding starts at the composer's
     // top edge. The composer's height alone leaves out the navigation inset it rests above.
     val listBottom = max(coveredPx, imeBottomPx)
+    // Fork: the floating browser rests above the composer and the keyboard.
+    for (i in 0 until childCount) {
+      (getChildAt(i) as? FloatingPlayerHostView)?.bottomClearancePx = listBottom
+    }
     boundList?.setExtraBottomPaddingPx(listBottom)
 
     positionScrollToEndButton(listBottom)

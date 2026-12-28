@@ -2,23 +2,32 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
 import { previewPdfAssetUrl } from "@t3tools/shared/preview";
+import { msg } from "gt-i18n";
 import { useState } from "react";
+import { Platform } from "nitro-ui-core";
 import { View } from "nitro-ui-renderer";
 
+import { useMessages } from "../../i18n/messages.ts";
 import { useThreadServerBrowserTabs } from "../../state/preview.ts";
 import { environmentSession } from "../../state/server.ts";
+import { FloatingPlayer } from "../../ui/FloatingPlayer.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
 import { useTheme } from "../../ui/theme.ts";
+import { browserTabTitle } from "./browserTabs.ts";
 import { PreviewStream } from "./PreviewStream.tsx";
 import { useAppForeground, useIsFocused } from "../../lib/screenState.ts";
 
 const PLAYER_LONG_SIDE = 184;
+// Fork: Android's player is laid out large and drawn smaller, so it stays sharp when pinched open.
+const ANDROID_LONG_SIDE = 360;
+const LONG_SIDE = Platform.OS === "android" ? ANDROID_LONG_SIDE : PLAYER_LONG_SIDE;
 
 /**
  * apps/mobile's ThreadBrowserFloat: when the agent reveals a browser tab, a small live player of
- * it floats over the thread; tapping it opens the browser, the x dismisses it.
+ * it floats over the thread; tapping it opens the browser, the x dismisses it. Fork: on Android it
+ * moves, resizes and tucks away like the phone's own picture in picture.
  */
 export function ThreadBrowserFloat(props: {
   readonly environmentId: EnvironmentId;
@@ -78,15 +87,82 @@ function FloatingBrowserPlayer(props: {
   readonly onClose: () => void;
 }) {
   const theme = useTheme();
-  const insets = useSafeArea("top", "right");
+  const m = useMessages();
+  const insets = useSafeArea("top", "left", "right");
   const prepared = useAtomValue(
     environmentSession.preparedConnectionValueAtom(props.environmentId),
   );
   const httpBaseUrl = prepared._tag === "Some" ? prepared.value.httpBaseUrl : null;
   const [viewport, setViewport] = useState<{ width: number; height: number } | null>(null);
   const aspect = Math.min(Math.max(viewport ? viewport.width / viewport.height : 16 / 10, 0.5), 2);
-  const width = aspect >= 1 ? PLAYER_LONG_SIDE : Math.round(PLAYER_LONG_SIDE * aspect);
+  const width = aspect >= 1 ? LONG_SIDE : Math.round(LONG_SIDE * aspect);
   const height = Math.round(width / aspect);
+  const stream = (
+    <Pressable
+      onPress={props.onOpen}
+      accessibilityTitle={browserTabTitle(props.tab, m)}
+      layout={{ flex: 1 }}
+    >
+      <View layout={{ flex: 1 }} isUserInteractionEnabled={false}>
+        <PreviewStream
+          environmentId={props.environmentId}
+          threadId={props.threadId}
+          tabId={props.tab.tabId}
+          pdfUri={
+            props.tab.navStatus._tag === "Success"
+              ? previewPdfAssetUrl(props.tab.navStatus.url, httpBaseUrl)
+              : null
+          }
+          interactive={false}
+          background={theme.sheet}
+          compact
+          paused={!props.live}
+          onViewport={setViewport}
+          onGone={props.onClose}
+        />
+      </View>
+    </Pressable>
+  );
+  const closeMark = (
+    <View
+      layout={{ width: 24, height: 24, alignItems: "center", justifyContent: "center" }}
+      style={{ background: "rgba(0,0,0,0.55)", cornerRadius: 12 }}
+    >
+      <Icon name="xmark" size={11} color="#ffffff" />
+    </View>
+  );
+  if (Platform.OS === "android") {
+    return (
+      <FloatingPlayer
+        insets={insets}
+        rimColor={theme.border}
+        onOpen={props.onOpen}
+        onClose={props.onClose}
+      >
+        <View
+          layout={{ position: "absolute", top: 0, left: 0, width, height }}
+          style={{ background: theme.sheet }}
+        >
+          {stream}
+        </View>
+        <Pressable
+          onPress={props.onClose}
+          accessibilityTitle={m(msg("Close"))}
+          layout={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            width: 40,
+            height: 40,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          {closeMark}
+        </Pressable>
+      </FloatingPlayer>
+    );
+  }
   return (
     <View
       layout={{
@@ -104,40 +180,13 @@ function FloatingBrowserPlayer(props: {
         cornerRadius: 16,
       }}
     >
-      <Pressable onPress={props.onOpen} layout={{ flex: 1 }}>
-        <View layout={{ flex: 1 }} isUserInteractionEnabled={false}>
-          <PreviewStream
-            environmentId={props.environmentId}
-            threadId={props.threadId}
-            tabId={props.tab.tabId}
-            pdfUri={
-              props.tab.navStatus._tag === "Success"
-                ? previewPdfAssetUrl(props.tab.navStatus.url, httpBaseUrl)
-                : null
-            }
-            interactive={false}
-            background={theme.sheet}
-            compact
-            paused={!props.live}
-            onViewport={setViewport}
-            onGone={props.onClose}
-          />
-        </View>
-      </Pressable>
+      {stream}
       <Pressable
         onPress={props.onClose}
-        layout={{
-          position: "absolute",
-          top: 6,
-          right: 6,
-          width: 24,
-          height: 24,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-        style={{ background: "rgba(0,0,0,0.55)", cornerRadius: 12 }}
+        accessibilityTitle={m(msg("Close"))}
+        layout={{ position: "absolute", top: 6, right: 6 }}
       >
-        <Icon name="xmark" size={11} color="#ffffff" />
+        {closeMark}
       </Pressable>
     </View>
   );

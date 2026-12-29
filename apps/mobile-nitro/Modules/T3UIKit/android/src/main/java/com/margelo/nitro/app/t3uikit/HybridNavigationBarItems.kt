@@ -12,9 +12,11 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -27,6 +29,8 @@ import com.margelo.nitro.core.callAndForget
 import com.margelo.nitro.navigation.AndroidNavigationChrome
 import com.margelo.nitro.renderer.ActivityAttachment
 import com.margelo.nitro.renderer.AndroidHost
+import com.margelo.nitro.renderer.HybridViewController
+import com.margelo.nitro.renderer.HybridViewControllerSpec
 import com.margelo.nitro.renderer.NativeView
 import com.margelo.nitro.renderer.NitroViewGroup
 import com.margelo.nitro.renderer.ViewOperations
@@ -95,6 +99,14 @@ private constructor(
   override var leadingSubtitle: String? = null
     set(value) {
       if (field != value) {
+        field = value
+        dirty = true
+      }
+    }
+
+  override var titleIcon: HybridViewControllerSpec? = null
+    set(value) {
+      if (field !== value) {
         field = value
         dirty = true
       }
@@ -456,6 +468,21 @@ private constructor(
         }
       }
     }
+    (titleIcon as? HybridViewController)?.let { icon ->
+      val content = icon.rootState.view
+      (content.parent as? ViewGroup)?.removeView(content)
+      // Touches go to the row, which owns the title's tap and hold.
+      val slot = object : FrameLayout(context) {
+        override fun onInterceptTouchEvent(event: MotionEvent) = true
+      }
+      slot.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+      slot.addView(
+        content,
+        FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+      )
+      val size = dp(context, TITLE_ICON_DP)
+      row.addView(slot, LinearLayout.LayoutParams(size, size).apply { marginEnd = dp(context, 10f) })
+    }
     val text = TextView(context).apply {
       this.text = label
       setTextColor(palette.headerFg)
@@ -617,6 +644,7 @@ private constructor(
       append(statusTitle ?: "").append('|').append(statusProgress).append('|')
       append(leadingTitleBrand).append('|').append(leadingTitle ?: "").append('|')
       append(leadingSubtitle ?: "").append('|')
+      append(titleIcon?.let { System.identityHashCode(it) }).append('|')
       titleMenu.forEach { append(it.id).append(':').append(it.on).append(',') }
     }
     if (titleSig != lastTitleSignature) {
@@ -815,6 +843,7 @@ private constructor(
     private val activeOwnerByToolbar = WeakHashMap<Toolbar, HybridNavigationBarItems>()
     private const val CUSTOM_TITLE_TAG = "t3_custom_title"
     private const val TITLE_DETAILS_ID = "thread-details"
+    private const val TITLE_ICON_DP = 28f
     /** NavigationStackScreenView's name for its back button. */
     private const val BACK_DESCRIPTION = "Navigate up"
     /** threadContext.ts's symbol for the context circle, followed by the percentage left. */

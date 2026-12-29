@@ -211,6 +211,7 @@ import {
   useThreadLifecycle,
 } from "./ThreadLifecycleRow.tsx";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow.tsx";
+import { useThreadTitleIcon } from "./ThreadTitleIcon.tsx";
 import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet.tsx";
 import { useCanMoveThreadWorkspace, useMissingWorkspace } from "./useThreadWorkspace.ts";
 import {
@@ -1321,6 +1322,11 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
         )
       : { title, subtitle };
 
+  const titleIcon = useThreadTitleIcon(
+    environmentId,
+    inspectorPreview === undefined ? projectId : null,
+  );
+
   const sideChatsShown = accessory === "side-chats" ? sideChats : pendingSideChats;
   const openThreadReview = useCallback(
     () =>
@@ -1444,6 +1450,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
           title={{
             text: header.title,
             subtitle: header.subtitle,
+            icon: titleIcon,
             ...(titleMenu ? { menu: titleMenu } : {}),
           }}
           {...(inspectorPreview !== undefined

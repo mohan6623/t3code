@@ -28,10 +28,15 @@ kill "$(cat "$BASE/server.pid")"; for _ in $(seq 20); do kill -0 "$(cat "$BASE/s
 sqlite3 "$BASE/userdata/statev2.sqlite" "update orchestration_v2_projection_provider_threads set payload_json=json_set(payload_json,'$.contextUsage',json('{\"usedTokens\":126400,\"maxTokens\":1000000,\"autoCompactThreshold\":336000,\"compactsAutomatically\":true,\"breakdown\":{\"systemPrompt\":3200,\"tools\":14800,\"mcp\":9100,\"rules\":6400,\"skills\":2900,\"subagents\":1200}}'));"
 serve
 repo() { mkdir -p "$BASE/ws/$1"; (cd "$BASE/ws/$1" && git init -q -b main && echo x > README.md && git add . && git -c user.name=x -c user.email=x@example.invalid commit -qm init && git remote add origin "https://github.com/acme/$2.git"); t3 project add "$BASE/ws/$1" --title "$3"; }
-repo shop shop-workspace Shop; repo shop2 shop-workspace Shop; repo shop3 shop-workspace "Shop nightly"
+part() { mkdir -p "$BASE/ws/$1/frontend/src/app"; git -C "$BASE/ws/$1/frontend" init -q; echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#c42927"/><circle cx="32" cy="32" r="16" fill="#fff"/></svg>' > "$BASE/ws/$1/frontend/src/app/icon.svg"; }
+part demo
+for i in $(seq -w 16); do repo "extra$i" "extra$i" "Extra $i"; done
+mkdir -p "$BASE/ws/friend"; t3 project add "$BASE/ws/friend" --title "Oracle friend"
+repo shop shop-workspace Shop; repo shop2 shop-workspace Shop; repo shop3 shop-workspace "Shop nightly"; part shop
 repo billing billing billing; repo screen screen-time screen-time; repo pkp pkp "Personal Knowledge Pipeline"; repo notes notes "Notes (single repo)"; repo safe safe "Shop safe-codebase"
 t3 pair --ttl 1h | sed -n "s/^Pairing URL: //p" > "$BASE/pair"
 MAIN=$BASE; BASE=$MAIN/second; PORT=$((PORT+1)); mkdir -p "$BASE/userdata"; serve
 repo shop shop-workspace "Shop (gate)"
+mkdir -p "$BASE/ws/friend"; t3 project add "$BASE/ws/friend" --title "Oracle friend"
 t3 pair --ttl 1h | sed -n "s/^Pairing URL: //p" > "$MAIN/pair2"; test -s "$MAIN/pair2"; BASE=$MAIN
 test -s "$BASE/pair"

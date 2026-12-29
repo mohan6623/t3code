@@ -148,6 +148,37 @@ it.layer(layerTest)("ProjectFaviconResolverLive", (it) => {
       }),
     );
 
+    it.effect("finds the icon of a frontend that is a repository of its own", () =>
+      Effect.gen(function* () {
+        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir;
+        yield* writeTextFile(cwd, "backend/.git/HEAD", "ref: refs/heads/main");
+        yield* writeTextFile(cwd, "backend/static/favicon.png", "docs");
+        yield* writeTextFile(cwd, "frontend/.git/HEAD", "ref: refs/heads/main");
+        yield* writeTextFile(cwd, "frontend/src/app/icon.svg", "<svg>app</svg>");
+
+        expect(yield* resolver.resolvePath(cwd)).toBe(path.join(cwd, "frontend/src/app/icon.svg"));
+
+        yield* writeTextFile(cwd, "favicon.svg", "<svg>own</svg>");
+        yield* resolver.invalidate(cwd);
+        expect(yield* resolver.resolvePath(cwd)).toBe(path.join(cwd, "favicon.svg"));
+      }),
+    );
+
+    it.effect("gives a folder of many repositories none of their icons", () =>
+      Effect.gen(function* () {
+        const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
+        const cwd = yield* makeTempDir;
+        for (const name of ["one", "two", "three", "four", "five"]) {
+          yield* writeTextFile(cwd, `${name}/.git/HEAD`, "ref: refs/heads/main");
+          yield* writeTextFile(cwd, `${name}/favicon.svg`, "<svg></svg>");
+        }
+
+        expect(yield* resolver.resolvePath(cwd)).toBeNull();
+      }),
+    );
+
     it.effect("resolves an icon declared in web/index.html from web/public", () =>
       Effect.gen(function* () {
         const resolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;

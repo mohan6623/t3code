@@ -16,11 +16,14 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
+import { SKIPPED_FOLDER_NAMES } from "../workspace/ignoredFolderScan.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as T3ProjectFileLoader from "./T3ProjectFileLoader.ts";
 
 const FAVICON_CACHE_CAPACITY = 512;
 const ICON_SOURCE_SCAN_BYTES = 128 * 1024;
+const MAX_PART_REPOSITORIES = 4;
+const FRONTEND_FOLDER_RE = /front-?end|web|client|app|site/i;
 const FAVICON_POSITIVE_CACHE_TTL = Duration.minutes(10);
 const FAVICON_NEGATIVE_CACHE_TTL = Duration.minutes(1);
 
@@ -580,6 +583,52 @@ const make = Effect.gen(function* () {
     return null;
   });
 
+  const findInFolder = Effect.fn("ProjectFaviconResolver.findInFolder")(function* (
+    folder: string,
+  ): Effect.fn.Return<string | null, ProjectFaviconResolutionError> {
+    const wellKnown = yield* firstInOrder(FAVICON_CANDIDATES, (candidate) =>
+      findExistingFile(folder, [candidate], "workspace"),
+    );
+    if (wellKnown) {
+      return wellKnown;
+    }
+
+    const sourceDeclared = yield* firstInOrder(ICON_SOURCE_FILES, (sourceFile) =>
+      findIconFromSource(folder, sourceFile),
+    );
+    if (sourceDeclared) {
+      return sourceDeclared;
+    }
+
+    return yield* findExistingFile(folder, FALLBACK_FAVICON_CANDIDATES, "workspace");
+  });
+
+  // Fork: a workspace whose frontend is a repository of its own keeps its icon in there. A folder
+  // that merely collects many repositories has no icon, so it does not borrow one of theirs.
+  const listPartRepositories = Effect.fn("ProjectFaviconResolver.listPartRepositories")(function* (
+    projectCwd: string,
+  ) {
+    const names = yield* fileSystem
+      .readDirectory(projectCwd)
+      .pipe(Effect.orElseSucceed((): Array<string> => []));
+    const parts = yield* Effect.filter(
+      names.filter((name) => !name.startsWith(".") && !SKIPPED_FOLDER_NAMES.has(name)),
+      (name) =>
+        fileSystem
+          .exists(path.join(projectCwd, name, ".git"))
+          .pipe(Effect.orElseSucceed(() => false)),
+      { concurrency: 8 },
+    );
+    if (parts.length > MAX_PART_REPOSITORIES) return [];
+    return parts
+      .toSorted(
+        (left, right) =>
+          Number(FRONTEND_FOLDER_RE.test(right)) - Number(FRONTEND_FOLDER_RE.test(left)) ||
+          left.localeCompare(right),
+      )
+      .map((name) => path.join(projectCwd, name));
+  });
+
   const resolvePathUncached = Effect.fn("ProjectFaviconResolver.resolvePathUncached")(function* (
     cwd: string,
     faviconPath?: string,
@@ -623,21 +672,17 @@ const make = Effect.gen(function* () {
       }
     }
 
-    const wellKnown = yield* firstInOrder(FAVICON_CANDIDATES, (candidate) =>
-      findExistingFile(projectCwd, [candidate], "workspace"),
-    );
-    if (wellKnown) {
-      return wellKnown;
+    const own = yield* findInFolder(projectCwd);
+    if (own) {
+      return own;
     }
-
-    const sourceDeclared = yield* firstInOrder(ICON_SOURCE_FILES, (sourceFile) =>
-      findIconFromSource(projectCwd, sourceFile),
-    );
-    if (sourceDeclared) {
-      return sourceDeclared;
+    for (const part of yield* listPartRepositories(projectCwd)) {
+      const found = yield* findInFolder(part);
+      if (found) {
+        return found;
+      }
     }
-
-    return yield* findExistingFile(projectCwd, FALLBACK_FAVICON_CANDIDATES, "workspace");
+    return null;
   });
 
   const faviconCache = yield* Cache.makeWith<string, string | null, ProjectFaviconResolutionError>(

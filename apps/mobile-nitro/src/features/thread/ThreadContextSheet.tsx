@@ -163,7 +163,7 @@ function SheetContent(props: { readonly threadRef: ScopedThreadRef }) {
   const used = formatTokens(usage.usedTokens, locale);
   const facts = contextFacts(usage);
   return (
-    <ScrollView layout={{ flex: 1 }}>
+    <ScrollView layout={{ flex: 1 }} isNestedScrollingEnabled>
       <ScrollViewContent
         layout={{ gap: GAP, paddingLeft: 16, paddingRight: 16, paddingBottom: GAP }}
       >

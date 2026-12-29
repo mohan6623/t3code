@@ -42,6 +42,9 @@ final class HybridNavigationBarItems: HybridNavigationBarItemsSpec {
     didSet { view.titleMenu = titleMenu }
   }
 
+  // Fork: drawn on Android only.
+  var titleIcon: (any HybridViewControllerSpec)?
+
   var leadingSubtitle: String? {
     didSet { view.leadingSubtitle = leadingSubtitle }
   }

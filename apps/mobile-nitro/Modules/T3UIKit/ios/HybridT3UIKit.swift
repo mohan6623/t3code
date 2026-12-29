@@ -42,6 +42,9 @@ final class HybridT3UIKit: HybridT3UIKitSpec {
     } }
   }
 
+  // Fork: an iOS page sheet has its own height.
+  func resizeSheet(contentHeight: Double) throws {}
+
   func dismissSheet() throws {
     DispatchQueue.main.async { MainActor.assumeIsolated { Self.sheets.last?.dismiss() } }
   }

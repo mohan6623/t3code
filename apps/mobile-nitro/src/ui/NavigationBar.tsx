@@ -7,7 +7,12 @@ import {
 import { msg } from "gt-i18n";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform } from "nitro-ui-core";
-import { registerView, type SharedViewProps, viewPropsSetters } from "nitro-ui-renderer";
+import {
+  registerView,
+  type SharedViewProps,
+  type ViewController,
+  viewPropsSetters,
+} from "nitro-ui-renderer";
 
 import { useMessages } from "../i18n/messages.ts";
 import { useInspectorPane } from "../navigation/splitView.ts";
@@ -27,6 +32,7 @@ interface NativeProps extends SharedViewProps {
   leadingTitle?: string;
   leadingTitleBrand?: boolean;
   leadingSubtitle?: string;
+  titleIcon?: ViewController;
   titleMenu?: NavigationFilter[];
   railCompose?: boolean;
   materialBackground?: boolean;
@@ -117,6 +123,9 @@ const NativeNavigationBar = registerView("NavigationBarItems", () => new Navigat
   leadingSubtitle: (view, value) => {
     view.leadingSubtitle = value;
   },
+  titleIcon: (view, value) => {
+    view.titleIcon = value;
+  },
   titleMenu: (view, value) => {
     const next = value ?? [];
     if (sameArray(lastTitleMenu.get(view), next, sameFilter)) return;
@@ -202,6 +211,8 @@ export function NavigationBar(props: {
   readonly title?: {
     readonly text: string;
     readonly subtitle?: string;
+    /** Fork: a root rendered before the title; Android only, and only beside a `menu`. */
+    readonly icon?: ViewController | undefined;
     readonly brand?: boolean;
     readonly menu?: {
       readonly items: ReadonlyArray<NavigationFilter>;
@@ -439,6 +450,7 @@ export function NavigationBar(props: {
       {...(effectiveMenuTitle === undefined ? {} : { menuTitle: effectiveMenuTitle })}
       {...(title === undefined ? {} : { leadingTitle: title.text })}
       {...(title?.subtitle === undefined ? {} : { leadingSubtitle: title.subtitle })}
+      {...(title?.icon === undefined ? {} : { titleIcon: title.icon })}
       leadingTitleBrand={title?.brand ?? false}
       titleMenu={title?.menu === undefined ? [] : [...title.menu.items]}
       railCompose={props.railCompose ?? false}

@@ -124,6 +124,9 @@ export declare class T3UIKit extends HybridObject {
     contentHeight?: number,
   ): void;
 
+  /** Fork: grows or shrinks an open Android sheet that was presented with a `contentHeight`. */
+  resizeSheet(contentHeight: number): void;
+
   /** Dismisses the topmost sheet. */
   dismissSheet(): void;
 

@@ -1,6 +1,7 @@
 package com.margelo.nitro.app.t3uikit
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
@@ -31,6 +32,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.MimeTypeMap
@@ -280,11 +282,13 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
       )
       val maxHeight = (activity.window.decorView.height * 0.85).toInt()
       // Fork: a short sheet, such as the context card, is as tall as its content.
-      val shortHost = contentHeight?.let { height ->
-        val bottomInset = ViewCompat.getRootWindowInsets(activity.window.decorView)
-          ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
-        ((height * density).toInt() + bottomInset).coerceAtMost(maxHeight - dp(80))
+      val bottomInset = ViewCompat.getRootWindowInsets(activity.window.decorView)
+        ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+      val hostHeight = { height: Double ->
+        (height * density).toInt().coerceAtMost(maxHeight - dp(80) - bottomInset)
       }
+      val shortHost = contentHeight?.let(hostHeight)
+      if (shortHost != null) root.setPadding(0, 0, 0, bottomInset)
       root.addView(
         host,
         if (shortHost != null) LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, shortHost)
@@ -307,10 +311,24 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
       dialog.setOnDismissListener {
         // A stale sheet can dismiss after a newer one has taken the content.
         if (contentView.parent === host) host.removeView(contentView)
-        if (activeSheet === dialog) activeSheet = null
+        if (activeSheet === dialog) {
+          activeSheet = null
+          resizeActiveSheet = null
+        }
         onDismiss.callAndForget()
       }
       activeSheet = dialog
+      resizeActiveSheet = if (shortHost == null) null else { height ->
+        ValueAnimator.ofInt(host.height, hostHeight(height)).apply {
+          duration = 220
+          interpolator = DecelerateInterpolator()
+          addUpdateListener {
+            host.layoutParams.height = it.animatedValue as Int
+            host.requestLayout()
+          }
+          start()
+        }
+      }
       dialog.show()
     }
   }
@@ -420,6 +438,10 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
     if (view is ViewGroup) {
       for (index in 0 until view.childCount) collectScrollingChildren(view.getChildAt(index), into)
     }
+  }
+
+  override fun resizeSheet(contentHeight: Double) {
+    mainHandler.post { resizeActiveSheet?.invoke(contentHeight) }
   }
 
   override fun dismissSheet() {
@@ -1653,6 +1675,7 @@ class HybridT3UIKit : HybridT3UIKitSpec(), ActivityAttachment {
     private var activeSnackbar: Snackbar? = null
     private var fabLifter: Snackbar? = null
     private var activeSheet: BottomSheetDialog? = null
+    private var resizeActiveSheet: ((Double) -> Unit)? = null
     private var voicePillView: LinearLayout? = null
     private var enabledHardwareCommands: Set<String> = emptySet()
     private var hardwareCommandCallback: Callback<(command: String) -> Unit>? = null

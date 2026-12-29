@@ -1,5 +1,5 @@
 import { Android, iOS } from "nitro-core";
-import type { View } from "nitro-ui-renderer/hybrids";
+import type { View, ViewController } from "nitro-ui-renderer/hybrids";
 
 export * from "#nitro/NavigationBarItems";
 
@@ -61,6 +61,8 @@ export declare class NavigationBarItems extends View {
   leadingTitleBrand: boolean;
   /** A second line under `leadingTitle`, e.g. a thread's project and machine. */
   leadingSubtitle: string | undefined;
+  /** Fork: on Android, a square picture before a title with a `titleMenu`, rendered in this root. */
+  titleIcon: ViewController | undefined;
   /** When non-empty, the leading title is a button with a chevron that opens these choices. */
   titleMenu: NavigationFilter[];
   /** Puts the tab bar's compose button in this bar while the iPhone Duo's rail holds the tabs. */

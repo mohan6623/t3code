@@ -1,4 +1,5 @@
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg } from "gt-i18n";
 
@@ -9,7 +10,6 @@ import { serverEnvironment } from "../../state/server.ts";
 import type { NavigationFilter } from "../../ui/NavigationBar.tsx";
 import { copyText, showAlert } from "../../ui/uikit.ts";
 import * as Actions from "../home/threadListActions.ts";
-import { resolveProviderBadge } from "../modelPicker/providerBadge.ts";
 import { threadDetailsText } from "./threadDetails.logic.ts";
 
 // Android's title opens this choice on a tap and the others on a long press; HybridNavigationBarItems.kt
@@ -57,7 +57,7 @@ export async function showThreadDetails(input: {
       [m(msg("Project")), input.projectTitle],
       [m(msg("Machine")), input.machine],
       [m(msg("Model")), model?.name ?? selection.model],
-      [m(msg("Account")), config && provider && resolveProviderBadge(config, provider).displayName],
+      [m(msg("Account")), provider && resolveProviderInstanceDisplayName(provider)],
       [m(msg("Usage limits")), input.usage],
       [m(msg("Branch")), thread.branch],
       [m(msg("Folder")), input.folder],

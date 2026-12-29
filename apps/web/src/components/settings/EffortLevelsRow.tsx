@@ -1,4 +1,4 @@
-import { T, useGT, Var } from "gt-react";
+import { useGT } from "gt-react";
 import { ChevronDownIcon } from "lucide-react";
 
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
@@ -39,9 +39,7 @@ export function EffortLevelsRow() {
               />
             }
           >
-            <T>
-              <Var>{shown}</Var> of <Var>{levels.length}</Var> on
-            </T>
+            {gt`${{ enabled: shown }} of ${{ total: levels.length }} on`}
             <ChevronDownIcon aria-hidden />
           </MenuTrigger>
           <MenuPopup align="end">

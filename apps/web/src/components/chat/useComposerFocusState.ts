@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 
+import { useStableCallback } from "../../hooks/useStableCallback";
 import { isElementOfAnyWindow } from "../../lib/ownerWindow";
 
 // Fork: upstream deleted this hook in its composer redesign; the fork keeps it for collapse on scroll.
@@ -19,7 +20,7 @@ export function useComposerFocusState() {
   // prompt and hands focus back to it; neither is the user turning to the composer, so a resting
   // composer stays resting until the next press or key outside that card.
   const releaseRestHoldRef = useRef<(() => void) | null>(null);
-  const releaseRestHold = () => releaseRestHoldRef.current?.();
+  const releaseRestHold = useStableCallback(() => releaseRestHoldRef.current?.());
   const holdRestWhileQuoting = (ownerDocument: Document) => {
     if (releaseRestHoldRef.current) return;
     const onUserInput = (event: Event) => {

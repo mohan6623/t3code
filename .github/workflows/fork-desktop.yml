@@ -541,7 +541,7 @@ jobs:
           cd src
           # The newest earlier release this build grows from bounds the commit list.
           prev=""
-          for tag in $(gh release list --repo "$RELEASE_REPOSITORY" --limit 20 --json tagName --jq '.[].tagName'); do
+          for tag in $(gh release list --repo "$RELEASE_REPOSITORY" --limit 20 --exclude-drafts --json tagName --jq '.[].tagName'); do
             [ "$tag" != "v$VERSION" ] || continue
             # A release in another repository has no tag here; its notes name the commit it built.
             commit="$tag"
@@ -593,40 +593,59 @@ jobs:
 
       # electron-updater reads the newest prerelease whose tag carries the
       # "nightly" channel, then fetches nightly.yml (Windows) or
-      # nightly-mac.yml (macOS) and the app from it.
+      # nightly-mac.yml (macOS) and the app from it. The release stays a draft,
+      # which no updater sees, until every file is there. An upload to GitHub
+      # sometimes hangs, so a stuck one is stopped and tried again.
       - name: Publish prerelease
-        uses: softprops/action-gh-release@v3
-        with:
-          repository: ${{ env.RELEASE_REPOSITORY }}
+        shell: bash
+        env:
           # FORK_SYNC_TOKEN must also have Contents write on the redesign repository.
-          token: ${{ github.ref == 'refs/heads/custom/redesign' && secrets.FORK_SYNC_TOKEN || github.token }}
-          tag_name: v${{ needs.version.outputs.version }}
+          GH_TOKEN: ${{ github.ref == 'refs/heads/custom/redesign' && secrets.FORK_SYNC_TOKEN || github.token }}
+          GH_REPO: ${{ env.RELEASE_REPOSITORY }}
+          TAG: v${{ needs.version.outputs.version }}
           # The releases-only repository has none of this history; its tag goes on its main.
-          target_commitish: ${{ github.ref == 'refs/heads/custom/redesign' && 'main' || github.sha }}
-          name: T3 Code (fork${{ github.ref == 'refs/heads/custom/redesign' && ', redesign' || '' }}) ${{ needs.version.outputs.version }}
-          body_path: ${{ runner.temp }}/release-notes.md
-          prerelease: true
-          make_latest: false
-          files: |
-            release/*.exe
-            release/*.dmg
-            release/*.zip
-            release/*.blockmap
-            release/nightly.yml
-            release/nightly-mac.yml
-            release/*.tar.gz
-            release/SHA256SUMS
-          fail_on_unmatched_files: true
+          TARGET: ${{ github.ref == 'refs/heads/custom/redesign' && 'main' || github.sha }}
+          TITLE: T3 Code (fork${{ github.ref == 'refs/heads/custom/redesign' && ', redesign' || '' }}) ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s failglob
+          files=(release/*.exe release/*.dmg release/*.zip release/*.blockmap release/nightly.yml
+            release/nightly-mac.yml release/*.tar.gz release/SHA256SUMS)
+
+          draft="$(gh release list --limit 100 --json tagName,isDraft \
+            --jq '.[] | select(.tagName == env.TAG) | .isDraft')"
+          if [[ "$draft" == false ]]; then
+            echo "$TAG is already published."
+            exit 0
+          elif [[ -z "$draft" ]]; then
+            gh release create "$TAG" --draft --prerelease --latest=false --target "$TARGET" \
+              --title "$TITLE" --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+
+          uploaded=false
+          for attempt in 1 2 3; do
+            if timeout --kill-after=10 180 gh release upload "$TAG" "${files[@]}" --clobber; then
+              uploaded=true
+              break
+            fi
+            echo "::warning::Upload attempt $attempt failed or hung."
+            sleep 10
+          done
+          if [[ "$uploaded" != true ]]; then
+            echo "::error::The files did not upload. $TAG stays a draft, so no app sees it. Re-run this job."
+            exit 1
+          fi
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
 
       # Each release carries a few hundred MB of apps; the updater only needs
-      # the newest one.
+      # the newest one. A draft left by a failed run has no tag yet.
       - name: Prune old fork releases
         shell: bash
         env:
           GH_TOKEN: ${{ github.ref == 'refs/heads/custom/redesign' && secrets.FORK_SYNC_TOKEN || github.token }}
         run: |
           set -euo pipefail
-          gh release list --repo "$RELEASE_REPOSITORY" --limit 100 --json tagName,createdAt \
+          gh release list --repo "$RELEASE_REPOSITORY" --limit 100 --exclude-drafts --json tagName,createdAt \
             --jq 'sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
             while read -r tag; do
               gh release delete "$tag" --repo "$RELEASE_REPOSITORY" --cleanup-tag --yes

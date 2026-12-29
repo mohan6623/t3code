@@ -1900,7 +1900,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         })),
       removeThread: (ref) => {
         const threadKey = scopedThreadKey(ref);
-        rightPanelStorage.forget(threadKey);
+        rightPanelStorage.claim(threadKey);
         set((state) => {
           // Fork: the thread's left files dock goes with it.
           const dockKey = scopedThreadKey(filesDockRef(ref));

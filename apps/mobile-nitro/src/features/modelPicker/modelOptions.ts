@@ -1,5 +1,9 @@
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
-import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
+import {
+  createProviderInstanceBadgeResolver,
+  type ProviderInstanceBadge,
+  resolveProviderInstanceDisplayName,
+} from "@t3tools/client-runtime/state/provider-instance-display";
 import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
 import type { ModelCapabilities, ProviderOptionSelection } from "@t3tools/contracts/model";
@@ -10,8 +14,6 @@ import type { ServerConfig } from "@t3tools/contracts/server";
 import { resolveReportedProviderEnabled } from "@t3tools/contracts/settings";
 import { getProviderOptionDescriptors } from "@t3tools/shared/model";
 
-import { type ProviderBadge, resolveProviderBadge } from "./providerBadge.ts";
-
 export type ModelOption = {
   readonly key: string;
   readonly label: string;
@@ -19,7 +21,7 @@ export type ModelOption = {
   readonly providerKey: string;
   readonly providerLabel: string;
   readonly providerIconUrl: string | null;
-  readonly providerBadge: ProviderBadge;
+  readonly providerBadge: ProviderInstanceBadge | undefined;
   readonly driver: string;
   readonly isDefault: boolean;
   readonly isLegacy: boolean;
@@ -34,7 +36,7 @@ export type ProviderGroup = {
   readonly providerKey: string;
   readonly providerLabel: string;
   readonly providerIconUrl: string | null;
-  readonly providerBadge: ProviderBadge;
+  readonly providerBadge: ProviderInstanceBadge | undefined;
   readonly driver: string;
   readonly models: ReadonlyArray<ModelOption>;
 };
@@ -133,14 +135,15 @@ function computeModelOptions(
     provider.auth.status !== "unauthenticated" &&
     !(provider.driver === "antigravity" && provider.availability === "unavailable");
 
+  const providerBadgeFor = createProviderInstanceBadgeResolver(config);
   for (const provider of config.providers) {
     if (!usable(provider)) continue;
-    const providerBadge = resolveProviderBadge(config, provider);
     const providerLabel = resolveProviderInstanceDisplayName({
       instanceId: provider.instanceId,
       driver: provider.driver,
       displayName: provider.displayName,
     });
+    const providerBadge = providerBadgeFor(provider.instanceId);
     const preferences = config?.settings?.providerModelPreferences?.[provider.instanceId];
     const hidden = new Set(preferences?.hiddenModels ?? []);
     const order = new Map((preferences?.modelOrder ?? []).map((slug, index) => [slug, index]));

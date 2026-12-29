@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
+import { createProviderInstanceBadgeResolver } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
@@ -17,7 +18,6 @@ import type { DetailRoutes } from "../../routes.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { Button } from "../../ui/Button.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { resolveProviderBadge } from "../modelPicker/providerBadge.ts";
 import { ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
 import { ReadOnlyComposerBar } from "./ReadOnlyComposerBar.tsx";
 
@@ -40,6 +40,9 @@ export function ProviderSubagentBar(props: {
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
   const { status } = props;
   const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
+  const badge = props.provider
+    ? createProviderInstanceBadgeResolver(config)(props.provider.instanceId)
+    : undefined;
   const live = status !== null && isOrchestrationV2WorkActive(status.status);
   const nowMs = toServerClock(props.environmentId, useSecondClock(live));
   const visibleStatus = formatProviderSubagentStatus(status, nowMs, m);
@@ -51,9 +54,12 @@ export function ProviderSubagentBar(props: {
     <ReadOnlyComposerBar>
       <View layout={{ flex: 1, minWidth: 0, gap: 2 }}>
         <View layout={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
-          {props.provider && config ? (
+          {props.provider ? (
             <ProviderInstanceIcon
-              {...resolveProviderBadge(config, props.provider)}
+              displayName={badge?.displayName ?? ""}
+              accentColor={badge?.accentColor}
+              badgeText={badge?.initials}
+              showBadge={badge?.showBadge === true}
               driver={props.provider.driver}
               iconUrl={props.provider.iconUrl}
               size={16}

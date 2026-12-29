@@ -122,6 +122,7 @@ export const layer: Layer.Layer<
           nodeId: rootNode.id,
           capturedAt: run.requestedAt,
           forceMissing: sideChat,
+          ...excluded(scope),
         });
       // The tracked Git folders the thread reaches now. One added since the turn began has no
       // baseline, so its first checkpoint lists no files; one removed is simply not captured.

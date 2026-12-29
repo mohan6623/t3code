@@ -91,8 +91,14 @@ export interface DeleteCheckpointRefsInput {
 export class CheckpointStore extends Context.Service<
   CheckpointStore,
   {
-    /** Check whether cwd is inside a Git worktree or is a multi-repo workspace folder. */
-    readonly isCheckpointable: (cwd: string) => Effect.Effect<boolean, CheckpointStoreError>;
+    /**
+     * Check whether cwd is inside a Git worktree or is a multi-repo workspace folder. Repositories
+     * in `excludePaths` have checkpoints of their own and do not count.
+     */
+    readonly isCheckpointable: (
+      cwd: string,
+      excludePaths?: ReadonlyArray<string>,
+    ) => Effect.Effect<boolean, CheckpointStoreError>;
 
     readonly prepareProjectCheckpoint: (
       cwd: string,
@@ -131,6 +137,12 @@ export class CheckpointStore extends Context.Service<
     readonly prepareRestore: (
       input: VcsPrepareRestoreInput,
     ) => Effect.Effect<VcsPreparedRestore | undefined>;
+
+    /** Whether any repository a restore of the folder reaches has a held index lock. */
+    readonly isIndexLocked: (input: {
+      readonly cwd: string;
+      readonly excludePaths?: ReadonlyArray<string>;
+    }) => Effect.Effect<boolean>;
 
     readonly restoreCheckpoint: (
       input: RestoreCheckpointInput,
@@ -207,21 +219,31 @@ export const make = Effect.gen(function* () {
     return (yield* git.detectRepository(cwd)) !== null;
   });
 
+  // Fork: `excluded` folders have checkpoints of their own, so repositories inside them are skipped.
+  const listRepositories = (cwd: string, excluded: ReadonlyArray<string> = []) =>
+    workspaceRepositories
+      .list(cwd)
+      .pipe(
+        Effect.map((repositories) =>
+          repositories.filter(
+            (repository) =>
+              isRootWorkspaceRepository(repository) ||
+              !excluded.some(
+                (folder) =>
+                  repository.relativePath === folder ||
+                  repository.relativePath.startsWith(`${folder}/`),
+              ),
+          ),
+        ),
+      );
+
   // A plain repository, or a cwd that is no repository and holds none, stays a single target,
   // so its operations behave the way they always have.
-  // Fork: `excluded` folders have checkpoints of their own, so repositories inside them are skipped.
   const resolveTargets = Effect.fn("CheckpointStore.resolveTargets")(function* (
     cwd: string,
     excluded: ReadonlyArray<string> = [],
   ) {
-    const repositories = (yield* workspaceRepositories.list(cwd)).filter(
-      (repository) =>
-        isRootWorkspaceRepository(repository) ||
-        !excluded.some(
-          (folder) =>
-            repository.relativePath === folder || repository.relativePath.startsWith(`${folder}/`),
-        ),
-    );
+    const repositories = yield* listRepositories(cwd, excluded);
     if (repositories.length === 0) {
       return [{ cwd, pathPrefix: null, excludePaths: excluded }] satisfies Array<CheckpointTarget>;
     }
@@ -250,9 +272,9 @@ export const make = Effect.gen(function* () {
 
   const isCheckpointable: CheckpointStore["Service"]["isCheckpointable"] = Effect.fn(
     "isCheckpointable",
-  )(function* (cwd) {
+  )(function* (cwd, excludePaths) {
     if (yield* isGitRepository(cwd)) return true;
-    return (yield* workspaceRepositories.list(cwd)).length > 0;
+    return (yield* listRepositories(cwd, excludePaths)).length > 0;
   });
 
   const hasRefIn = (target: CheckpointTarget, checkpointRef: CheckpointRef) =>
@@ -352,6 +374,24 @@ export const make = Effect.gen(function* () {
         : yield* checkpoints.prepareRestore(input);
     },
     (effect) => effect.pipe(Effect.orElseSucceed(() => undefined)),
+  );
+
+  const isIndexLocked: CheckpointStore["Service"]["isIndexLocked"] = Effect.fn(
+    "CheckpointStore.isIndexLocked",
+  )(
+    function* (input) {
+      const locked = yield* forEachTarget(
+        yield* resolveTargets(input.cwd, input.excludePaths),
+        Effect.fnUntraced(function* (target) {
+          const checkpoints = yield* resolveCheckpoints(target.cwd);
+          return checkpoints.isIndexLocked === undefined
+            ? false
+            : yield* checkpoints.isIndexLocked(target.cwd);
+        }),
+      );
+      return locked.some(Boolean);
+    },
+    Effect.orElseSucceed(() => false),
   );
 
   const restoreCheckpoint: CheckpointStore["Service"]["restoreCheckpoint"] = Effect.fn(
@@ -543,6 +583,7 @@ export const make = Effect.gen(function* () {
     copyCheckpointRef,
     copyCheckpointRefIfUnchanged,
     prepareRestore,
+    isIndexLocked,
     restoreCheckpoint,
     saveIndex,
     diffCheckpoints,

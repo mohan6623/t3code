@@ -72,6 +72,7 @@ export function openThreadContextSheet(ref: ScopedThreadRef): void {
     sheet,
     mNow(msg("Context window")),
     "",
+    false,
     () => {},
     () => {
       if (appAtomRegistry.get(sheetThreadAtom) === ref) appAtomRegistry.set(sheetThreadAtom, null);

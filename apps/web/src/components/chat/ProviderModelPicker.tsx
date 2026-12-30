@@ -6,6 +6,7 @@ import { RegistryContext } from "@effect/atom-react";
 import { T, useGT, plural, part } from "gt-react";
 import {
   memo,
+  startTransition,
   type ReactNode,
   useContext,
   useEffect,
@@ -15,6 +16,7 @@ import {
 } from "react";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { OpenPopupRegistration } from "../ui/open-popups";
 import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { cn } from "~/lib/utils";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -38,6 +40,9 @@ import { shortcutLabelForCommand } from "../../keybindings";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { BackgroundThreadContext } from "./backgroundThread";
+
+const preparedDocuments = new WeakSet<Document>();
 
 /** Holds the page still behind the open picker; its lifetime is the popup element's. */
 function lockBackgroundScroll(popup: HTMLElement | null) {
@@ -158,10 +163,91 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   }, [isMenuOpen]);
   const gt = useGT();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const openedOnPress = useRef(false);
+  const triggerElementRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement | null>(null);
   // Touch opens on the popup itself so the on-screen keyboard stays down until the search is tapped.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const size = props.size ?? "sm";
+  // Fork: the composer's own picker opens on press; the fork's picker has no effort column.
+  const docked = props.isComposerOwned === true;
+  const [preparation, setPreparation] = useState<
+    | "idle"
+    | "done"
+    | {
+        instanceId: ProviderInstanceId;
+        model: string;
+        options: typeof props.modelOptionsByInstance;
+        environmentId: EnvironmentId | null;
+        lockedProvider: ProviderDriverKind | null;
+      }
+  >("idle");
+  const preparing = typeof preparation === "object";
+  if (docked && isMenuOpen && preparation !== "done") {
+    setPreparation("done");
+  } else if (
+    preparing &&
+    (props.disabled ||
+      !docked ||
+      preparation.environmentId !== props.environmentId ||
+      preparation.lockedProvider !== props.lockedProvider ||
+      preparation.instanceId !== props.activeInstanceId ||
+      preparation.model !== props.model ||
+      preparation.options !== props.modelOptionsByInstance)
+  ) {
+    setPreparation("idle");
+  }
+
+  const preparePicker = () => {
+    const {
+      activeInstanceId: instanceId,
+      model,
+      modelOptionsByInstance: options,
+      environmentId,
+      lockedProvider,
+    } = props;
+    startTransition(() =>
+      setPreparation({ instanceId, model, options, environmentId, lockedProvider }),
+    );
+  };
+  const background = useContext(BackgroundThreadContext);
+  const canPrepare = docked && !props.disabled && !isMenuOpen && preparation !== "done";
+  const prepareWhileIdle = useEffectEvent(() => {
+    if (canPrepare && preparation === "idle") preparePicker();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- spend idle time once on the first visible composer, then only on mouse approach
+  useEffect(() => {
+    const trigger = triggerElementRef.current;
+    const form = trigger?.form;
+    const view = form?.ownerDocument.defaultView;
+    if (!canPrepare || !trigger || !form || !view?.requestIdleCallback) return;
+    const doc = trigger.ownerDocument;
+    let idle: number | undefined;
+    if (!background && !isCoarsePointer && !preparedDocuments.has(doc)) {
+      idle = view.requestIdleCallback(() => {
+        if (preparedDocuments.has(doc) || !trigger.checkVisibility({ visibilityProperty: true }))
+          return;
+        preparedDocuments.add(doc);
+        prepareWhileIdle();
+      });
+    }
+    const leave = () => {
+      if (idle !== undefined) view.cancelIdleCallback(idle);
+      setPreparation("idle");
+    };
+    const enter = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || event.buttons !== 0) return;
+      if (isElementOfAnyWindow(event.target) && trigger.contains(event.target)) return;
+      if (idle === undefined) idle = view.requestIdleCallback(() => prepareWhileIdle());
+      form.addEventListener("pointerleave", leave, { once: true });
+    };
+    form.addEventListener("pointerover", enter, { once: true });
+    return () => {
+      if (idle !== undefined) view.cancelIdleCallback(idle);
+      form.removeEventListener("pointerover", enter);
+      form.removeEventListener("pointerleave", leave);
+    };
+  }, [canPrepare, background, isCoarsePointer]);
 
   const activeEntry =
     props.instanceEntries.find((entry) => entry.instanceId === props.activeInstanceId) ?? null;
@@ -196,6 +282,15 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       : undefined;
 
   const { triggerRef, anchor } = useStillAnchor(isMenuOpen);
+  // Base UI otherwise waits a frame, during which the composer can receive the first keystroke.
+  const focusSearchOnOpen = () => {
+    const popup = popupRef.current;
+    if (popup && !popup.contains(popup.ownerDocument.activeElement)) {
+      searchInputRef.current?.focus({ preventScroll: true });
+    }
+    return false;
+  };
+
   const setIsMenuOpen = (open: boolean) => {
     props.onOpenChange?.(open);
     if (props.open === undefined) {
@@ -273,9 +368,50 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       }}
     >
       <PopoverTrigger
+        onPointerEnter={(event) => {
+          if (
+            canPrepare &&
+            preparation === "idle" &&
+            event.buttons === 0 &&
+            event.pointerType === "mouse"
+          ) {
+            preparePicker();
+          }
+        }}
+        onPointerLeave={() => {
+          if (docked && preparation !== "done") setPreparation("idle");
+        }}
+        onPointerDown={(event) => {
+          openedOnPress.current =
+            docked &&
+            !isMenuOpen &&
+            !props.disabled &&
+            event.pointerType === "mouse" &&
+            event.button === 0 &&
+            // Virtual clicks can send a mouse pointerdown without a physical press.
+            event.buttons === 1 &&
+            event.pressure > 0 &&
+            !event.ctrlKey;
+          if (!openedOnPress.current) return;
+          // In a short window the popup opens under the cursor, and a release there would pick a model.
+          event.currentTarget.setPointerCapture(event.pointerId);
+          // Let the search field take focus without an intervening focus on the trigger.
+          event.preventDefault();
+          setIsMenuOpen(true);
+        }}
+        onClick={(event) => {
+          // Ignore the release of the opening mouse press, but keep keyboard and shortcut clicks.
+          if (event.detail > 0 && openedOnPress.current) {
+            openedOnPress.current = false;
+            event.preventBaseUIHandler();
+          }
+        }}
         render={
           <ComposerControl
-            ref={triggerRef}
+            ref={(element: HTMLButtonElement | null) => {
+              triggerElementRef.current = element;
+              triggerRef(element);
+            }}
             aria-label={
               props.settingLabel
                 ? gt`${{ label: props.settingLabel }}: ${{ value: chosenLabel }}`
@@ -366,18 +502,18 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         aria-label={gt`Choose model`}
         ref={(popup) => {
           popupRef.current = popup;
-          const unlock = lockBackgroundScroll(popup);
+          const unlock = preparing ? undefined : lockBackgroundScroll(popup);
           return () => {
             popupRef.current = null;
             unlock?.();
           };
         }}
-        initialFocus={isCoarsePointer ? popupRef : searchInputRef}
+        initialFocus={isCoarsePointer ? popupRef : docked ? focusSearchOnOpen : searchInputRef}
         align="start"
         anchor={anchor}
         // Opens above the composer and slides over it when vertical space is short, matching upstream
         // docked picker placement instead of jumping sideways to the top of the viewport.
-        {...(props.isComposerOwned
+        {...(docked
           ? {
               side: "top" as const,
               collisionAvoidance: {
@@ -393,14 +529,23 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                 fallbackAxisSide: "none" as const,
               },
             })}
-        className="before:hidden"
+        className={cn(
+          "before:hidden",
+          // Keep Floating UI's placement updates from restyling every model row.
+          docked && "[--anchor-height:initial] [--anchor-width:initial]",
+        )}
         padding="none"
+        keepMounted={docked && (preparing || isMenuOpen)}
+        layoutWhileClosed={docked}
         touchBackdrop
       >
+        {docked && isMenuOpen ? <OpenPopupRegistration /> : null}
         <ModelPickerContent
+          preparing={preparing}
           searchInputRef={searchInputRef}
           environmentId={props.environmentId}
-          workspaceCwd={props.workspaceCwd ?? null}
+          // Reading the workspace refresh atom can start a scan even before effects mount.
+          workspaceCwd={preparing ? null : (props.workspaceCwd ?? null)}
           activeInstanceId={activeInstanceId}
           model={props.model}
           {...(props.selectedModels !== undefined ? { selectedModels: props.selectedModels } : {})}

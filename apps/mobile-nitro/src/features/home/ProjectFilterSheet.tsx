@@ -114,6 +114,7 @@ export function openProjectFilterSheet(): void {
     sheet,
     mNow(msg("Projects")),
     "",
+    false,
     () => {},
     () => {},
     undefined,

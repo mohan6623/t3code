@@ -33,6 +33,7 @@ on:
       - ".github/fork-sync/**"
       - ".github/workflows/fork-check.yml"
       - ".github/workflows/fork-redesign-sync.yml"
+      - ".github/workflows/fork-retry.yml"
       - ".github/workflows/fork-upstream-sync.yml"
   # Runs from another branch build without publishing.
   workflow_dispatch:

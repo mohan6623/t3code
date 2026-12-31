@@ -5,6 +5,7 @@ import { DESKTOP_UPDATE_IN_PROGRESS_MARKER_FILE } from "@t3tools/contracts/deskt
 import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
 import type { ServerUpdateRefusal } from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -20,6 +21,7 @@ import * as TestClock from "effect/testing/TestClock";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import packageJson from "../../package.json" with { type: "json" };
@@ -28,6 +30,7 @@ import * as ServerConfig from "../config.ts";
 import * as DesktopAppUpdate from "../desktopUpdate/DesktopAppUpdate.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { UptimeHistory } from "./alwaysOn.ts";
 import * as ServiceLauncherClient from "./serviceLauncherClient.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
@@ -187,7 +190,10 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
   );
   yield* secrets.set("environment-uptime", alwaysOnHistory);
   const refusedUpdates = yield* SubscriptionRef.make<ReadonlyArray<ServerUpdateRefusal>>([]);
+  const persistence = yield* Layer.build(SqlitePersistence.layerMemory);
+  const sql = Context.get(persistence, SqlClient.SqlClient);
   const selfUpdate = yield* ServerSelfUpdate.make().pipe(
+    Effect.provideService(SqlClient.SqlClient, sql),
     Effect.provideService(ServerSelfUpdate.RefusedUpdates, refusedUpdates),
     Effect.provideService(ServerSecretStore.ServerSecretStore, secrets),
     Effect.provideService(ProcessRunner.ProcessRunner, runner),
@@ -212,7 +218,7 @@ const makeHarness = Effect.fn("test.make_self_update_harness")(function* (
       ),
     ),
   );
-  return { selfUpdate, refusedUpdates, order, urls, baseDir, preflightProtocols };
+  return { selfUpdate, refusedUpdates, order, urls, baseDir, preflightProtocols, sql };
 });
 
 it.layer(NodeServices.layer)("server self update", (it) => {
@@ -518,6 +524,49 @@ it.layer(NodeServices.layer)("server self update", (it) => {
       // Waits for staging to finish: both hold the runtime's install lock.
       expect((yield* selfUpdate.update({ targetVersion: "1.1.0" })).updateId).toBe("launcher-id");
       expect(yield* SubscriptionRef.get(refusedUpdates)).toEqual([]);
+    }),
+  );
+
+  // Fork: a server no client opens never gets the client's request to install.
+  it.effect("installs a staged release nobody installed, once no agent works", () =>
+    Effect.gen(function* () {
+      const checked = yield* Deferred.make<void>();
+      const accepted = yield* Deferred.make<string>();
+      const { selfUpdate, sql } = yield* makeHarness({
+        ...stagingFrom(() => "1.1.0"),
+        preflightStarted: checked,
+        requestUpdate: ({ targetVersion }) =>
+          Deferred.succeed(accepted, targetVersion).pipe(Effect.as("launcher-id")),
+      });
+      yield* TestClock.adjust("1 minute");
+      yield* Deferred.await(checked);
+      // Waits for staging to finish: both hold the runtime's install lock.
+      yield* selfUpdate.update({ targetVersion: "1.1.0", stageOnly: true });
+      yield* sql`INSERT INTO orchestration_v2_projection_runs (
+        run_id, thread_id, ordinal, provider, status, requested_at, payload_json
+      ) VALUES ('run-1', 'thread-1', 1, 'codex', 'running', '2026-09-01T00:00:00.000Z', '{}')`;
+
+      yield* TestClock.adjust("7 hours");
+      expect(yield* Deferred.isDone(accepted)).toBe(false);
+
+      yield* sql`UPDATE orchestration_v2_projection_runs SET status = 'completed'`;
+      yield* TestClock.adjust("5 minutes");
+      expect(yield* Deferred.await(accepted)).toBe("1.1.0");
+    }),
+  );
+
+  it.effect("leaves a freshly staged release for a client to install", () =>
+    Effect.gen(function* () {
+      const checked = yield* Deferred.make<void>();
+      const { selfUpdate, order } = yield* makeHarness({
+        ...stagingFrom(() => "1.1.0"),
+        preflightStarted: checked,
+      });
+      yield* TestClock.adjust("1 minute");
+      yield* Deferred.await(checked);
+      yield* selfUpdate.update({ targetVersion: "1.1.0", stageOnly: true });
+      yield* TestClock.adjust("5 hours");
+      expect(order).not.toContain("accept");
     }),
   );
 

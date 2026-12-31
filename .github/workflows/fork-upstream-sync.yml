@@ -220,8 +220,8 @@ jobs:
           - Remove all conflict markers and stage the resolved files with git add.
           - If the lockfile conflicted, take upstream's version and run vp install.
           - Then run \`vp run --filter @t3tools/desktop ensure:electron\`,
-            \`vp exec effect-tsgo vp check --no-fmt --no-lint\`, and
-            \`vp run build:desktop:bundle\`, and fix what the merge broke (including
+            \`vp exec effect-tsgo vp check --no-fmt --no-lint\`,
+            \`vp run build:desktop:bundle\`, and \`vp run --filter t3 build\`, and fix what the merge broke (including
             any moved \`noticeFile\` paths in \`third-party-licenses.config.json\`).
           - Run the unit tests of the files you changed with \`vp test run <file>\`
             from the package folder.
@@ -280,6 +280,8 @@ jobs:
           '
           vp exec effect-tsgo vp check --no-fmt --no-lint
           vp run build:desktop:bundle
+          # Fork Desktop builds the server too; a merge that broke only that was pushed twice.
+          vp run --filter t3 build
 
       - name: Push the clean merge
         if: steps.merge.outputs.conflicts == 'false' && steps.commit.outputs.hook_failed == 'false'
@@ -342,3 +344,23 @@ jobs:
             while read -r number; do
               gh pr close "$number" --repo "$GITHUB_REPOSITORY" --delete-branch --comment "Superseded by the merge of upstream $TAG."
             done
+
+      # Without the token no upstream update arrives, and nothing else would say so. A failed
+      # run makes GitHub send an email.
+      - name: Fail when the sync token is about to expire
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.FORK_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          expires="$(gh api -i "repos/$GITHUB_REPOSITORY" | tr -d '\r' | sed -n 's/^github-authentication-token-expiration: //Ip')"
+          if [[ -z "$expires" ]]; then
+            echo "FORK_SYNC_TOKEN has no end date."
+            exit 0
+          fi
+          days=$(( ($(date -d "$expires" +%s) - $(date +%s)) / 86400 ))
+          echo "FORK_SYNC_TOKEN ends on $expires ($days days left)."
+          if (( days < 7 )); then
+            echo "::error::Renew FORK_SYNC_TOKEN: upstream updates stop on $expires."
+            exit 1
+          fi

@@ -9,8 +9,10 @@ import {
   type ServerUpdateRefusal,
 } from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -33,6 +35,7 @@ import {
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { resolveMirrorVersion, resolveNewestVersion } from "../cli/update.ts";
+import * as KeepAwake from "../background/KeepAwake.ts";
 import * as ServerConfig from "../config.ts";
 import * as DesktopAppUpdate from "../desktopUpdate/DesktopAppUpdate.ts";
 import * as DesktopUpdateMarker from "../desktopUpdate/DesktopUpdateMarker.ts";
@@ -87,6 +90,10 @@ export class ServerSelfUpdate extends Context.Service<
 
 // Nightlies ship several times a day, and every client config carries the list.
 const MAX_REFUSED_UPDATES = 20;
+
+// Fork: a client installs a staged update on the machines it is connected to. One that nobody
+// installed for this long belongs to a machine no client opens, so the server installs it.
+const UNATTENDED_INSTALL_AFTER = Duration.hours(6);
 
 /** Releases background staging refused until a restart. Clients can offer an older one than the
  * newest, so each is kept. Client configs carry them. */
@@ -338,6 +345,8 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
     managedUpdateRefusal(policy.document, channel) === undefined
   ) {
     let staged: string | undefined;
+    // Kept when a newer release replaces the staged one: several a day must not postpone it.
+    let waitingSince: number | undefined;
     // A refused runtime is deleted, so staging it again would download it every hour.
     let refused: string | undefined;
     // Releases from before `untilRestart` do not say whether a refusal lasts. They check the
@@ -379,6 +388,7 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
         ),
       );
       staged = targetVersion;
+      waitingSince ??= yield* Clock.currentTimeMillis;
       yield* Effect.logInfo("Server update ready to install.", { targetVersion });
       // A long-running nightly service can see many releases between restarts.
       if (!(yield* Ref.get(installing))) {
@@ -392,6 +402,29 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* () {
         ),
         Effect.repeat(Schedule.spaced("1 hour")),
         Effect.delay("1 minute"),
+      ),
+    );
+
+    const installUnattended = Effect.fn("cloud.server_self_update.install_unattended")(
+      function* () {
+        if (staged === undefined || waitingSince === undefined) return;
+        const now = yield* Clock.currentTimeMillis;
+        if (now - waitingSince < Duration.toMillis(UNATTENDED_INSTALL_AFTER)) return;
+        // Restarting drops a question an agent is waiting on, so that counts as work too.
+        if (yield* KeepAwake.hasProviderWork) return;
+        waitingSince = now;
+        yield* Effect.logInfo("Installing the server update nobody installed.", { staged });
+        yield* update({ targetVersion: staged });
+      },
+    );
+    yield* forkParked(
+      installUnattended().pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("Could not install the waiting server update.", {
+            reason: error.message,
+          }),
+        ),
+        Effect.repeat(Schedule.spaced("5 minutes")),
       ),
     );
   }

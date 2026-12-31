@@ -38,6 +38,7 @@ function setup(prompt: string, composerRichTextEnabled: boolean) {
         focusAt: vi.fn(),
         focusAtEnd: vi.fn(),
         selectFromEmptySpace: vi.fn(),
+        focusWhereLeft: vi.fn(),
         pasteAtCodeBlockEnd: () => false,
         readSelectionRange: () => ({ start: prompt.length, end: prompt.length }),
         captureAttachmentInsertion: () => undefined,

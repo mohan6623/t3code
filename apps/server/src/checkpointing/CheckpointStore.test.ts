@@ -216,6 +216,11 @@ it.layer(layerTest)("CheckpointStore.layer", (it) => {
         expect(yield* checkpointStore.hasCheckpointRef({ cwd: workspace, checkpointRef })).toBe(
           false,
         );
+        const listed = yield* checkpointStore.listCheckpointRefs({
+          cwd: workspace,
+          prefix: checkpointRef,
+        });
+        expect(listed.map((entry) => entry.checkpointRef)).toEqual([checkpointRef]);
         expect(yield* checkpointStore.restoreCheckpoint({ cwd: workspace, checkpointRef })).toBe(
           false,
         );

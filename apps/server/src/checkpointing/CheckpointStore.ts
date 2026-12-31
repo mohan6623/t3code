@@ -124,6 +124,13 @@ export class CheckpointStore extends Context.Service<
       input: Omit<RestoreCheckpointInput, "fallbackToHead">,
     ) => Effect.Effect<boolean, CheckpointStoreError>;
 
+    /** Refs any repository of the folder has; one several have is listed once, with its oldest time. */
+    readonly listCheckpointRefs: (
+      input: Parameters<VcsCheckpointOps["listCheckpointRefs"]>[0] & {
+        readonly excludePaths?: ReadonlyArray<string>;
+      },
+    ) => ReturnType<VcsCheckpointOps["listCheckpointRefs"]>;
+
     readonly markCheckpointScope: (
       input: Parameters<VcsCheckpointOps["markCheckpointScope"]>[0] & {
         readonly excludePaths?: ReadonlyArray<string>;
@@ -560,6 +567,31 @@ export const make = Effect.gen(function* () {
     return authored;
   });
 
+  const listCheckpointRefs: CheckpointStore["Service"]["listCheckpointRefs"] = Effect.fn(
+    "listCheckpointRefs",
+  )(function* (input) {
+    const perRepository = yield* forEachTarget(
+      yield* resolveTargets(input.cwd, input.excludePaths),
+      (target) =>
+        resolveCheckpoints(target.cwd).pipe(
+          Effect.flatMap((checkpoints) =>
+            checkpoints.listCheckpointRefs({ cwd: target.cwd, prefix: input.prefix }),
+          ),
+        ),
+    );
+    const oldest = new Map<CheckpointRef, number>();
+    for (const { checkpointRef, committedAtSeconds } of perRepository.flat()) {
+      oldest.set(
+        checkpointRef,
+        Math.min(committedAtSeconds, oldest.get(checkpointRef) ?? committedAtSeconds),
+      );
+    }
+    return Array.from(oldest, ([checkpointRef, committedAtSeconds]) => ({
+      checkpointRef,
+      committedAtSeconds,
+    }));
+  });
+
   const deleteCheckpointRefs: CheckpointStore["Service"]["deleteCheckpointRefs"] = Effect.fn(
     "deleteCheckpointRefs",
   )(function* (input) {
@@ -579,6 +611,7 @@ export const make = Effect.gen(function* () {
     resolveCleanHead,
     captureHeadCheckpoint,
     hasCheckpointRef,
+    listCheckpointRefs,
     markCheckpointScope,
     copyCheckpointRef,
     copyCheckpointRefIfUnchanged,

@@ -267,6 +267,7 @@ import {
   useThreadHandoffBannerItem,
 } from "./chat/ThreadHandoffBanner";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
+import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSelector";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { isEditableFocused } from "../lib/editableFocus";
 import { backgroundVoiceInput, hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
@@ -1639,9 +1640,12 @@ export default function ChatView(props: ChatViewProps) {
     logicalProjectEnvironments.find(
       (environment) => environment.environmentId === activeThread?.environmentId,
     ) ?? null;
+  // Fork: the composer names its machine whenever there is another one to mix it up with.
+  const hasOtherMachines = environmentById.size > 1;
   const showComposerEnvironmentIndicator = shouldShowEnvironmentIndicator({
     activeEnvironment: activeEnvironmentOption,
     canPickEnvironment: hasMultipleEnvironments,
+    hasOtherMachines,
   });
 
   const pullRequestLinking = usePullRequestLinking(environmentId);
@@ -2924,7 +2928,7 @@ export default function ChatView(props: ChatViewProps) {
   const showComposerModelStrip = mountComposerModelStrip;
   // Fork: the model strip folds its labels (the usage figures) before the model
   // controls run out of room, the same way the Git strip does.
-  // Starts whichever strip hosts the model controls.
+  // Follows the machine in whichever strip hosts the model controls.
   const composerUsageStrip = (
     <ComposerUsageStrip
       provider={activeProviderStatus}
@@ -5102,6 +5106,13 @@ export default function ChatView(props: ChatViewProps) {
                                 shown={showComposerModelStrip}
                                 attachControlsHost={setRestingComposerControlsHost}
                               >
+                                {showComposerEnvironmentIndicator && activeThread ? (
+                                  <BranchToolbarEnvironmentSelector
+                                    envLocked
+                                    environmentId={activeThread.environmentId}
+                                    availableEnvironments={logicalProjectEnvironments}
+                                  />
+                                ) : null}
                                 {composerUsageBadge}
                               </ComposerModelStrip>
                             ) : null}
@@ -5151,6 +5162,7 @@ export default function ChatView(props: ChatViewProps) {
                                   availableEnvironments={logicalProjectEnvironments}
                                   composerControlsHostRef={setRestingComposerControlsHost}
                                   contextStripVisible={showComposerContextStrip}
+                                  hasOtherMachines={hasOtherMachines}
                                   leadingContent={composerUsageBadge}
                                 />
                               </div>

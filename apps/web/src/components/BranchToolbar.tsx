@@ -185,7 +185,9 @@ interface BranchToolbarProps {
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
   composerControlsHostRef?: (element: HTMLDivElement | null) => void;
   contextStripVisible?: boolean;
-  /** Fork: shown first in the strip, e.g. the usage badge. */
+  /** Fork: more than one machine is connected, so the strip names this one. */
+  hasOtherMachines?: boolean;
+  /** Fork: shown right after the machine, e.g. the usage badge. */
   leadingContent?: ReactNode;
 }
 
@@ -862,6 +864,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   onEnvironmentChange,
   composerControlsHostRef,
   contextStripVisible = true,
+  hasOtherMachines = false,
   leadingContent,
 }: BranchToolbarProps) {
   const m = useMessages();
@@ -930,10 +933,11 @@ export const BranchToolbar = memo(function BranchToolbar({
   const showEnvironmentIndicator = shouldShowEnvironmentIndicator({
     activeEnvironment: activeEnvironmentOption,
     canPickEnvironment: hasMultipleEnvironments,
+    hasOtherMachines,
   });
   const [attachStrip, stripFoldLevel] = useLabelsOverflow();
-  // Fork: while the thread details card is open, the dock leaves out the chips it repeats.
-  const detailsShowsMachine = useThreadDetailsShowsRow(threadRef, "machine");
+  // Fork: while the thread details card is open, the dock leaves out the chips it repeats, but
+  // not the machine: it starts the dock, so hiding it would move the usage badge.
   const detailsShowsWorkspace = useThreadDetailsShowsRow(threadRef, "workspace");
   const detailsShowsBranch = useThreadDetailsShowsRow(threadRef, "branch");
   const plainProjectBaseBranch = useWorktreeBaseBranch(activeProject ?? null);
@@ -990,7 +994,6 @@ export const BranchToolbar = memo(function BranchToolbar({
         <ThreadDetailsDockRowsReport
           threadRef={threadRef}
           rows={[
-            ...(showMachineRow ? (["machine"] as const) : []),
             ...(showWorkspaceRow ? (["workspace"] as const) : []),
             ...(showBranchRow ? (["branch"] as const) : []),
           ]}
@@ -1026,7 +1029,7 @@ export const BranchToolbar = memo(function BranchToolbar({
     );
   }
 
-  const dockShowsMachine = showEnvironmentIndicator && !detailsShowsMachine;
+  const dockShowsMachine = showEnvironmentIndicator;
   const dockShowsWorkspace = showGitControls && !detailsShowsWorkspace;
   return (
     <ComposerSurface.ContextStrip
@@ -1038,9 +1041,8 @@ export const BranchToolbar = memo(function BranchToolbar({
         !contextStripVisible && "pointer-events-none invisible absolute inset-x-0 top-full",
       )}
     >
-      {/* Fork: usage, then where the work runs, then one flexible gap, so the model controls always
-          end the strip, as in the strip without this context. */}
-      {leadingContent}
+      {/* Fork: the machine, usage, the checkout and branch, then one flexible gap, so the model
+          controls always end the strip, as in the strip without this context. */}
       {dockShowsMachine ? (
         <>
           {/* A phone-width dock has room for one chip: the machine's, whose menu holds the workspace. */}
@@ -1069,6 +1071,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           ) : null}
         </>
       ) : null}
+      {leadingContent}
       {dockShowsWorkspace ? (
         <div
           className={cn(

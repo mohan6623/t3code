@@ -6,7 +6,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { createContext, useContext, useLayoutEffect } from "react";
 import { create } from "zustand";
 
-export type ThreadDetailsDockRow = "machine" | "workspace" | "branch";
+export type ThreadDetailsDockRow = "workspace" | "branch";
 
 type RowCounts = Partial<Record<ThreadDetailsDockRow, number>>;
 

@@ -29,7 +29,7 @@ export function ComposerModelStrip({
       inert={shown ? undefined : true}
       className={cn(!shown && "pointer-events-none invisible absolute inset-x-0 top-full")}
     >
-      {/* Fork: usage on the left and the model controls on the right, as in the Git strip. */}
+      {/* Fork: the machine and usage on the left and the model controls on the right, as in the Git strip. */}
       {children}
       <div
         ref={attachControlsHost}

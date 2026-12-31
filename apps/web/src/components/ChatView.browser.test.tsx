@@ -353,6 +353,54 @@ it("reports a first send that stopped because the user left, and keeps the draft
   await expect.element(page.getByText("Message not sent")).not.toBeInTheDocument();
 });
 
+async function connectMachine(other: EnvironmentId) {
+  const connectionId = "bearer:other";
+  await runAtomCommand(
+    appAtomRegistry,
+    environmentCatalog.register,
+    new BearerConnectionRegistration({
+      target: new BearerConnectionTarget({ environmentId: other, label: "Other", connectionId }),
+      profile: new BearerConnectionProfile({
+        connectionId,
+        environmentId: other,
+        label: "Other",
+        httpBaseUrl: "http://other.test",
+        wsBaseUrl: "ws://other.test",
+      }),
+      credential: new BearerConnectionCredential({ token: "token" }),
+    }),
+  );
+}
+
+// Fork: the composer's bar starts with the machine, with and without the context controls.
+it.each([false, true])(
+  "a started thread names its machine before anything else in the bar (context kept: %s)",
+  async (persistComposerContextStrip) => {
+    const other = EnvironmentId.make("environment-render-other");
+    const thread = threadWithHistory("thread-names-machine", 1);
+    using _environment = installFakeEnvironment([thread]);
+    await using cleanup = new AsyncDisposableStack();
+    cleanup.defer(async () => {
+      await runAtomCommand(appAtomRegistry, environmentCatalog.remove, other);
+    });
+    await page.viewport(1400, 900);
+    await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+      persistComposerContextStrip,
+    });
+    await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+    await connectMachine(other);
+
+    const firstPart = () =>
+      Array.from(
+        document.querySelector('[data-slot="composer-context-strip"]')?.children ?? [],
+      ).find((part) => part.getBoundingClientRect().width > 0);
+    await vi.waitFor(() => expect(firstPart()?.textContent).toBe("Render scenarios"));
+  },
+);
+
 it("a waiting send follows Auto balance to another machine, but not a project switch", async () => {
   const other = EnvironmentId.make("environment-render-other");
   using _environment = installFakeEnvironment([], {
@@ -402,22 +450,7 @@ it("a waiting send follows Auto balance to another machine, but not a project sw
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
     loadBalancingEnabled: true,
   });
-  const connectionId = "bearer:other";
-  await runAtomCommand(
-    appAtomRegistry,
-    environmentCatalog.register,
-    new BearerConnectionRegistration({
-      target: new BearerConnectionTarget({ environmentId: other, label: "Other", connectionId }),
-      profile: new BearerConnectionProfile({
-        connectionId,
-        environmentId: other,
-        label: "Other",
-        httpBaseUrl: "http://other.test",
-        wsBaseUrl: "ws://other.test",
-      }),
-      credential: new BearerConnectionCredential({ token: "token" }),
-    }),
-  );
+  await connectMachine(other);
   const draft = () => useComposerDraftStore.getState().getDraftSession(draftId);
   await vi.waitFor(() => expect(draft()?.loadBalancedEnvironmentId).toBe(ENVIRONMENT_ID));
   const editor = page.getByTestId("composer-editor");

@@ -37,6 +37,7 @@ import {
   preferredMicrophoneInput,
   rememberMicrophones,
 } from "./microphonePriority.ts";
+import { tinySpeechActiveAtom, tinySpeechTranscriber } from "./tinySpeech.ts";
 import { resolvePendingVoiceSend } from "./voiceInputPresentation.ts";
 
 const LEVEL_COUNT = 128;
@@ -317,6 +318,7 @@ class GlobalVoiceSession {
       getTranscriber: () => {
         const route = appAtomRegistry.get(voiceRouteAtom);
         if (route !== null) return route.transcriber;
+        if (appAtomRegistry.get(tinySpeechActiveAtom)) return tinySpeechTranscriber;
         return isLocalAppleSpeechAvailable() ? appleTranscriber : null;
       },
       requestPermission: async () => {
@@ -532,7 +534,8 @@ export function useGlobalVoiceInput() {
     globalVoiceSession.getSnapshot,
   );
   const m = useMessages();
-  const localSpeech = useLocalSpeechAvailable();
+  const systemSpeech = useLocalSpeechAvailable();
+  const localSpeech = useAtomValue(tinySpeechActiveAtom) || systemSpeech;
   const isAvailable = enabled && (route !== null ? route.transcriber !== null : localSpeech);
   return {
     ...snapshot,

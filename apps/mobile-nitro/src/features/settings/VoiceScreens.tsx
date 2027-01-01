@@ -91,6 +91,14 @@ import {
   microphoneEntryKey,
   rememberMicrophones,
 } from "../voice/microphonePriority.ts";
+import {
+  cancelTinySpeechInstall,
+  installTinySpeech,
+  removeTinySpeech,
+  TINY_SPEECH_DOWNLOAD_BYTES,
+  tinySpeechActiveAtom,
+  tinySpeechModelAtom,
+} from "../voice/tinySpeech.ts";
 import { deviceMicrophoneOrder, useLocalSpeechAvailable } from "../voice/voiceSession.ts";
 import {
   ActionRow,
@@ -716,6 +724,69 @@ function useGrantEnvironment() {
   return { presentations, grant, grantEnvironment };
 }
 
+/** Fork: Android transcribes here with the system's recognizer, or with TinyASR once downloaded. */
+function AndroidSpeechSection(props: { readonly systemSpeechAvailable: boolean }) {
+  const m = useMessages();
+  const model = useAtomValue(tinySpeechModelAtom);
+  const active = useAtomValue(tinySpeechActiveAtom);
+  const size = formatBytes(TINY_SPEECH_DOWNLOAD_BYTES);
+
+  return (
+    <GroupedSection
+      title={m(msg("On-device transcription"))}
+      footer={m(
+        msg`${{ model: "TinyASR" }} is a small speech model made by Telegram. It works without internet, understands English only, and knows your project names and common coding words.`,
+      )}
+    >
+      <ChoiceRow
+        title={m(msg("Android speech recognition"))}
+        description={
+          props.systemSpeechAvailable
+            ? m(msg("Built into this device"))
+            : m(msg("Not available on this device"))
+        }
+        selected={!active && props.systemSpeechAvailable}
+        disabled={!props.systemSpeechAvailable}
+        onPress={() => void savePreferences({ tinySpeechEnabled: false }).catch(() => {})}
+      />
+      <ChoiceRow
+        title="TinyASR"
+        description={
+          model.phase === "installed"
+            ? m(msg("Ready"))
+            : model.phase === "downloading"
+              ? m(msg`Downloading · ${{ percent: Math.floor(model.progress * 100) }}%`)
+              : model.failed
+                ? m(msg("The download failed. Tap to try again."))
+                : m(msg`Tap to download · ${{ size }}`)
+        }
+        selected={active}
+        onPress={() => {
+          if (model.phase === "missing") void installTinySpeech().catch(() => {});
+          else if (model.phase === "installed")
+            void savePreferences({ tinySpeechEnabled: true }).catch(() => {});
+        }}
+      />
+      {model.phase === "downloading" ? (
+        <ActionRow
+          icon="xmark.circle"
+          title={m(msg("Cancel download"))}
+          onPress={cancelTinySpeechInstall}
+        />
+      ) : null}
+      {model.phase === "installed" ? (
+        <ConfirmRow
+          icon="trash"
+          title={m(msg`Remove ${{ model: "TinyASR" }}`)}
+          confirmTitle={m(msg`Remove ${{ model: "TinyASR" }} from this device?`)}
+          destructive
+          onConfirm={() => void removeTinySpeech().catch(() => {})}
+        />
+      ) : null}
+    </GroupedSection>
+  );
+}
+
 export function VoiceScreen() {
   const m = useMessages();
   const dictationEnabled = useAtomValue(preferencesAtom, (prefs) => prefs.dictationEnabled);
@@ -786,7 +857,9 @@ export function VoiceScreen() {
         ) : null}
       </GroupedSection>
 
-      {destination === null ? (
+      {destination === null && Platform.OS === "android" ? (
+        <AndroidSpeechSection systemSpeechAvailable={localSpeechAvailable} />
+      ) : destination === null ? (
         <GroupedSection
           {...(localSpeechAvailable
             ? {}

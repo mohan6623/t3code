@@ -23,6 +23,8 @@ android {
     resValue("string", "fork_update_feed_url", providers.gradleProperty("forkUpdateFeedUrl").orNull ?: "")
   }
   sourceSets["main"].jniLibs.srcDir("../../../mobile/modules/t3-terminal/android/src/main/jniLibs")
+  // Fork: the TinyASR speech recognizer (T3Voice's TinyAsrNative.kt).
+  sourceSets["main"].jniLibs.srcDir("../../../../native/tinyasr/jniLibs")
   signingConfigs {
     getByName("debug") {
       storeFile = file("debug.keystore")

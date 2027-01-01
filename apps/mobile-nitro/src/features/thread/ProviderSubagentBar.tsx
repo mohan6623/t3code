@@ -16,6 +16,7 @@ import { useMessages } from "../../i18n/messages.ts";
 import { useSecondClock } from "../../lib/useSecondClock.ts";
 import type { DetailRoutes } from "../../routes.ts";
 import { serverEnvironment } from "../../state/server.ts";
+import { TABULAR_FONT } from "../../ui/fonts.ts";
 import { Button } from "../../ui/Button.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
@@ -83,8 +84,10 @@ export function ProviderSubagentBar(props: {
         </View>
         {/* Nitro Text has no accessibilityLabel. The mask keeps the clock outside VoiceOver's tree. */}
         <MaskedView
+          // Android applies the mask only to a view that has a background.
+          style={{ background: "#00000000" }}
           maskElement={
-            <Text fontSize={12} numberOfLines={1} iosRenderer="label">
+            <Text font={TABULAR_FONT} fontSize={12} numberOfLines={1} iosRenderer="label">
               {visibleStatus}
             </Text>
           }

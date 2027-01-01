@@ -41,9 +41,11 @@ function revealThreadFindMatch(
     readonly state: RevealState;
     readonly listRef: RefObject<LegendListRef | null>;
     readonly readInputs: () => RevealInputs;
+    /** The reveal moved the list; a match already in view scrolls nothing. */
+    readonly onJump: () => void;
   },
 ): void {
-  const { state, listRef, readInputs } = context;
+  const { state, listRef, readInputs, onJump } = context;
   const {
     matchKey,
     rowIndex,
@@ -118,6 +120,7 @@ function revealThreadFindMatch(
 
         state.positionedEntries = entries;
         state.settledMatch = matchKey;
+        onJump();
         revealAgain();
       });
   };
@@ -174,6 +177,7 @@ function revealThreadFindMatch(
   if (historyLoading) state.pagingPosition = { key: matchKey, entries, top: rect.top - delta };
   if (Math.abs(delta) >= 1 && typeof scroll === "number") {
     list?.scrollToOffset({ offset: scroll + delta, animated: false });
+    onJump();
     requestAnimationFrame(() => {
       if (!stillCurrent()) return;
       if (
@@ -198,8 +202,8 @@ export function useThreadFindNavigation({
   contentInsetEndAdjustment,
   listReady,
   historyControls,
-  onNavigate,
   deferredTurnKey = null,
+  onJump,
 }: {
   container: HTMLElement | null;
   query: string;
@@ -219,12 +223,8 @@ export function useThreadFindNavigation({
         readonly onLoadEarlier: (throughEntryId?: string, runId?: ThreadFindMatch["runId"]) => void;
       }
     | undefined;
-  /**
-   * Fork: a new match is manual navigation. It releases live follow, so a
-   * jump up is not pulled back to the end and the scroll-to-end pill shows.
-   */
-  onNavigate?: () => void;
   deferredTurnKey?: string | null;
+  onJump: () => void;
 }) {
   const matchKey = match ? `${navigationId}:${query}:${match.entryId}:${match.occurrence}` : null;
   const historyLoading = historyControls?.loading ?? false;
@@ -301,16 +301,8 @@ export function useThreadFindNavigation({
     historyControls.onLoadEarlier(match.entryId, match.runId);
   }, [deferredTurnKey, entries, historyControls, listReady, match, matchKey, rowIndex]);
   const reveal = useEffectEvent((range: Range | null, inputs: RevealInputs) =>
-    revealThreadFindMatch(range, inputs, { state: stateRef.current, listRef, readInputs }),
+    revealThreadFindMatch(range, inputs, { state: stateRef.current, listRef, readInputs, onJump }),
   );
-
-  // Fork: declared before the highlight effects, so follow lets go before
-  // the reveal scrolls.
-  const releaseFollow = useEffectEvent(() => onNavigate?.());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases the list's live scroll follow, kept outside React, before the reveal scrolls
-  useEffect(() => {
-    if (matchKey !== null) releaseFollow();
-  }, [matchKey]);
 
   useThreadFindHighlights({
     container,

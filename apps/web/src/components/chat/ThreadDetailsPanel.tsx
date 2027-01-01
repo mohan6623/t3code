@@ -75,9 +75,12 @@ const RepositoryGitActionsControl = memo(function RepositoryGitActionsControl({
   ...props
 }: Omit<ComponentProps<typeof BaseGitActionsControl>, "onOpenChanges"> & {
   repositoryPath: string | undefined;
-  onOpenRepositoryChanges: ((repositoryPath?: string) => void) | undefined;
+  onOpenRepositoryChanges: ThreadDetailsPanelProps["onOpenChanges"];
 }) {
-  const onOpenChanges = useStableCallback(() => onOpenRepositoryChanges?.(repositoryPath));
+  const onOpenChanges = useStableCallback(
+    (trackedPath: string | null, scope: "branch" | "unstaged") =>
+      onOpenRepositoryChanges?.(trackedPath, scope, repositoryPath),
+  );
   return (
     <BaseGitActionsControl {...props} {...(onOpenRepositoryChanges ? { onOpenChanges } : {})} />
   );
@@ -150,8 +153,12 @@ interface ThreadDetailsPanelProps extends Pick<
   onStartFromOriginChange: (startFromOrigin: boolean) => void;
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest: () => void;
-  /** Opens the diff panel, on the given repository in a multi-repo workspace. */
-  onOpenChanges?: (repositoryPath?: string) => void;
+  /** Fork: `workspaceRepositoryPath` names the repository of a multi-repo workspace to show. */
+  onOpenChanges?: (
+    repositoryPath: string | null,
+    scope: "branch" | "unstaged",
+    workspaceRepositoryPath?: string,
+  ) => void;
   onRunProjectScript: (script: ProjectScript) => void;
   onAddProjectScript: ComponentProps<typeof ProjectScriptsControl>["onAddScript"];
   onUpdateProjectScript: ComponentProps<typeof ProjectScriptsControl>["onUpdateScript"];
@@ -420,6 +427,8 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               reachesTracked={props.worktreePath === null ? tracksFolders : taskFolder !== null}
               onTaskFolderChange={taskFolderQuery.refresh}
               explainsEmpty={!folderIsRepo}
+              workspaceMutationId={props.workspaceMutationId}
+              onOpenChanges={showChanges ? props.onOpenChanges : undefined}
               showActions={visible.gitActions}
             />
           ) : null,

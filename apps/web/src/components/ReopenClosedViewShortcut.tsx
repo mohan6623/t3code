@@ -69,6 +69,7 @@ const PREVIEW_FORWARDED_COMMANDS = [
   "workspace.focusNext",
   "workspace.focusPrevious",
   "sidebar.toggle",
+  "terminal.toggle",
   "rightPanel.toggle",
   "rightPanel.toggleMaximized",
   // Fork: the maximized panel's composer.

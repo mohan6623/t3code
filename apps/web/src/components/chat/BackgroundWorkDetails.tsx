@@ -253,7 +253,10 @@ function BackgroundWorkList(props: {
       <div className="mb-2 font-medium">
         {gt`Background tasks · ${{ count: props.items.length }} running`}
       </div>
-      <div className="max-h-[60vh] space-y-2.5 overflow-y-auto">
+      <div
+        aria-keyshortcuts="Space Shift+Space"
+        className="max-h-[60vh] space-y-2.5 overflow-y-auto"
+      >
         {GROUPS.map((group) => {
           const items = props.items.filter((item) => item.kind === group.kind);
           if (items.length === 0) return null;

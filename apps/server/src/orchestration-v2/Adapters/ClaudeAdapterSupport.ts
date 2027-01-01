@@ -244,6 +244,8 @@ export interface ClaudeAgentSdkQuerySession {
   readonly autoCompactThreshold?: Effect.Effect<number | undefined, ClaudeAgentSdkQueryRunnerError>;
   /** Fork: what fills the context besides the conversation, from local estimates. */
   readonly contextBreakdown?: Effect.Effect<ContextBreakdown, ClaudeAgentSdkQueryRunnerError>;
+  /** Whether Claude authenticates with `CLAUDE_CODE_OAUTH_TOKEN` rather than a login or API key. */
+  readonly usesOAuthToken?: Effect.Effect<boolean>;
   readonly claimBackgroundCompaction?: Effect.Effect<boolean>;
   readonly listPermissionRules: Effect.Effect<
     ReadonlyArray<ClaudePermissionRule>,

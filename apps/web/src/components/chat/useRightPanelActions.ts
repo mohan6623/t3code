@@ -168,11 +168,20 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     onDiffPanelOpen?.();
   };
   const addDiffSurfaceStable = useStableCallback(addDiffSurface);
-  const openChangesFromThreadPanel = (repositoryPath?: string) => {
-    if (activeThreadRef && repositoryPath !== undefined) {
-      useDiffPanelStore.getState().selectRepository(activeThreadRef, repositoryPath);
+  const openChangesFromThreadPanel = (
+    repositoryPath: string | null,
+    scope: "branch" | "unstaged",
+    workspaceRepositoryPath?: string,
+  ) => {
+    if (!activeThreadRef) return;
+    const diff = useDiffPanelStore.getState();
+    if (workspaceRepositoryPath !== undefined) {
+      diff.selectRepository(activeThreadRef, workspaceRepositoryPath);
     }
-    addDiffSurface();
+    if (repositoryPath === null) diff.selectDefaultScope(activeThreadRef, null);
+    else diff.selectGitScope(activeThreadRef, scope, repositoryPath);
+    useRightPanelStore.getState().open(activeThreadRef, "diff");
+    onDiffPanelOpen?.();
   };
   const openChangesFromThreadPanelStable = useStableCallback(openChangesFromThreadPanel);
   const addFilesSurface = () => {

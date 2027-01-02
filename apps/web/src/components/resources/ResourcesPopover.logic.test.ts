@@ -124,6 +124,9 @@ describe("machineBreakdown", () => {
         ],
         hostTopProcesses: [
           { name: "chrome", processCount: 9, cpuPercent: 20, residentBytes: 3 * GB },
+          { name: "postgres", processCount: 15, cpuPercent: 0, residentBytes: 0.3 * GB },
+          { name: "node", processCount: 4, cpuPercent: 0, residentBytes: 0.2 * GB },
+          { name: "keeper.sh (bash)", processCount: 6, cpuPercent: 80, residentBytes: 0.02 * GB },
         ],
       },
       {
@@ -142,6 +145,10 @@ describe("machineBreakdown", () => {
     expect(breakdown.t3.memoryBytes).toBeCloseTo(1.25 * GB);
     expect(breakdown.other.memoryBytes).toBeCloseTo(4.75 * GB);
     expect(breakdown.other.cpu).toBeCloseTo(0.25);
-    expect(breakdown.otherTop.map((group) => group.name)).toEqual(["chrome"]);
+    expect(breakdown.otherTop.map((group) => group.name)).toEqual([
+      "keeper.sh (bash)",
+      "chrome",
+      "postgres",
+    ]);
   });
 });

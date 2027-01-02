@@ -310,7 +310,15 @@ export function machineBreakdown(
   const busiest = (rows: BreakdownRow[]) =>
     rows.toSorted((left, right) => right.memoryBytes - left.memoryBytes);
   const used = host.totalMemoryBytes - host.availableMemoryBytes;
-  const otherTop = (telemetry.hostTopProcesses ?? []).slice(0, 3);
+  // By the larger share of the machine, so a CPU hog with little memory is never dropped.
+  const load = (group: ResourceMonitorHostProcessGroup) =>
+    Math.max(
+      group.cpuPercent / 100 / cores,
+      host.totalMemoryBytes > 0 ? group.residentBytes / host.totalMemoryBytes : 0,
+    );
+  const otherTop = (telemetry.hostTopProcesses ?? [])
+    .toSorted((left, right) => load(right) - load(left))
+    .slice(0, 3);
   // Host totals and process samples are taken at different moments; never show less than the rows.
   const otherTopCpu = otherTop.reduce((total, group) => total + group.cpuPercent / 100 / cores, 0);
   return {

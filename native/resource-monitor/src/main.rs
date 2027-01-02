@@ -28,6 +28,11 @@ const TWO_STAGE_PROCESS_REFRESH: bool = cfg!(any(
 // Fork: the Resources popover's "Not T3" row; a host-wide memory pass at most this often.
 const HOST_TOP_REFRESH: Duration = Duration::from_secs(5);
 const HOST_TOP_COUNT: usize = 3;
+// Fork: an older baseline would show an average over the time the popover was closed.
+const EXITED_CPU_BASELINE_MAX_AGE: Duration = Duration::from_secs(60);
+// USER_HZ, the unit of /proc/<pid>/stat times; 100 on every architecture we ship.
+#[cfg(target_os = "linux")]
+const PROC_TICKS_PER_SECOND: f64 = 100.0;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -527,11 +532,21 @@ struct Discovery {
     scanned_process_count: usize,
 }
 
+/// Fork: CPU ticks from `/proc/<pid>/stat`. `exited` is what its finished children used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ProcessTicks {
+    ppid: u32,
+    started: u64,
+    own: u64,
+    exited: u64,
+}
+
 struct Collector {
     system: System,
     sequence: u64,
     cpu_baseline_refreshed_at: Option<Instant>,
     host_top: Option<(Instant, Vec<HostProcessGroup>)>,
+    host_ticks: Option<(Instant, HashMap<u32, ProcessTicks>)>,
 }
 
 impl Collector {
@@ -541,6 +556,7 @@ impl Collector {
             sequence: 0,
             cpu_baseline_refreshed_at: None,
             host_top: None,
+            host_ticks: None,
         }
     }
 
@@ -761,6 +777,7 @@ impl Collector {
             true,
             ProcessRefreshKind::nothing().with_memory().without_tasks(),
         );
+        let exited_cpu = self.exited_children_cpu();
         // Fork: list from the memory pass, since on Windows the long-lived System
         // holds only the tracked tree; there untracked rows report no CPU.
         let rows = memory
@@ -768,17 +785,57 @@ impl Collector {
             .iter()
             .filter(|(pid, _)| pid.as_u32() != 0 && !tracked.contains(&pid.as_u32()))
             .map(|(pid, process)| {
+                let name = process.name().to_string_lossy();
                 (
-                    process.name().to_string_lossy().into_owned(),
+                    script_label(&name, || process_arguments(pid.as_u32()))
+                        .unwrap_or_else(|| name.into_owned()),
                     self.system
                         .process(*pid)
-                        .map_or(0.0, |held| held.cpu_usage()),
+                        .map_or(0.0, |held| held.cpu_usage())
+                        + exited_cpu.get(&pid.as_u32()).copied().unwrap_or(0.0),
                     process.memory(),
                 )
             });
         let groups = top_process_groups(rows, HOST_TOP_COUNT);
         self.host_top = Some((Instant::now(), groups.clone()));
         groups
+    }
+
+    /// Percent of one core per live process, used by children that started and ended between
+    /// samples. A loop of short commands can fill a machine without any of them being sampled.
+    #[cfg(target_os = "linux")]
+    fn exited_children_cpu(&mut self) -> HashMap<u32, f32> {
+        let now = Instant::now();
+        let current = self
+            .system
+            .processes()
+            .keys()
+            .filter_map(|pid| {
+                let pid = pid.as_u32();
+                let stat = std::fs::read(format!("/proc/{pid}/stat")).ok()?;
+                Some((pid, parse_proc_ticks(&stat)?))
+            })
+            .collect::<HashMap<_, _>>();
+        let usage = match &self.host_ticks {
+            Some((at, previous)) if now - *at < EXITED_CPU_BASELINE_MAX_AGE => {
+                let seconds = (now - *at).as_secs_f64().max(0.001);
+                exited_children_ticks(previous, &current)
+                    .into_iter()
+                    .map(|(pid, ticks)| {
+                        let percent = ticks as f64 / PROC_TICKS_PER_SECOND / seconds * 100.0;
+                        (pid, percent as f32)
+                    })
+                    .collect()
+            }
+            _ => HashMap::new(),
+        };
+        self.host_ticks = Some((now, current));
+        usage
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn exited_children_cpu(&mut self) -> HashMap<u32, f32> {
+        HashMap::new()
     }
 
     #[cfg(test)]
@@ -905,6 +962,82 @@ impl Collector {
             host_top_processes,
         }
     }
+}
+
+#[cfg(target_os = "linux")]
+fn process_arguments(pid: u32) -> Vec<String> {
+    std::fs::read(format!("/proc/{pid}/cmdline"))
+        .unwrap_or_default()
+        .split(|&byte| byte == 0)
+        .map(|argument| String::from_utf8_lossy(argument).into_owned())
+        .collect()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn process_arguments(_pid: u32) -> Vec<String> {
+    Vec::new()
+}
+
+/// `keeper.sh (bash)` for an interpreter that runs a script file; "bash" alone names nobody.
+fn script_label(name: &str, arguments: impl FnOnce() -> Vec<String>) -> Option<String> {
+    let interpreter = ["bash", "sh", "dash", "zsh", "perl", "ruby", "bun", "deno"].contains(&name)
+        || name.starts_with("python")
+        || name.starts_with("node");
+    if !interpreter {
+        return None;
+    }
+    let arguments = arguments();
+    let mut arguments = arguments.iter().skip(1);
+    let script = loop {
+        let argument = arguments.next()?;
+        if ["-c", "-e", "-m", "-p", "-s", "-lc", "--eval", "--print"].contains(&argument.as_str()) {
+            return None;
+        }
+        if !argument.starts_with('-') {
+            break argument;
+        }
+    };
+    let file = script.rsplit('/').next().filter(|file| !file.is_empty())?;
+    Some(format!("{file} ({name})"))
+}
+
+/// Ticks each live process gained from finished children since `previous`. A child that was
+/// already sampled is subtracted, or a long build would count all over again when it ends.
+#[cfg(any(target_os = "linux", test))]
+fn exited_children_ticks(
+    previous: &HashMap<u32, ProcessTicks>,
+    current: &HashMap<u32, ProcessTicks>,
+) -> HashMap<u32, u64> {
+    let survives = |pid: &u32, before: &ProcessTicks| {
+        current
+            .get(pid)
+            .is_some_and(|now| now.started == before.started)
+    };
+    let mut counted: HashMap<u32, u64> = HashMap::new();
+    for before in previous
+        .iter()
+        .filter(|(pid, before)| !survives(pid, before))
+        .map(|(_, before)| before)
+    {
+        let mut ancestor = before.ppid;
+        // Bounded, as a reused pid could close a loop.
+        for _ in 0..64 {
+            match previous.get(&ancestor) {
+                Some(parent) if !survives(&ancestor, parent) => ancestor = parent.ppid,
+                _ => break,
+            }
+        }
+        *counted.entry(ancestor).or_default() += before.own + before.exited;
+    }
+    previous
+        .iter()
+        .filter(|(pid, before)| survives(pid, before))
+        .filter_map(|(pid, before)| {
+            let gained = current[pid].exited.saturating_sub(before.exited);
+            let ticks = gained.saturating_sub(counted.get(pid).copied().unwrap_or(0));
+            (ticks > 0).then_some((*pid, ticks))
+        })
+        .collect()
 }
 
 /// The busiest names by memory and by CPU, merged and ordered by memory.
@@ -1075,6 +1208,22 @@ fn parse_proc_stat(stat: &[u8]) -> Option<(String, u32)> {
         MAX_PROCESS_NAME_BYTES,
     );
     Some((name, ppid))
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn parse_proc_ticks(stat: &[u8]) -> Option<ProcessTicks> {
+    let close = stat.iter().rposition(|&byte| byte == b')')?;
+    let fields = std::str::from_utf8(stat.get(close + 1..)?)
+        .ok()?
+        .split_ascii_whitespace()
+        .collect::<Vec<_>>();
+    let number = |index: usize| fields.get(index)?.parse::<u64>().ok();
+    Some(ProcessTicks {
+        ppid: u32::try_from(number(1)?).ok()?,
+        started: number(19)?,
+        own: number(11)? + number(12)?,
+        exited: number(13)? + number(14)?,
+    })
 }
 
 fn inaccessible_process_count(selected: usize, materialized: usize) -> usize {
@@ -1809,6 +1958,59 @@ mod tests {
                 ("spinner", 1, 20)
             ],
         );
+    }
+
+    #[test]
+    fn counts_cpu_of_children_that_ended_between_samples_once() {
+        let ticks = |ppid, started, own, exited| ProcessTicks {
+            ppid,
+            started,
+            own,
+            exited,
+        };
+        let previous = HashMap::from([
+            (10, ticks(1, 5, 100, 1_000)),
+            (20, ticks(1, 6, 0, 0)),
+            (21, ticks(20, 7, 50, 200)),
+            (22, ticks(21, 8, 700, 0)),
+            (30, ticks(1, 9, 0, 400)),
+        ]);
+        let current = HashMap::from([
+            // A loop of short commands.
+            (10, ticks(1, 5, 110, 1_300)),
+            // Its child 21 and grandchild 22 ended; 950 of the 960 ticks were already sampled.
+            (20, ticks(1, 6, 0, 960)),
+            // The pid now belongs to another process.
+            (30, ticks(1, 99, 0, 5_000)),
+        ]);
+        assert_eq!(
+            exited_children_ticks(&previous, &current),
+            HashMap::from([(10, 300), (20, 10)]),
+        );
+        assert_eq!(
+            parse_proc_ticks(
+                b"7 (a) b) S 3 7 7 0 -1 4194560 1 2 3 4 11 12 13 14 20 0 1 0 555 8000 900"
+            ),
+            Some(ticks(3, 555, 23, 27)),
+        );
+    }
+
+    #[test]
+    fn names_the_script_an_interpreter_runs() {
+        let label = |name: &str, arguments: &[&str]| {
+            script_label(name, || arguments.iter().map(ToString::to_string).collect())
+        };
+        assert_eq!(
+            label("bash", &["bash", "/tmp/state/keeper.sh", "--run"]).as_deref(),
+            Some("keeper.sh (bash)")
+        );
+        assert_eq!(
+            label("python3", &["python3", "-I", "vm-files.py"]).as_deref(),
+            Some("vm-files.py (python3)")
+        );
+        assert_eq!(label("bash", &["bash", "-c", "sleep 1"]), None);
+        assert_eq!(label("bash", &["-bash"]), None);
+        assert_eq!(label("postgres", &["postgres", "data"]), None);
     }
 
     #[test]

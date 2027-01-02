@@ -34,6 +34,7 @@ export function wheelZoomFactor(
 export const ZoomableImageNaturalSize = createContext({ width: 0, height: 0 });
 
 export interface ZoomableImageHandle {
+  rememberPan: () => void;
   /** Pans a zoomed image with the arrows and zooms with +, - and 0; false leaves the key alone. */
   key: (key: string) => boolean;
   /** Fork: a pinch anywhere in the viewer zooms around the fingers. */
@@ -64,6 +65,7 @@ export function ZoomableImage({
 }) {
   const gt = useGT();
   const viewportRef = useRef<HTMLDivElement>(null);
+  const savedPan = useRef<ScrollToOptions | null>(null);
   const [mounted, setMounted] = useState(false);
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
   // Fork: the image fits the box it is in, whatever the window around that box shows.
@@ -143,6 +145,12 @@ export function ZoomableImage({
   useImperativeHandle(
     ref,
     () => ({
+      rememberPan() {
+        const viewport = viewportRef.current;
+        if (viewport && zoom > 1) {
+          savedPan.current = { left: viewport.scrollLeft, top: viewport.scrollTop };
+        }
+      },
       key(key) {
         const viewport = viewportRef.current;
         if (!viewport || overlay) return false;
@@ -199,6 +207,11 @@ export function ZoomableImage({
   const attachViewport = (viewport: HTMLDivElement) => {
     viewportRef.current = viewport;
     setMounted(true);
+    // Drawing temporarily fits the image, which resets both scroll offsets.
+    if (!overlay && savedPan.current) {
+      viewport.scrollTo(savedPan.current);
+      savedPan.current = null;
+    }
     return () => {
       viewportRef.current = null;
     };

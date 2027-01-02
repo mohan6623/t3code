@@ -219,11 +219,10 @@ export const make = Effect.gen(function* () {
     return handle.driver.checkpoints satisfies VcsCheckpointOps;
   });
 
-  // The registry reads an unreadable repository as none; ask Git again so that fails here.
   const isGitRepository = Effect.fn("CheckpointStore.isGitRepository")(function* (cwd: string) {
-    if ((yield* vcsRegistry.detect({ cwd, requestedKind: "git" })) !== null) return true;
-    const git = yield* vcsRegistry.get("git");
-    return (yield* git.detectRepository(cwd)) !== null;
+    return (
+      (yield* vcsRegistry.detect({ cwd, requestedKind: "git", failUnreadable: true })) !== null
+    );
   });
 
   // Fork: `excluded` folders have checkpoints of their own, so repositories inside them are skipped.

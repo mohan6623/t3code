@@ -364,7 +364,10 @@ export function AttachmentStrip(props: {
     : TILE;
   const tiles = [...props.queued, ...props.attachments];
   return (
-    <ScrollView layout={{ flex: undefined, flexDirection: "row", height }}>
+    <ScrollView
+      showsHorizontalScrollIndicator={false}
+      layout={{ flex: undefined, flexDirection: "row", height }}
+    >
       {/* Fork: layout squeezes the content into the viewport, so without its own width it never scrolls. */}
       <ScrollViewContent
         layout={{ flexDirection: "row", gap: STRIP_GAP, flexShrink: 0, width: stripWidth(tiles) }}

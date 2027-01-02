@@ -3,6 +3,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react-native";
 import { use, useCallback, useEffect, useRef } from "react";
 import {
+  retriesKeptDictation,
   voiceInputBlocksSubmission,
   type VoiceInputState,
 } from "@t3tools/client-runtime/voice-input";
@@ -166,7 +167,8 @@ export function useVoiceInputController(input: {
   const isBusy = voiceInputBlocksSubmission(state);
   const sendPending =
     global.pendingSendOwnerKey !== null && global.pendingSendOwnerKey === input.ownerKey;
-  const ready = global.isAvailable || disconnectedDestination !== null || !!input.recordingHandler;
+  const recordsRawAudio = !!input.recordingHandler && !retriesKeptDictation(global, input.ownerKey);
+  const ready = global.isAvailable || disconnectedDestination !== null || recordsRawAudio;
   const needsSetup = input.offersSetup === true && !ready && !global.isBusy;
   const isAvailable = isBusy || ((ready || needsSetup) && !global.isBusy);
   const micVisible =

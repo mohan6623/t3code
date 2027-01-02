@@ -20,6 +20,9 @@ import * as CheckpointCapture from "./CheckpointCaptureService.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 
 const REPOSITORY_REFRESH_CONCURRENCY = 4;
+// Time for a message sent right after a turn to start the next one, whose end looks instead.
+// Not longer, or a short next turn can have ended already and no longer shows.
+const PULL_REQUEST_LOOKUP_DELAY = "1 second";
 
 export class RunFinalizationError extends Schema.TaggedError<RunFinalizationError>()(
   "RunFinalizationError",
@@ -146,25 +149,28 @@ export const layerObserver = Layer.effect(
     }) {
       const local = yield* vcsStatus.refreshLocalStatus(input.cwd);
       if (local.refName === null || local.isDefaultRef) return;
-      const thread = yield* projections.getThreadShell(input.threadId);
-      if (!thread) return;
-      // Repositories in a multi-repo project folder keep their own branches, so only a
-      // single repository or an isolated run has a thread branch to match.
-      const inProjectFolder = input.isWorkspaceRepository && thread.worktreePath === null;
-      if (
-        !shouldRefreshPullRequestStatus({
+      const shouldLookUp = Effect.gen(function* () {
+        const thread = yield* projections.getThreadShell(input.threadId);
+        if (!thread) return false;
+        // Repositories in a multi-repo project folder keep their own branches, so only a
+        // single repository or an isolated run has a thread branch to match.
+        const inProjectFolder = input.isWorkspaceRepository && thread.worktreePath === null;
+        return shouldRefreshPullRequestStatus({
           refName: local.refName,
           isDefaultRef: local.isDefaultRef,
           threadBranch: inProjectFolder ? local.refName : thread.branch,
           activeRunId: thread.activeRunId,
           completedRunId: input.runId,
-        })
-      ) {
-        return;
-      }
+        });
+      });
+      if (!(yield* shouldLookUp)) return;
       // The forge CLI can take minutes, so the next turn must not wait for it. A newer
       // turn's lookup replaces a running one instead of queueing behind the cwd's lock.
-      yield* vcsStatus.refreshPullRequestStatus(input.cwd).pipe(
+      yield* Effect.gen(function* () {
+        yield* Effect.sleep(PULL_REQUEST_LOOKUP_DELAY);
+        if (!(yield* shouldLookUp)) return;
+        yield* vcsStatus.refreshPullRequestStatus(input.cwd, local.refName);
+      }).pipe(
         Effect.catch((error) =>
           Effect.logWarning("failed to refresh pull request status after run completion", {
             threadId: input.threadId,

@@ -535,6 +535,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const canDraw = !isVideo && (item.edit !== undefined || onAttachFile !== undefined);
   const startDrawing = () => {
     if (item.edit) {
+      zoomableImageRef.current?.rememberPan();
       setEditing(true);
       return;
     }
@@ -545,6 +546,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
       .then(
         (file) => {
           setDrawingCopy({ index: drawnIndex, file });
+          zoomableImageRef.current?.rememberPan();
           setEditing(true);
         },
         async (error: unknown) => {

@@ -115,6 +115,8 @@ const sweep = Effect.fnUntraced(function* (input: {
             environments: new Map(input.account ? [[input.account, {} as never]] : []),
           }),
           refresh: Effect.void,
+          relist: Effect.void,
+          check: () => Effect.void,
         }),
       ),
     ),
